@@ -471,6 +471,14 @@ const FEEDS=[
   {file:"anthropic",   src:"CLAUDE",  col:"var(--b)"},
   {file:"steam",       src:"STEAM",   col:"var(--r)"},
   {file:"jbzd",        src:"JBZD",    col:"var(--v)"},
+  {file:"aibridge",    src:"AI BRIDGE", col:"var(--g)"},
+  {file:"trojka",      src:"TRÓJKA",  col:"var(--r)"},
+  {file:"czworka",     src:"CZWÓRKA", col:"var(--o)"},
+  {file:"daily_digest",src:"DAILY",   col:"var(--c)"},
+  {file:"nexusmods_news",src:"NEXUS", col:"var(--y)"},
+  {file:"beatport_top100",src:"BEATPORT",col:"var(--g)"},
+  {file:"memy",        src:"MEMY",    col:"var(--v)"},
+  {file:"wikipedia_pl",src:"WIKI PL", col:"var(--b)"},
 ];
 const FBASE="https://trvny.github.io/feedseek/feed_";
 function safeImage(raw){
@@ -481,13 +489,17 @@ function clean(t){const x=document.createElement("textarea");x.innerHTML=t;retur
 async function grabFeed(f){
   try{
     const ac=new AbortController(),t=setTimeout(()=>ac.abort(),6000);
-    const r=await fetch(FBASE+f.file+".xml",{signal:ac.signal});clearTimeout(t);
-    if(!r.ok)return[];
-    const xml=new DOMParser().parseFromString(await r.text(),"application/xml");
+    let text;
+    try{
+      const r=await fetch(FBASE+f.file+".xml",{signal:ac.signal});
+      if(!r.ok)return[];
+      text=await r.text();
+    }finally{clearTimeout(t);}
+    const xml=new DOMParser().parseFromString(text,"application/xml");
     const icon=safeImage((xml.querySelector("feed > icon, channel > image > url")||{}).textContent);
     return[...xml.querySelectorAll("entry,item")].slice(0,5).map(n=>{
       const title=(n.querySelector("title")||{}).textContent||"";
-      const le=n.querySelector("link");
+      const le=n.querySelector('link[rel="alternate"],link:not([rel])');
       const raw=le?(le.getAttribute("href")||le.textContent||""):"";
       // Feed XML is untrusted: keep only absolute http(s) links.
       let href="";try{const u=new URL(raw.trim());if(u.protocol==="https:"||u.protocol==="http:")href=u.href;}catch(_){}
@@ -526,7 +538,7 @@ function rank(x){return Math.min(x.ts,NOW);}
       if(!cur||rank(x)>rank(cur))best.set(x.src,x);
     }
   }
-  const all=[...best.values()].sort((a,b)=>rank(b)-rank(a)).slice(0,7);
+  const all=[...best.values()].sort((a,b)=>rank(b)-rank(a));
   const el=document.getElementById("feedlist");
   if(!all.length){el.innerHTML='<li class="fdload">feedy chwilowo niedost\u0119pne \u2014 otw\u00f3rz reader &rsaquo;</li>';return;}
   // Built through the DOM so feed titles and links are never parsed as HTML.

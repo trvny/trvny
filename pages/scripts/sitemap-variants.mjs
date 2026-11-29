@@ -5,8 +5,8 @@ export function pruneDigestEntries(document) {
   return document.replace(/[ \t]*<url>[\s\S]*?<\/url>(?:[ \t]*\r?\n)?/g, (entry) => {
     const loc = entry.match(/<loc>([^<]+)<\/loc>/)?.[1];
     if (!loc) return entry;
-    const { pathname } = new URL(loc.trim());
-    return /^\/przeglad\/.+/.test(pathname) ? "" : entry;
+    const { origin, pathname } = new URL(loc.trim());
+    return origin !== "https://bartek.lol" || /^\/przeglad\/.+/.test(pathname) ? "" : entry;
   });
 }
 

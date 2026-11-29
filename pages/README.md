@@ -49,9 +49,10 @@ Keep this rule while static paths bypass middleware. `tvpi.pages.dev` uses
 its own Pages project. Cloudflare Pages defaults to `X-Robots-Tag: noindex`
 for preview deployments, independent of middleware.
 
-Submit `https://bartek.lol/sitemap.xml` for the domain property. Pages alias
-and retired hub maps redirect directly to that XML. `site/sitemap.xml` lists
-the digest archive only. The build removes dated digest URLs left by older builds.
+Submit `https://bartek.lol/sitemap.xml` for the domain property, alongside each
+service's own canonical-host sitemap. Pages alias and retired hub maps redirect
+directly to that XML. Hub sitemap: canonical hub URLs only; digest archive, not
+individual editions. Build removes stale digest rows and foreign origins.
 
 ## TVPI public routes
 

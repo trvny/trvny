@@ -165,6 +165,17 @@ export function renderMark(parts, size, label) {
 }
 
 // [icon tile] [label on gradient] [optional value on light segment]
+// Preserve dark brand value text; bright gradients need neutral ink on the pale value tile.
+function defaultValueText(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const rgb = [n >> 16, (n >> 8) & 255, n & 255].map(v => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  return luminance > 0.15 ? "#1f2328" : hex;
+}
+
 export function renderBadge({
   label,
   c1,
@@ -193,7 +204,7 @@ export function renderBadge({
     ? `<rect x="${tileW + labelW}" width="${valueW}" height="${H}" fill="${valueBg}"/><rect x="${tileW + labelW}" width="1" height="${H}" fill="${c2}" fill-opacity=".5"/>`
     : "";
   const valueTextEl = val
-    ? `\n  <text x="${tileW + labelW + valueW / 2}" y="18.5" text-anchor="middle" fill="${valueText ?? c2}" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700" text-rendering="geometricPrecision">${safeVal}</text>`
+    ? `\n  <text x="${tileW + labelW + valueW / 2}" y="18.5" text-anchor="middle" fill="${valueText ?? defaultValueText(c2)}" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700" text-rendering="geometricPrecision">${safeVal}</text>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" role="img" aria-label="${title}">
   <title>${title}</title>

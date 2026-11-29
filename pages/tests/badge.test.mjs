@@ -207,3 +207,17 @@ test("index.json lists every group; unknown is 404", async () => {
   for (const g of ["Brand", "Apps", "Workshop", "Bots", "Reviewers", "Live", "AI & infra"]) assert.ok(groups.has(g), g);
   assert.equal((await onRequestGet(context("whatever.svg"), router([]).impl)).status, 404);
 });
+
+
+test("requested brand badges and Bench palettes resolve", () => {
+  const slugs = ["brave","ai-studio","google-cloud","meta","nvidia","microsoft","nous-research","tencent","vercel","deep-mind","alibaba","antigravity","gemini-cli","grok-bot","kilo-code","meta-ai","venice","gemma","workers-ai","ollama","groq","devin","gemini","copilot"];
+  const entries = catalogue().badges;
+  for (const slug of slugs) {
+    assert.equal(entries.filter(row => row.slug === slug).length, 1, slug);
+    assert.equal(resolve([slug + ".svg"], new URLSearchParams()).spec.src, "lobe", slug);
+  }
+  const accents = {"benches":"#343b43","codebench":"#da2b1f","docbench":"#c7352b","streambench":"#55e6a5"};
+  for (const [slug, color] of Object.entries(accents)) {
+    assert.equal(resolve([slug + ".svg"], new URLSearchParams()).spec.c1, color, slug);
+  }
+});

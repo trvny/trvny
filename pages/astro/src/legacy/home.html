@@ -152,6 +152,15 @@
   .wxplace{font-size:19px; color:var(--dim); margin-top:9px}
   .feedlist{list-style:none; margin:2px 0 4px}
   .feedlist li{border-bottom:1px solid #0e131c}
+  .feedlist li[hidden],.feed-controls[hidden]{display:none}
+  .feedlist.is-slideshow li:not([hidden]){animation:feed-slide .35s ease-out}
+  @keyframes feed-slide{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+  .feedlist.is-slideshow a{min-height:84px}
+  .feedlist.is-slideshow .ttl{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+  .feed-controls{display:flex;align-items:center;gap:8px;margin:5px 0;color:var(--dim);font-size:18px}
+  .feed-controls button{min-width:42px;min-height:36px;border:1px solid var(--faint);background:#0b0f16;color:var(--g);font:inherit;cursor:pointer}
+  .feed-controls button:hover,.feed-controls button:focus-visible{border-color:var(--g);color:var(--w)}
+  .feed-position{margin-right:auto;font-variant-numeric:tabular-nums}
   .feedlist a{display:flex;gap:11px;align-items:center;padding:8px 2px;text-decoration:none;
     color:var(--w);font-size:22px;min-width:0}
   .feedlist a:hover{background:rgba(84,224,106,.07)}
@@ -275,6 +284,12 @@
         <span class="blk">P300</span> FEEDY <span class="en">NAJNOWSZE ›</span>
       </a>
       <ul class="feedlist" id="feedlist"><li class="fdload">Najnowsze wpisy z Reuters, TVP, OpenAI i innych źródeł.</li></ul>
+      <div class="feed-controls" id="feedControls" role="group" aria-label="Przewijanie artykułów" hidden>
+        <span class="feed-position" id="feedPosition"></span>
+        <button type="button" data-feed-prev aria-label="Poprzedni artykuł">‹</button>
+        <button type="button" data-feed-toggle aria-label="Wstrzymaj automatyczne przewijanie">Ⅱ</button>
+        <button type="button" data-feed-next aria-label="Następny artykuł">›</button>
+      </div>
       <a class="pgo" href="https://rss.bartek.lol/reader/">▶ OTWÓRZ CZYTNIK</a>
     </section>
   </div>
@@ -537,6 +552,38 @@ function rank(x){return Math.min(x.ts,NOW);}
     a.append(pic,copy);
     li.append(a);return li;
   }));
+  if(all.length < 2)return;
+  const slides=[...el.children], controls=document.getElementById("feedControls");
+  const position=document.getElementById("feedPosition");
+  const toggle=controls.querySelector("[data-feed-toggle]");
+  const panel=el.closest(".panel.fd");
+  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
+  let active=0,paused=motion.matches,timer;
+  function show(i){
+    active=(i+slides.length)%slides.length;
+    slides.forEach((slide,n)=>{slide.hidden=n!==active;});
+    position.textContent=(active+1)+" / "+slides.length;
+  }
+  function schedule(){
+    clearTimeout(timer);
+    if(!panel.isConnected || paused)return;
+    timer=setTimeout(()=>{
+      if(!panel.isConnected)return;
+      if(!document.hidden&&!panel.matches(":hover,:focus-within"))show(active+1);
+      schedule();
+    },10000);
+  }
+  function updateToggle(){
+    toggle.textContent=paused?"▶":"Ⅱ";
+    toggle.setAttribute("aria-label",paused?"Wznów automatyczne przewijanie":"Wstrzymaj automatyczne przewijanie");
+  }
+  function move(step){show(active+step);schedule();}
+  controls.querySelector("[data-feed-prev]").addEventListener("click",()=>move(-1));
+  controls.querySelector("[data-feed-next]").addEventListener("click",()=>move(1));
+  toggle.addEventListener("click",()=>{paused=!paused;updateToggle();schedule();});
+  el.classList.add("is-slideshow");
+  controls.hidden=false;
+  show(0);updateToggle();schedule();
 });
 })();
 </script>

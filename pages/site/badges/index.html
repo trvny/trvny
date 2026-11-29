@@ -67,13 +67,29 @@
   <p class="note">
     <code>?label=</code> zmienia tekst · <code>?value=</code> dokłada prawy segment · <code>?color=</code> przemalowuje (nazwa z palety albo hex) ·
     <code>/badge/model/&lt;id&gt;.svg</code> ikona z ID modelu · <code>/badge/mark/&lt;slug&gt;.svg?size=128</code> sam znak (logo).
-    Liczniki odświeżają się co godzinę, statusy co 2 min. Ikony: <a href="https://github.com/primer/octicons">Primer Octicons</a> (MIT), <a href="https://github.com/lobehub/lobe-icons">lobe-icons</a> (MIT), znaki własne.
+    Liczniki odświeżają się co godzinę, statusy co 2 min. Ikony: <a href="https://github.com/primer/octicons">Primer Octicons</a> (MIT), <a href="https://github.com/lobehub/lobe-icons">lobe-icons</a> (MIT), znaki własne, <a href="https://docs.mistral.ai/models">Mistral AI model artwork</a>.
   </p>
 </main>
 <script data-astro-rerun>
 (() => {
 const CANON = "https://bartek.lol";
 const links = {
+  "nano-banana": "https://gemini.google/overview/image-generation/",
+  "xiaomi-mi-mo": "https://mimo.mi.com/",
+  "hunyuan": "https://hunyuan.tencent.com/",
+  "poolside": "https://poolside.ai/",
+  "muse": "https://www.meta.ai/",
+  "minimax": "https://www.minimax.io/",
+  "ling": "https://www.inclusionai.com/",
+  "liquid": "https://www.liquid.ai/",
+  "dots-studio": "https://studio.dots.ai/",
+  "mistral-7b": "https://docs.mistral.ai/models",
+  "codestral": "https://docs.mistral.ai/models/codestral",
+  "devstral": "https://docs.mistral.ai/models/devstral",
+  "magistral": "https://docs.mistral.ai/models",
+  "mistral-small": "https://docs.mistral.ai/models/mistral-small",
+  "mistral-medium": "https://docs.mistral.ai/models/mistral-medium",
+  "mistral-large-4": "https://docs.mistral.ai/models/mistral-large",
   twojstar: "https://github.com/travnie", papiesz: "https://bartek.lol/papagenerator/", feedseek: "https://trvny.github.io/feedseek/",
   kanarek: "https://github.com/travnie/kanarek", autka: "https://github.com/travnie/Autka", tvpi: "https://bartek.lol/tv/",
   aistee: "https://github.com/travnie/aistee", benches: "https://github.com/travnie/twojstar", papagenerator: "https://bartek.lol/papagenerator/",
@@ -136,7 +152,7 @@ loadCatalogue().then((data) => {
   if (!groups.isConnected) return;
   palette.innerHTML = data.palette.map((c) => `<option value="${c}">`).join("");
   groups.innerHTML = "";
-  const order = ["Brand", "Apps", "Workshop", "Bots", "Reviewers", "Live", "AI & infra"];
+  const order = ["Brand", "Apps", "Workshop", "Bots", "Reviewers", "Mistral models", "Live", "AI & infra"];
   const byGroup = {};
   for (const row of data.badges) (byGroup[row.group] ??= []).push(row);
   for (const name of order.filter((g) => byGroup[g])) {

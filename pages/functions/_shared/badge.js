@@ -38,7 +38,7 @@ const BRAND_ROWS = {
   "ai-studio": ["Google AI Studio", "aistudio", false, "#4285f4", "#1a5fd0", {"ink":"#1a73e8"}],
   "google-cloud": ["Google Cloud", "googlecloud", true, "#4285f4", "#185abc"],
   "meta": ["Meta", "meta", true, "#0875df", "#0046a8"],
-  "nvidia": ["NVIDIA", "nvidia", true, "#76b900", "#487600", {"text":"#122000"}],
+  "nvidia": ["NVIDIA", "nvidia", true, "#76b900", "#a3d335", {"text":"#122000"}],
   "microsoft": ["Microsoft", "microsoft", true, "#0078d4", "#004578"],
   "nous-research": ["Nous Research", "nousresearch", false, "#423c53", "#24202d", {"ink":"#423c53"}],
   "tencent": ["Tencent", "tencent", true, "#0052d9", "#00348b"],

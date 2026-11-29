@@ -233,3 +233,14 @@ test("additional model brands and Mistral marks", () => {
     assert.match(MARKS[spec.icon], /<svg width="24"/);
   }
 });
+
+
+test("Mistral model badges include original artwork without network fetches", async () => {
+  const { impl, calls } = router([]);
+  for (const slug of ["mistral-7b","codestral","devstral","magistral","mistral-small","mistral-medium","mistral-large-4"]) {
+    const response = await onRequestGet(context(slug + ".svg"), impl);
+    assert.equal(response.status, 200, slug);
+    assert.match(await response.text(), /<svg width="24" height="24" viewBox="0 0 (?:160 160|152 134)"/, slug);
+  }
+  assert.equal(calls.length, 0);
+});

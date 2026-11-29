@@ -244,3 +244,11 @@ test("Mistral model badges include original artwork without network fetches", as
   }
   assert.equal(calls.length, 0);
 });
+
+
+test("bright brand gradients keep optional value text readable", () => {
+  for (const slug of ["nvidia", "streambench", "kilo-code", "nano-banana"]) {
+    const spec = resolve([slug+".svg"], q("value=live")).spec;
+    assert.match(renderBadge({...spec, icon: null}), /fill="#1f2328"[^>]*>live<\/text>/, slug);
+  }
+});

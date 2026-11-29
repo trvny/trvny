@@ -108,6 +108,9 @@ export function staticHeaders() {
     "/.well-known/ai-catalog.json",
     "  Content-Type: application/ai-catalog+json; charset=utf-8",
     "  Access-Control-Allow-Origin: *",
+    "/.well-known/aistee-oauth-client.json",
+    "  Content-Type: application/json; charset=utf-8",
+    "  Access-Control-Allow-Origin: *",
   ].join("\n") + "\n";
 }
 

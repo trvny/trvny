@@ -22,13 +22,19 @@ test("mobile rails retain direct card links and accessible slide controls", () =
   assert.match(rail, /pauseUntil=Date\.now\(\)\+delay\*2/);
 });
 
-test("Feedseek uses its existing XML media and icons with lazy image fallback", () => {
-  assert.match(home, /getElementsByTagNameNS\(ns,"thumbnail"\)/);
-  assert.match(home, /feed > icon, channel > image > url/);
+test("Feedseek uses bounded item API and incremental slides with lazy images", () => {
+  assert.match(home, /https:\/\/rss\.bartek\.lol\/api\/v1\/feeds\//);
+  assert.match(home, /\/items\?limit=5/);
+  assert.match(home, /bytes>131072/);
+  assert.match(home, /Array\.from\(\{length:4\}/);
+  assert.match(home, /addSlide\(await grabFeed\(f,signal\)\)/);
   assert.match(home, /img\.loading="lazy"/);
   assert.match(home, /img\.referrerPolicy="no-referrer"/);
   assert.match(home, /img\.onerror=/);
-  assert.ok(!home.includes('FBASE+f.file+".json"'));
+  for (const key of ["reuters","aibridge","trojka","czworka","daily_digest","nexusmods_news","beatport_top100","memy","wikipedia_pl"]) {
+    assert.ok(home.includes(`file:"${key}"`), key);
+  }
+  assert.doesNotMatch(home, /slice\(0,7\)/);
 });
 
 test("home inline script remains parseable", () => {

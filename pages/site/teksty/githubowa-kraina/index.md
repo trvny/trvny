@@ -99,6 +99,7 @@ Project: <https://github.com/travnie/twojstar>
 
 ## Other routes
 
+- [travnie Docs7](https://travnie.docs7.io/): project documentation and technical guides.
 - [.ai](https://github.com/trvny/.ai): portable AI profiles, instructions, adapters and skills.
 - [WiFi-Automatic](https://github.com/trvny/WiFi-Automatic): maintained Android Wi-Fi automation fork.
 - [trvny](https://github.com/trvny) and [travnie](https://github.com/travnie): GitHub profile and organization.

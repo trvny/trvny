@@ -186,6 +186,13 @@ Project: https://github.com/travnie/twojstar
 
 ## Related services
 
+### travnie Docs7
+
+- Documentation portal: https://travnie.docs7.io/
+- LLM index: https://travnie.docs7.io/llms.txt
+
+Cross-project guides and references. Individual repositories remain authoritative for current implementation and release details.
+
 ### Weather
 
 - Dashboard: https://weather.bartek.lol/

@@ -172,7 +172,13 @@ test('collection pages expose site and archive schema', async () => {
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
     assert.ok(schema['@graph'].some(x => x['@type'] === 'WebSite'));
     assert.ok(schema['@graph'].some(x => x['@type'] === 'CollectionPage' && x.url === 'https://shitpost.bartek.lol' + path));
-    if (path === '/archive') assert.ok(schema['@graph'].some(x => x['@type'] === 'BreadcrumbList'));
+    if (path === '/archive') {
+      const breadcrumbs = schema['@graph'].find(x => x['@type'] === 'BreadcrumbList');
+      assert.deepEqual(breadcrumbs?.itemListElement, [
+        { '@type': 'ListItem', position: 1, name: 'Reactor', item: 'https://shitpost.bartek.lol/' },
+        { '@type': 'ListItem', position: 2, name: 'Full archive', item: 'https://shitpost.bartek.lol/archive' },
+      ]);
+    }
   }
 });
 

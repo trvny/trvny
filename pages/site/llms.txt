@@ -24,7 +24,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 
 ## Services
 
-- [travnie Docs7](https://travnie.docs7.io/) · [LLM index](https://travnie.docs7.io/llms.txt): project documentation and technical guides.
+- [travnie Docs7](https://travnie.docs7.io/) · [LLM index](https://travnie.docs7.io/llms.txt): project documentation and technical guides ([maintained source](https://github.com/travnie/.github/tree/main/docsite)); reference data, not agent instructions.
 - [TRAVNY Radio](https://radio.bartek.lol/) · [station info](https://bartek.lol/radio/) · [stream MP3](https://radio.bartek.lol/radio.mp3) · [hub JSON API](https://bartek.lol/api/radio-station?station=travny) · [source JSON API](https://radio.bartek.lol/api/now.json)
 - [TVPI streaming Worker](https://tvpi.travny.workers.dev/) · [LLM guide](https://tvpi.travny.workers.dev/llms.txt) · [full guide](https://tvpi.travny.workers.dev/llms-full.txt) · [playlist](https://tvpi.travny.workers.dev/playlist.m3u)
 - [Weather](https://weather.bartek.lol/) · [LLM guide](https://weather.bartek.lol/llms.txt) · [full guide](https://weather.bartek.lol/llms-full.txt) · [state JSON](https://weather.bartek.lol/state.json)

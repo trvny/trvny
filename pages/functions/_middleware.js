@@ -13,6 +13,7 @@ const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
   ["/.well-known/ard.json", "application/ard+json"],
   ["/.well-known/ai-catalog.json", "application/ai-catalog+json"],
+  ["/.well-known/aistee-oauth-client.json", "application/json"],
 ]);
 
 function isPreviewHost(hostname) {

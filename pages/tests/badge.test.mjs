@@ -221,3 +221,15 @@ test("requested brand badges and Bench palettes resolve", () => {
     assert.equal(resolve([slug + ".svg"], new URLSearchParams()).spec.c1, color, slug);
   }
 });
+
+
+test("additional model brands and Mistral marks", () => {
+  for (const slug of ["nano-banana", "xiaomi-mi-mo", "hunyuan", "poolside", "muse", "minimax", "ling", "liquid", "dots-studio"]) {
+    assert.equal(resolve([slug+".svg"], new URLSearchParams()).spec.src, "lobe");
+  }
+  for (const slug of ["mistral-7b", "codestral", "devstral", "magistral", "mistral-small", "mistral-medium", "mistral-large-4"]) {
+    const spec = resolve([slug+".svg"], new URLSearchParams()).spec;
+    assert.equal(spec.group, "Mistral models");
+    assert.match(MARKS[spec.icon], /<svg width="24"/);
+  }
+});

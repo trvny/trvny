@@ -163,3 +163,26 @@ test('generated favicon formats have valid signatures', () => {
   assert.deepEqual(Array.from(renderPng(32).slice(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.deepEqual(Array.from(renderIco(32).slice(0, 6)), [0, 0, 1, 0, 1, 0]);
 });
+
+test('collection pages expose site and archive schema', async () => {
+  for (const path of ['/', '/archive']) {
+    const r = await worker.fetch(new Request('https://shitpost.bartek.lol' + path), { FEED: { get: async () => null, list: async () => ({ objects: [], truncated: false }) } });
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+    assert.ok(schema['@graph'].some(x => x['@type'] === 'WebSite'));
+    assert.ok(schema['@graph'].some(x => x['@type'] === 'CollectionPage' && x.url === 'https://shitpost.bartek.lol' + path));
+    if (path === '/archive') assert.ok(schema['@graph'].some(x => x['@type'] === 'BreadcrumbList'));
+  }
+});
+
+test('full LLM guide extends the same public discovery contract', async () => {
+  const origin = 'https://shitpost.bartek.lol';
+  const short = await (await worker.fetch(new Request(origin + '/llms.txt'), {})).text();
+  const fullResponse = await worker.fetch(new Request(origin + '/llms-full.txt'), {});
+  assert.equal(fullResponse.status, 200);
+  const full = await fullResponse.text();
+  assert.ok(full.startsWith(short));
+  assert.match(full, /API details/);
+  assert.match(full, /never direct publication/);
+});

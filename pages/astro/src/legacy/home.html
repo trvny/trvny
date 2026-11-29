@@ -480,40 +480,36 @@ const FEEDS=[
   {file:"memy",        src:"MEMY",    col:"var(--v)"},
   {file:"wikipedia_pl",src:"WIKI PL", col:"var(--b)"},
 ];
-const FBASE="https://trvny.github.io/feedseek/feed_";
+const FBASE="https://rss.bartek.lol/api/v1/feeds/";
 function safeImage(raw){
   try{const u=new URL(String(raw||"").trim());return u.protocol==="https:"?u.href:"";}catch(_){return"";}
 }
 function rel(d){const s=(Date.now()-d)/1000; return s<3600?Math.max(1,Math.round(s/60))+"m":s<86400?Math.round(s/3600)+"h":Math.round(s/86400)+"d";}
-function clean(t){const x=document.createElement("textarea");x.innerHTML=t;return x.value.replace(/\s+[-\u2013\u2014]\s+[^-\u2013\u2014]{2,30}$/g,"").trim();}
-async function grabFeed(f){
+async function grabFeed(f,signal){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),6000);
+  const abort=()=>ac.abort();
+  signal.addEventListener("abort",abort,{once:true});
   try{
-    const ac=new AbortController(),t=setTimeout(()=>ac.abort(),6000);
-    let text;
-    try{
-      const r=await fetch(FBASE+f.file+".xml",{signal:ac.signal});
-      if(!r.ok)return[];
-      text=await r.text();
-    }finally{clearTimeout(t);}
-    const xml=new DOMParser().parseFromString(text,"application/xml");
-    const icon=safeImage((xml.querySelector("feed > icon, channel > image > url")||{}).textContent);
-    return[...xml.querySelectorAll("entry,item")].slice(0,5).map(n=>{
-      const title=(n.querySelector("title")||{}).textContent||"";
-      const le=n.querySelector('link[rel="alternate"],link:not([rel])');
-      const raw=le?(le.getAttribute("href")||le.textContent||""):"";
-      // Feed XML is untrusted: keep only absolute http(s) links.
-      let href="";try{const u=new URL(raw.trim());if(u.protocol==="https:"||u.protocol==="http:")href=u.href;}catch(_){}
-      const dt=(n.querySelector("updated,published,pubDate")||{}).textContent||"";
-      const ns="http://search.yahoo.com/mrss/";
-      const thumb=n.getElementsByTagNameNS(ns,"thumbnail")[0];
-      const media=n.getElementsByTagNameNS(ns,"content")[0];
-      const enclosure=n.querySelector('link[rel="enclosure"][type^="image/"],enclosure[type^="image/"]');
-      const image=safeImage((thumb&&thumb.getAttribute("url"))||
-        (media&&media.getAttribute("medium")==="image"&&media.getAttribute("url"))||
-        (enclosure&&enclosure.getAttribute(enclosure.localName==="link"?"href":"url")));
-      return{src:f.src,col:f.col,title:clean(title),href,ts:dt?Date.parse(dt):0,image,icon};
-    }).filter(x=>x.title&&x.href);
-  }catch(_){return[];}
+    if(signal.aborted)return[];
+    const r=await fetch(FBASE+f.file+"/items?limit=5",{signal:ac.signal});
+    if(!r.ok||!r.body)return[];
+    const reader=r.body.getReader(),decoder=new TextDecoder();
+    let text="",bytes=0;
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      bytes+=value.byteLength;
+      if(bytes>131072){ac.abort();return[];}
+      text+=decoder.decode(value,{stream:true});
+    }
+    const data=JSON.parse(text+decoder.decode());
+    if(data.source_key!==f.file||!Array.isArray(data.items))return[];
+    return data.items.slice(0,5).filter(x=>x&&typeof x.title==="string").map(x=>{
+      let href="";try{const u=new URL(x.url);if(u.protocol==="https:"||u.protocol==="http:")href=u.href;}catch(_){}
+      const ts=Date.parse(x.date_modified||x.date_published||"");
+      return{src:f.src,col:f.col,title:x.title.trim(),href,ts,image:safeImage(x.image)};
+    }).filter(x=>x.title&&x.href&&x.ts>0);
+  }catch(_){return[];}finally{clearTimeout(t);signal.removeEventListener("abort",abort);}
 }
 // Rank by a date clamped to now. A timestamp ahead of the clock is sometimes
 // deliberate - a forecast, a scheduled announcement - and sometimes a source
@@ -524,39 +520,20 @@ const NOW=Date.now();
 function rank(x){return Math.min(x.ts,NOW);}
 (window.requestIdleCallback||(fn=>setTimeout(fn,200)))(async()=>{
   if (document.body !== homeBody) return;
-  const settled=await Promise.allSettled(FEEDS.map(grabFeed));
-  if (document.body !== homeBody) return;
-  // One headline per source. Sorting the pooled entries by date meant the
-  // three or four busiest feeds filled every slot and the rest never appeared.
-  const seen=new Set(),best=new Map();
-  for(const r of settled){
-    if(r.status!=="fulfilled")continue;
-    for(const x of r.value){
-      if(!(x.ts>0)||seen.has(x.href))continue;
-      seen.add(x.href);
-      const cur=best.get(x.src);
-      if(!cur||rank(x)>rank(cur))best.set(x.src,x);
-    }
-  }
-  const all=[...best.values()].sort((a,b)=>rank(b)-rank(a));
   const el=document.getElementById("feedlist");
-  if(!all.length){el.innerHTML='<li class="fdload">feedy chwilowo niedost\u0119pne \u2014 otw\u00f3rz reader &rsaquo;</li>';return;}
-  // Built through the DOM so feed titles and links are never parsed as HTML.
+  const all=[],slides=[],seen=new Set();
+  // Build slides with text nodes; feed content is untrusted.
   const span=(cls,text)=>{const n=document.createElement("span");n.className=cls;n.textContent=text;return n;};
-  el.replaceChildren(...all.map(x=>{
+  function createSlide(x){
     const li=document.createElement("li"),a=document.createElement("a");
     a.href=x.href;a.target="_blank";a.rel="noopener";
     const pic=document.createElement("span");pic.className="feedpic";pic.setAttribute("aria-hidden","true");
-    const url=x.image||x.icon;
+    const url=x.image;
     if(url){
       const img=document.createElement("img");
       img.src=url;img.alt="";img.width=48;img.height=48;
       img.loading="lazy";img.decoding="async";img.fetchPriority="low";img.referrerPolicy="no-referrer";
-      if(!x.image||x.image===x.icon)img.className="is-icon";
-      img.onerror=()=>{
-        if(x.icon&&img.src!==x.icon){img.className="is-icon";img.src=x.icon;}
-        else img.remove();
-      };
+      img.onerror=()=>img.remove();
       pic.append(img);
     }
     const copy=document.createElement("span");copy.className="feedcopy";
@@ -566,9 +543,8 @@ function rank(x){return Math.min(x.ts,NOW);}
     copy.append(span("ttl",x.title),meta);
     a.append(pic,copy);
     li.append(a);return li;
-  }));
-  if(all.length < 2)return;
-  const slides=[...el.children], controls=document.getElementById("feedControls");
+  }
+  const controls=document.getElementById("feedControls");
   const position=document.getElementById("feedPosition");
   const announcement=document.getElementById("feedAnnouncement");
   const toggle=controls.querySelector("[data-feed-toggle]");
@@ -585,7 +561,7 @@ function rank(x){return Math.min(x.ts,NOW);}
     if(announce)announcement.textContent=position.textContent+" · "+all[active].src+" · "+all[active].title;
   }
   function canRotate(){
-    return panel.isConnected&&!paused&&!motion.matches&&!document.hidden
+    return slides.length>1&&panel.isConnected&&!paused&&!motion.matches&&!document.hidden
       &&!panel.matches(":focus-within")&&!(hover.matches&&panel.matches(":hover"));
   }
   function schedule(){
@@ -616,8 +592,36 @@ function rank(x){return Math.min(x.ts,NOW);}
     clearTimeout(timer);lifecycle.abort();
   },{once:true,signal});
   el.classList.add("is-slideshow");
-  controls.hidden=false;
-  show(0);updateToggle();schedule();
+  updateToggle();
+  function addSlide(items){
+    if(signal.aborted||!panel.isConnected)return;
+    const x=items.filter(item=>!seen.has(item.href)).sort((a,b)=>rank(b)-rank(a))[0];
+    if(!x)return;
+    seen.add(x.href);
+    const current=slides[active],li=createSlide(x);
+    const index=all.findIndex(item=>rank(item)<rank(x));
+    const at=index<0?all.length:index;
+    li.hidden=Boolean(current);
+    if(!current)el.replaceChildren(li);
+    else el.insertBefore(li,slides[at]||null);
+    all.splice(at,0,x);slides.splice(at,0,li);
+    show(current?slides.indexOf(current):0);
+    controls.hidden=slides.length<2;
+    if(slides.length===2)schedule();
+  }
+  // Bounded parallelism; first available headline renders immediately.
+  let next=0;
+  await Promise.all(Array.from({length:4},async()=>{
+    while(!signal.aborted&&next<FEEDS.length){
+      const f=FEEDS[next++];
+      addSlide(await grabFeed(f,signal));
+    }
+  }));
+  if(!signal.aborted&&panel.isConnected&&!slides.length){
+    el.textContent="";
+    const empty=document.createElement("li");empty.className="fdload";
+    empty.textContent="feedy chwilowo niedostępne — otwórz reader ›";el.append(empty);
+  }
 });
 })();
 </script>

@@ -161,6 +161,8 @@
   .feed-controls button{min-width:42px;min-height:36px;border:1px solid var(--faint);background:#0b0f16;color:var(--g);font:inherit;cursor:pointer}
   .feed-controls button:hover,.feed-controls button:focus-visible{border-color:var(--g);color:var(--w)}
   .feed-position{margin-right:auto;font-variant-numeric:tabular-nums}
+  .feed-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .feed-controls button:disabled{opacity:.45;cursor:default}
   .feedlist a{display:flex;gap:11px;align-items:center;padding:8px 2px;text-decoration:none;
     color:var(--w);font-size:22px;min-width:0}
   .feedlist a:hover{background:rgba(84,224,106,.07)}
@@ -285,7 +287,8 @@
       </a>
       <ul class="feedlist" id="feedlist"><li class="fdload">Najnowsze wpisy z Reuters, TVP, OpenAI i innych źródeł.</li></ul>
       <div class="feed-controls" id="feedControls" role="group" aria-label="Przewijanie artykułów" hidden>
-        <span class="feed-position" id="feedPosition"></span>
+        <span class="feed-position" id="feedPosition" aria-hidden="true"></span>
+        <span class="feed-announcement" id="feedAnnouncement" role="status" aria-atomic="true"></span>
         <button type="button" data-feed-prev aria-label="Poprzedni artykuł">‹</button>
         <button type="button" data-feed-toggle aria-label="Wstrzymaj automatyczne przewijanie">Ⅱ</button>
         <button type="button" data-feed-next aria-label="Następny artykuł">›</button>
@@ -555,32 +558,51 @@ function rank(x){return Math.min(x.ts,NOW);}
   if(all.length < 2)return;
   const slides=[...el.children], controls=document.getElementById("feedControls");
   const position=document.getElementById("feedPosition");
+  const announcement=document.getElementById("feedAnnouncement");
   const toggle=controls.querySelector("[data-feed-toggle]");
   const panel=el.closest(".panel.fd");
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
-  let active=0,paused=motion.matches,timer;
-  function show(i){
+  const hover=window.matchMedia("(hover: hover)");
+  const lifecycle=new AbortController();
+  const {signal}=lifecycle;
+  let active=0,paused=false,timer;
+  function show(i,announce=false){
     active=(i+slides.length)%slides.length;
     slides.forEach((slide,n)=>{slide.hidden=n!==active;});
     position.textContent=(active+1)+" / "+slides.length;
+    if(announce)announcement.textContent=position.textContent+" · "+all[active].src+" · "+all[active].title;
+  }
+  function canRotate(){
+    return panel.isConnected&&!paused&&!motion.matches&&!document.hidden
+      &&!panel.matches(":focus-within")&&!(hover.matches&&panel.matches(":hover"));
   }
   function schedule(){
     clearTimeout(timer);
-    if(!panel.isConnected || paused)return;
+    if(!canRotate())return;
     timer=setTimeout(()=>{
-      if(!panel.isConnected)return;
-      if(!document.hidden&&!panel.matches(":hover,:focus-within"))show(active+1);
+      if(canRotate())show(active+1);
       schedule();
     },10000);
   }
   function updateToggle(){
-    toggle.textContent=paused?"▶":"Ⅱ";
-    toggle.setAttribute("aria-label",paused?"Wznów automatyczne przewijanie":"Wstrzymaj automatyczne przewijanie");
+    toggle.disabled=motion.matches;
+    toggle.textContent=paused||motion.matches?"▶":"Ⅱ";
+    toggle.setAttribute("aria-label",motion.matches?"Automatyczne przewijanie wyłączone (ograniczony ruch)":paused?"Wznów automatyczne przewijanie":"Wstrzymaj automatyczne przewijanie");
   }
-  function move(step){show(active+step);schedule();}
-  controls.querySelector("[data-feed-prev]").addEventListener("click",()=>move(-1));
-  controls.querySelector("[data-feed-next]").addEventListener("click",()=>move(1));
-  toggle.addEventListener("click",()=>{paused=!paused;updateToggle();schedule();});
+  function move(step){show(active+step,true);schedule();}
+  controls.querySelector("[data-feed-prev]").addEventListener("click",()=>move(-1),{signal});
+  controls.querySelector("[data-feed-next]").addEventListener("click",()=>move(1),{signal});
+  toggle.addEventListener("click",()=>{paused=!paused;updateToggle();schedule();},{signal});
+  motion.addEventListener("change",()=>{updateToggle();schedule();},{signal});
+  hover.addEventListener("change",schedule,{signal});
+  document.addEventListener("visibilitychange",schedule,{signal});
+  panel.addEventListener("pointerenter",schedule,{signal});
+  panel.addEventListener("pointerleave",schedule,{signal});
+  panel.addEventListener("focusin",schedule,{signal});
+  panel.addEventListener("focusout",()=>queueMicrotask(schedule),{signal});
+  document.addEventListener("astro:before-swap",()=>{
+    clearTimeout(timer);lifecycle.abort();
+  },{once:true,signal});
   el.classList.add("is-slideshow");
   controls.hidden=false;
   show(0);updateToggle();schedule();

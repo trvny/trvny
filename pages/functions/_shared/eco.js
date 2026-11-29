@@ -4,7 +4,10 @@
 export const OCTICONS_VERSION = "19.42.0";
 
 // Original 24x24 marks. twojstar follows travnie/.github assets/gcp-burn (navy star, gold tip, shades, moustache).
+import { MISTRAL_MARKS } from "./mistral-marks.js";
+
 export const MARKS = {
+  ...MISTRAL_MARKS,
   twojstar:
     '<polygon points="12,1 15.29,8.07 23.03,9.02 17.33,14.33 18.82,21.98 12,18.2 5.18,21.98 6.67,14.33 0.97,9.02 8.71,8.07" fill="#14213d"/>' +
     '<polygon points="12,1 15.29,8.07 12,7.2" fill="#d4a83a"/>' +
@@ -67,6 +70,13 @@ const ECO_ROWS = {
   sourcery: ["Sourcery", "Reviewers", "oct", "zap", "#f59e0b", "#b45309", { ink: "#d97706" }],
   mergify: ["Mergify", "Reviewers", "oct", "git-merge-queue", "#1f6feb", "#0b3d91", { ink: "#1f6feb" }],
   dependabot: ["Dependabot", "Reviewers", "oct", "dependabot", "#0969da", "#0a3069", { ink: "#0969da" }],
+  "mistral-7b": ["Mistral 7B", "Mistral models", "inline", "mistral-7b", "#c74614", "#933800"],
+  "codestral": ["Codestral", "Mistral models", "inline", "codestral", "#d04b08", "#933800"],
+  "devstral": ["Devstral", "Mistral models", "inline", "devstral", "#2866ad", "#044298"],
+  "magistral": ["Magistral", "Mistral models", "inline", "magistral", "#d04b08", "#044298"],
+  "mistral-small": ["Mistral Small", "Mistral models", "inline", "mistral-small", "#a81b7d", "#005737"],
+  "mistral-medium": ["Mistral Medium", "Mistral models", "inline", "mistral-medium", "#0874cd", "#044298"],
+  "mistral-large-4": ["Mistral Large 4", "Mistral models", "inline", "mistral-large-4", "#c74a16", "#933800"],
 };
 
 export const ECO = Object.fromEntries(

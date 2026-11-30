@@ -1,4 +1,4 @@
-import pages from './dist/functions.js';
+import pages from './dist/functions/index.js';
 import backend from './index.js';
 
 // Keep Pages routing and API implementations; remove the network hop.

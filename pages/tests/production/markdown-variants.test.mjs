@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { pruneRetiredIssues } from "../../scripts/build-markdown.mjs";
 import { ASTRO_MARKDOWN_ROUTES } from "../../functions/_shared/markdown.js";
 
 const site = new URL("../../site/", import.meta.url);
@@ -18,4 +22,24 @@ test("published Astro documents have one shell and clean Markdown counterparts",
   assert.match(about, /Privacy and data handling/);
   assert.match(about, /processes local documents and PDFs in the browser/);
   await assert.rejects(readFile(new URL("lab/field-notes/index.md", site)), { code: "ENOENT" });
+});
+
+test("rebuild removes retired edition HTML and Markdown but retains other assets", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "hub-markdown-test-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const root = pathToFileURL(directory + "/");
+  for (const id of ["2026-11-01", "2026-11-02", "assets"]) {
+    const base = new URL("przeglad/" + id + "/", root);
+    await mkdir(base, { recursive: true });
+    for (const file of ["index.html", "index.md", "image.png"]) {
+      await writeFile(new URL(file, base), "fixture");
+    }
+  }
+  await pruneRetiredIssues(root, ["2026-11-02"]);
+  for (const file of ["index.html", "index.md"]) {
+    await assert.rejects(readFile(new URL("przeglad/2026-11-01/" + file, root)), { code: "ENOENT" });
+    assert.equal(await readFile(new URL("przeglad/2026-11-02/" + file, root), "utf8"), "fixture");
+    assert.equal(await readFile(new URL("przeglad/assets/" + file, root), "utf8"), "fixture");
+  }
+  assert.equal(await readFile(new URL("przeglad/2026-11-01/image.png", root), "utf8"), "fixture");
 });

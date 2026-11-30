@@ -68,7 +68,7 @@ jobs:
     outputs:
       pages_deploy_expected: ${{ steps.deploy_scope.outputs.pages_deploy_expected }}
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: pages
@@ -100,7 +100,7 @@ jobs:
         run: |
           sed -i '/^<\/urlset>$/i\  <url><loc>https://bartek.lol/przeglad/2000-01-01/</loc></url>' site/sitemap.xml
           grep -qF 'https://bartek.lol/przeglad/2000-01-01/' site/sitemap.xml
-          sh build.sh
+          HUB_REUSE_ASTRO_BUILD=1 sh build.sh
           node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs tests/production/site-search.test.mjs tests/production/markdown-variants.test.mjs
 
       - name: Validate Workers Static Assets candidate

@@ -9,6 +9,9 @@ SECURITY_SUGGESTIONS: false
 IGNORE_GITIGNORED_FILES: true
 IGNORE_GENERATED_FILES: true
 FAIL_IF_UPDATED_SOURCES: false
+LLM_ADVISOR_ENABLED: true
+LLM_PROVIDER: google
+LLM_MODEL_NAME: gemini-3.8-flash
 
 # Apply safe formatter fixes only inside the runner. Updated Sources Reporter
 # packages the resulting files in the workflow artifact; CI never commits them.

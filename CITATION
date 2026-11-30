@@ -26,6 +26,6 @@ identifiers:
     value: 'https://github.com/trvny'
 repository-code: 'https://github.com/trvny/trvny'
 url: 'https://travny.pages.dev/'
-license: ISC
+license: EUPL-1.2
 version: 0.0.0
 date-released: '2026-07-29'

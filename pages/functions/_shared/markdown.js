@@ -8,8 +8,12 @@ const TV_PATHS = new Set([TV, TV + "/", TV + "/index.html"]);
 export const isStaticMarkdownPage = pathname => ATLAS_PATHS.has(pathname) || RADIO_PATHS.has(pathname) || TV_PATHS.has(pathname);
 export const ASTRO_MARKDOWN_ROUTES = ["/lab/", "/lab/about/", "/lab/tokenizer/", "/przeglad/"];
 const LAB_SHELL_ROUTES = new Set([...ASTRO_MARKDOWN_ROUTES, "/lab/field-notes/"]);
-const directoryPath = pathname => pathname.replace(/\/index\.html$/, "/").replace(/\/?$/, "/");
-const digestPath = pathname => /^\/przeglad\/\d{4}-\d{2}-\d{2}\/$/.test(pathname);
+function directoryPath(pathname) {
+  return pathname.replace(/\/index\.html$/, "/").replace(/\/?$/, "/");
+}
+function digestPath(pathname) {
+  return /^\/przeglad\/\d{4}-\d{2}-\d{2}\/$/.test(pathname);
+}
 
 export function isAstroShellPage(pathname) {
   const path = directoryPath(pathname);

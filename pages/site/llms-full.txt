@@ -79,7 +79,7 @@ Papagenerator adds meme stickers to local images and exports PNG in the browser.
 
 ### Teksty
 
-- Human index: https://bartek.lol/teksty/
+- Human index: https://bartek.lol/teksty/ (articles, latest Reactor note and latest published CoCzyDziennik issue; separate issue and archive links)
 - Markdown index: https://bartek.lol/teksty/index.md
 - Tokenowy Mundial AI: https://bartek.lol/teksty/token-worldcup/
 - English benchmark report: https://bartek.lol/teksty/token-worldcup/en/

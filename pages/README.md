@@ -32,7 +32,7 @@ node --test tests/*.test.mjs
 
 `site/_routes.json`: bypass Functions for known static runtime assets and data.
 Build-time shell: Kraina, Universe, Token Worldcup, effort matrix,
-Papagenerator, radio information and badges catalogue. `scripts/build-static-shell.mjs`
+Papagenerator, TV, radio information and badges catalogue. `scripts/build-static-shell.mjs`
 uses shared `functions/_shared/page-shell.js`, writes navigation, SEO and
 static `_headers`; exact document aliases bypass Functions.
 Run `sh build.sh` before serving `site/` locally; generated shell and route
@@ -55,6 +55,8 @@ directly to that XML. Hub sitemap: canonical hub URLs only; digest archive, not
 individual editions. Build removes stale digest rows and foreign origins.
 
 ## TVPI public routes
+
+`astro/src/pages/tv/index.astro` renders the static HTML. `site/tv/index.md` remains the negotiated Markdown guide. Only API/playlist requests execute the TV adapter; HTML receives the shared shell at build time.
 
 The hub exposes `/tv/playlist.m3u`, `/tv/<slug>.m3u8`,
 `/tv/api/channels` and `/tv/api/status`.

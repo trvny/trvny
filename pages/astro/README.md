@@ -16,7 +16,7 @@ npm run dev
 npm run build
 ```
 
-Home and Teksty HTML sources live in `src/legacy/`. Papagenerator and the badge catalogue: native static Astro routes in `src/pages/`; browser runtime stays local. Pages copies rendered entries and the Lab, digest and `_astro/` assets into `site/`. Keep Astro output in `astro/dist/`. The radio player persists across those routes.
+Home and Teksty HTML sources live in `src/legacy/`. Papagenerator, TV and the badge catalogue: native static Astro routes in `src/pages/`; browser runtime stays local. Pages copies rendered entries and the Lab, digest and `_astro/` assets into `site/`. Keep Astro output in `astro/dist/`. The radio player persists across those routes.
 
 ## Roadmap
 

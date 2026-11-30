@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 
-const html = await readFile(new URL("../site/tv/index.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../astro/dist/tv/index.html", import.meta.url), "utf8");
 const tvScript = html.match(/<script data-astro-rerun>([\s\S]*?)<\/script>/)?.[1];
 
 test("TV page scripts parse and use same-origin catalog and freshness endpoints", () => {

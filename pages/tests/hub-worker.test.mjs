@@ -189,3 +189,40 @@ test('home data preserves independent upstream degradation and stays private', a
   });
   assert.equal(publicResponse.status, 404);
 });
+
+test('home binding errors fall back without losing both panels', async t => {
+  const { loadHomeData } = await import('../worker/home-data.js');
+  const publicFetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected public fetch'); });
+  const request = new Request('https://bartek.lol/');
+  const upstream = {
+    ...weatherEnv(),
+    TVPI_SERVICE: { fetch: () => new Response(null, { status: 503 }) },
+  };
+  for (const fetch of [
+    () => new Response(null, { status: 503 }),
+    () => new Response('invalid JSON'),
+    () => Response.json({ channels: [] }),
+    () => Promise.reject(new Error('binding unavailable')),
+  ]) {
+    assert.deepEqual(await loadHomeData({ request, env: { ...upstream, HUB_BACKEND: { fetch } } }),
+      { channels: [], weatherState: { state: 'ok' } });
+  }
+  assert.equal(publicFetch.mock.callCount(), 0);
+});
+
+test('one home deadline covers a stalled binding and stalled response body', async () => {
+  const { loadHomeData } = await import('../worker/home-data.js');
+  const request = new Request('https://bartek.lol/');
+  for (const stalled of [
+    () => new Promise(() => {}),
+    () => new Response(new ReadableStream({ start() {} })),
+  ]) {
+    let signal;
+    const env = { HUB_BACKEND: { fetch(incoming) {
+      signal = incoming.signal;
+      return stalled();
+    } } };
+    assert.deepEqual(await loadHomeData({ request, env }, 20), { channels: [], weatherState: null });
+    assert.equal(signal.aborted, true);
+  }
+});

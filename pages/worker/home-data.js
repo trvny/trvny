@@ -1,5 +1,4 @@
 import { serviceFetch, WEATHER_STATE_URL } from '../functions/_shared/service-fetch.js';
-import { forwardHubRequest } from '../functions/_shared/hub-backend.js';
 import { tvCatalog } from './tv-api.js';
 
 export const HOME_DATA_PATH = '/__hub/home-data';
@@ -54,15 +53,38 @@ export async function homeDataResponse(context) {
   return Response.json(await readHomeData(context), { headers: { 'cache-control': 'no-store' } });
 }
 
-// Internal binding only. Old Worker versions fall back to the same readers.
-export async function loadHomeData(context) {
-  const request = new Request(new URL(HOME_DATA_PATH, context.request.url));
-  const response = await forwardHubRequest({ ...context, request }, homeDataResponse, { fallbackOnMissingRoute: true });
-  if (!response.ok) return { channels: [], weatherState: null };
+// Internal binding only. Keep one deadline across delegation and local fallback.
+async function readBoundHomeData(context, signal) {
+  const binding = context.env?.HUB_BACKEND;
+  if (binding) {
+    try {
+      const request = new Request(new URL(HOME_DATA_PATH, context.request.url), { signal });
+      const response = await binding.fetch(request);
+      if (response.ok) {
+        const data = await response.json();
+        if (Array.isArray(data?.channels) && Object.hasOwn(data, 'weatherState')) return data;
+      } else {
+        void response.body?.cancel().catch(() => {});
+      }
+    } catch {
+      // Transport, decode or abort failure.
+    }
+  }
+  return signal.aborted ? { channels: [], weatherState: null } : readHomeData(context);
+}
+
+export async function loadHomeData(context, timeoutMs = 5500) {
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve({ channels: [], weatherState: null });
+    }, timeoutMs);
+  });
   try {
-    const data = await response.json();
-    return { channels: Array.isArray(data.channels) ? data.channels : [], weatherState: data.weatherState ?? null };
-  } catch {
-    return { channels: [], weatherState: null };
+    return await Promise.race([readBoundHomeData(context, controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
   }
 }

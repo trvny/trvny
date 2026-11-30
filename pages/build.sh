@@ -21,6 +21,7 @@ npm --prefix astro run build
 cp astro/dist/universe-webgl.1.js site/assets/vendor/universe-webgl.1.js
 cp astro/dist/index.html site/index.html
 cp astro/dist/teksty/index.html site/teksty/index.html
+cp astro/dist/tv/index.html site/tv/index.html
 cp -R astro/dist/papagenerator site/
 cp -R astro/dist/badges site/
 cp -R astro/dist/lab site/

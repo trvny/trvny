@@ -88,3 +88,19 @@ test("radio aliases negotiate Markdown without duplicating the pre-rendered shel
     assert.equal(html.headers.get("vary"), "Accept");
   }
 });
+
+test("TV aliases retain Markdown negotiation and do not rewrite the pre-rendered HTML", async () => {
+  for (const path of ["/tv", "/tv/", "/tv/index.html"]) {
+    const url = "https://bartek.lol" + path;
+    const env = { ASSETS: { fetch: async req => {
+      assert.equal(new URL(req.url).pathname, "/tv/index.md");
+      return new Response("# TVPI");
+    } } };
+    const md = await onRequest({ request: new Request(url, { headers: { accept: "text/markdown" } }), env });
+    assert.equal(await md.text(), "# TVPI");
+    assert.equal(md.headers.get("vary"), "Accept");
+    const html = await onRequest({ request: new Request(url), next: async () => new Response('<html lang="pl">TVPI</html>', { headers: { "content-type": "text/html" } }) });
+    assert.equal(await html.text(), '<html lang="pl">TVPI</html>');
+    assert.equal(html.headers.get("vary"), "Accept");
+  }
+});

@@ -47,6 +47,14 @@ export const STATIC_PAGES = [
     "source": "astro/dist/papagenerator/index.html"
   },
   {
+    "file": "tv/index.html",
+    "path": "/tv/",
+    "page": "tv",
+    "lang": "pl",
+    "markdown": "/tv/index.md",
+    "source": "astro/dist/tv/index.html"
+  },
+  {
     "file": "radio/index.html",
     "path": "/radio/",
     "lang": "en",
@@ -149,7 +157,6 @@ export async function writeStaticShell(dir) {
 // Astro owns the player and bundles. Add that same shell to audited legacy pages.
 export const RADIO_PAGES = [
   ...STATIC_PAGES.map(page => page.file),
-  "tv/index.html",
   "teksty/grass-mud-horse/index.html",
 ];
 

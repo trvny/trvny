@@ -96,3 +96,36 @@ test('public Pages HEAD routes preserve status and headers with old, missing or 
     }
   }
 });
+
+test('weather uses the private backend with local rollback and preserves HEAD', async t => {
+  const { onRequest } = await import('../functions/weather.js');
+  const upstream = 'https://weather.travny.workers.dev/state.json';
+  const env = { WEATHER_SERVICE: { fetch(url) {
+    assert.equal(url, upstream);
+    return Response.json({ state: 'ok' });
+  } } };
+  const publicFetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected public fetch'); });
+  const old = { fetch: () => new Response('Not found', { status: 404 }) };
+  const current = { fetch: request => worker.fetch(request, env) };
+  for (const backend of [undefined, old, current]) {
+    const request = method => new Request('https://bartek.lol/weather', { method });
+    const context = method => ({ request: request(method), env: { ...env, HUB_BACKEND: backend } });
+    const get = await onRequest(context('GET'));
+    const head = await onRequest(context('HEAD'));
+    assert.equal(get.status, 200);
+    assert.equal(head.status, get.status);
+    assert.deepEqual([...head.headers], [...get.headers]);
+    assert.equal(await head.text(), '');
+    assert.equal(get.headers.get('access-control-allow-origin'), '*');
+    assert.equal(get.headers.get('x-travny-backend'), backend === current ? 'worker' : null);
+    assert.deepEqual(await get.json(), { state: 'ok' });
+    assert.equal((await onRequest(context('POST'))).status, 405);
+  }
+  assert.equal((await worker.fetch(new Request('https://bartek.lol/weather', { method: 'POST' }), env)).status, 405);
+  env.WEATHER_SERVICE.fetch = () => new Response('unavailable', { status: 503 });
+  const error = await onRequest({ request: new Request('https://bartek.lol/weather'), env: { ...env, HUB_BACKEND: current } });
+  assert.equal(error.status, 502);
+  assert.equal(error.headers.get('x-travny-backend'), 'worker');
+  assert.deepEqual(await error.json(), { error: 'upstream_503' });
+  assert.equal(publicFetch.mock.callCount(), 0);
+});

@@ -24,6 +24,10 @@
     {
       "binding": "TVPI_SERVICE",
       "service": "tvpi"
+    },
+    {
+      "binding": "WEATHER_SERVICE",
+      "service": "weather"
     }
   ]
 }

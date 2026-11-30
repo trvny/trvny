@@ -316,13 +316,10 @@ export async function onRequest(context) {
   const known = channels.some((channel) => channel.status !== null);
   const countText = known ? `${online}/${channels.length}` : `—/${channels.length || "?"}`;
 
-  let rewriter = new globalThis.HTMLRewriter()
-    .on("html", new SetAttribute("lang", pageLanguage))
-    .on("head", new AppendHtml(pageShellHead(url.pathname, page)))
-    .on("body", new AppendHtml(NAV_BODY));
-
+  // Astro renders the shared shell for home and texts at build time.
+  let transformed = assetResponse;
   if (page === "home") {
-    rewriter = rewriter
+    let rewriter = new globalThis.HTMLRewriter()
       .on("#tvchips", new SetText(renderHubChips(channels), true))
       .on("#tvbig", new SetText(countText))
       .on("#tvcount", new SetText(`${countText} MANIFESTY`));
@@ -339,9 +336,15 @@ export async function onRequest(context) {
           .on("#wxwarn", new SetAttribute("class", "wxwarn show"));
       }
     }
+    transformed = rewriter.transform(assetResponse);
+  } else if (page !== "texts") {
+    transformed = new globalThis.HTMLRewriter()
+      .on("html", new SetAttribute("lang", pageLanguage))
+      .on("head", new AppendHtml(pageShellHead(url.pathname, page)))
+      .on("body", new AppendHtml(NAV_BODY))
+      .transform(assetResponse);
   }
 
-  const transformed = rewriter.transform(assetResponse);
   const headers = new Headers(transformed.headers);
   headers.set("cache-control", "public, max-age=0, s-maxage=120, stale-while-revalidate=300");
   headers.set("content-language", pageLanguage);

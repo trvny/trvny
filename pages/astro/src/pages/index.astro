@@ -2,7 +2,8 @@
 import Rails from '../components/Rails.astro';
 import LegacyPage from '../layouts/LegacyPage.astro';
 import { homeHtml } from '../lib/radio-panel.mjs';
+import '../styles/home-texts.css';
 ---
-<LegacyPage html={homeHtml}>
+<LegacyPage html={homeHtml} shellPath="/">
   <Rails slot="head" />
 </LegacyPage>

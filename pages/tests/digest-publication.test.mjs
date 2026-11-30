@@ -5,6 +5,7 @@ import { getDigestPosts } from '../functions/_shared/digests.js';
 import { onRequest as home } from '../functions/index.js';
 import { onRequest as texts } from '../functions/teksty/index.js';
 import { onRequestGet as feed } from '../functions/teksty/feed.xml.js';
+import { onRequest as middleware } from '../functions/_middleware.js';
 import { digestTopics } from '../astro/src/lib/digest-topics.mjs';
 
 test('digest archive combines Markdown and magazine topics', () => {
@@ -206,10 +207,13 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     assert.equal(listing.split(reactorHome).length - 1, 1);
     assert.match(initial, /href="https:\/\/shitpost\.bartek\.lol\/">Reactor<\/a>/);
     const textsHtml = await (await texts(context('/teksty/'))).text();
-    assert.ok(textsHtml.includes(reactorHome));
-    assert.equal(textsHtml.split('href="/przeglad/"').length - 1, 1);
+    const main = textsHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
+    assert.ok(main, 'publication list is present');
+    assert.ok(main.includes(reactorHome));
+    assert.equal(main.split('href="/przeglad/"').length - 1, 1);
+    assert.equal(textsHtml.split('href="/przeglad/"').length - 1, 2, 'one archive link in the list and one in the navigation');
     assert.doesNotMatch(textsHtml, /href="\/przeglad\/2026-11-02\/"/);
-    assert.ok(textsHtml.includes('REACTOR ↗'));
+    assert.ok(main.includes('REACTOR ↗'));
     assert.ok(!textsHtml.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
     const atom = await (await feed(context('/teksty/feed.xml'))).text();
     assert.ok(atom.includes('<link rel="alternate" href="https://shitpost.bartek.lol/posts/gh-1-7"/>'));
@@ -217,4 +221,28 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     globalThis.fetch = originalFetch;
     globalThis.HTMLRewriter = originalRewriter;
   }
+});
+
+test('Astro builds the shared shell once on dynamic publication pages', async () => {
+  const builtHome = await readFile(new URL('../astro/dist/index.html', import.meta.url), 'utf8');
+  for (const html of [builtHome, textsPage]) {
+    assert.equal(html.match(/id="trvny-nav-toggle"/g)?.length, 1);
+    assert.equal(html.match(/src="\/assets\/nav\.js\?v=\d+"/g)?.length, 1);
+    assert.equal(html.match(/src="\/assets\/webmcp\.js\?v=\d+"/g)?.length, 1);
+  }
+  const styles = await Promise.all([...builtHome.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)]
+    .map(match => readFile(new URL('../astro/dist' + match[1], import.meta.url), 'utf8')));
+  assert.match(builtHome + styles.join('\n'), /\.texthome\s*\{/);
+});
+
+test('texts middleware preserves the rendered shell without another HTML rewrite', async () => {
+  const request = new Request('https://bartek.lol/teksty/');
+  const response = await middleware({
+    request,
+    next: async () => new Response(textsPage, { headers: { 'content-type': 'text/html' } }),
+  });
+  assert.equal(await response.text(), textsPage);
+  assert.equal(response.headers.get('content-language'), 'pl');
+  assert.match(response.headers.get('vary'), /Accept/i);
+  assert.match(response.headers.get('link'), /<\/teksty\/index\.md>/);
 });

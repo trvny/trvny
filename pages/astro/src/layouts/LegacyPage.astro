@@ -1,11 +1,13 @@
 ---
 import RadioRouter from '../components/RadioRouter.astro';
+import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.js';
 
 interface Props {
   html: string;
+  shellPath?: string;
 }
 
-const { html } = Astro.props;
+const { html, shellPath } = Astro.props;
 const content = html.match(/<head>([\s\S]*?)<\/head>\s*<body>([\s\S]*?)<\/body>/i);
 if (!content) throw new Error('Expected head and body tags in the legacy page source.');
 const [, head, body] = content;
@@ -16,9 +18,11 @@ const [, head, body] = content;
     <Fragment set:html={head} />
     <RadioRouter />
     <slot name="head" />
+    {shellPath && <Fragment set:html={pageShellHead(shellPath)} />}
   </head>
   <body>
     <Fragment set:html={body} />
     <slot />
+    {shellPath && <Fragment set:html={NAV_BODY} />}
   </body>
 </html>

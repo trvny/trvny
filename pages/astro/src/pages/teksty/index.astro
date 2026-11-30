@@ -8,7 +8,7 @@ import { publicationLang } from '../../../../functions/_shared/publication-lang.
 
 const posts = (await getCollection('texts')).map(entry => entry.data).sort(latestFirst);
 ---
-<LegacyPage {html}>
+<LegacyPage {html} shellPath="/teksty/">
   <main class="shell">
     <div class="top"><a href="/">‹ TRAVNY</a> / TEKSTY</div>
     <h1>TEKSTY</h1>

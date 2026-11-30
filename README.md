@@ -77,7 +77,8 @@
 
 ## [License](LICENSE) [![code license](https://img.shields.io/github/license/trvny/trvny?label=code&logo=opensourceinitiative&logoColor=white&color=6f42c1&style=flat-square)](https://spdx.org/licenses/ISC)
 
-[ISC](https://spdx.org/licenses/ISC). [THIRD_PARTY_NOTICES](docs/THIRD_PARTY_NOTICES.md).
+[EUPL-2.0](https://spdx.org/licenses/EUPL-2.0). [THIRD_PARTY_NOTICES](docs/THIRD_PARTY_NOTICES.md).
+2026 © trvny
 
 ---
 ## 💬 Quote from the drawer

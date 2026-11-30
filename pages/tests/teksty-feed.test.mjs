@@ -238,3 +238,56 @@ test("Atom reads Reactor through the configured binding", async t => {
   assert.deepEqual(calls, [reactorWorker + "/feed.json"]);
   assert.equal(publicFetch.mock.callCount(), 0);
 });
+
+test("private Reactor views preserve publication versus update ordering and Atom bytes", async t => {
+  const { default: worker } = await import("../worker/index.js");
+  const { loadReactorPosts } = await import("../worker/reactor-data.js");
+  const edited = { ...first, date_modified: "2026-10-12T08:00:00Z" };
+  const calls = [];
+  const upstream = { REACTOR_SERVICE: { fetch: url => {
+    assert.equal(url, reactorWorker + "/feed.json");
+    return Response.json({ items: [edited, second, edited] });
+  } } };
+  const publicFetch = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected public fetch"); });
+  const ctx = context();
+  ctx.env.HUB_BACKEND = { fetch: request => {
+    calls.push(new URL(request.url).pathname + new URL(request.url).search);
+    return worker.fetch(request, upstream);
+  } };
+  assert.equal((await loadReactorPosts(ctx, "home"))[0].id, second.id);
+  assert.equal((await loadReactorPosts(ctx, "latest"))[0].id, first.id);
+  const delegated = await (await onRequestGet(ctx)).text();
+  const local = context();
+  Object.assign(local.env, upstream);
+  assert.equal(delegated, await (await onRequestGet(local)).text());
+  assert.deepEqual(calls, ["/__hub/reactor?view=home", "/__hub/reactor?view=latest", "/__hub/reactor?view=feed"]);
+  assert.equal(publicFetch.mock.callCount(), 0);
+});
+
+test("Reactor delegates privately, bounds stalls and falls back on invalid responses", async () => {
+  const { default: worker } = await import("../worker/index.js");
+  const { loadReactorPosts } = await import("../worker/reactor-data.js");
+  const ctx = context();
+  ctx.env.REACTOR_SERVICE = { fetch: () => Response.json({ items: [first] }) };
+  for (const fetch of [
+    () => new Response(null, { status: 404 }),
+    () => new Response(null, { status: 503 }),
+    () => Response.json({ items: [] }),
+    () => Promise.reject(new Error("offline")),
+  ]) {
+    ctx.env.HUB_BACKEND = { fetch };
+    assert.equal((await loadReactorPosts(ctx))[0].id, first.id);
+  }
+  ctx.env.HUB_BACKEND = { fetch: () => new Promise(() => {}) };
+  assert.deepEqual(await loadReactorPosts(ctx, "feed", 20), []);
+  const url = "https://bartek.lol/__hub/reactor";
+  assert.equal((await worker.fetch(new Request(url + "?view=unknown"), ctx.env)).status, 400);
+  assert.equal((await worker.fetch(new Request(url + "?view=feed", { method: "POST" }), ctx.env)).status, 405);
+  const { onRequest } = await import("../functions/_middleware.js");
+  const response = await onRequest({
+    request: new Request(url + "?view=feed"),
+    env: ctx.env,
+    next: () => new Response(null, { status: 404 }),
+  });
+  assert.equal(response.status, 404);
+});

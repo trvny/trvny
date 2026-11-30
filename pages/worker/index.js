@@ -2,6 +2,7 @@ import { radioNow } from '../functions/api/radio-now.js';
 import { radioStation } from '../functions/api/radio-station.js';
 import { badgeResponse } from '../functions/badge/[[path]].js';
 import { HOME_DATA_PATH, homeDataResponse } from './home-data.js';
+import { REACTOR_DATA_PATH, reactorDataResponse } from './reactor-data.js';
 import { weatherResponse } from './weather-api.js';
 import { isTvRoute, tvRoute } from './tv-api.js';
 
@@ -25,6 +26,7 @@ export default {
       }
     }
     const handler = pathname === HOME_DATA_PATH ? homeDataResponse :
+      pathname === REACTOR_DATA_PATH ? reactorDataResponse :
       pathname === '/weather' ? weatherResponse :
       pathname === '/api/radio-now' ? radioNow :
       pathname === '/api/radio-station' ? radioStation :

@@ -20,3 +20,39 @@ export async function hubHead(context, get) {
   await response.body?.cancel();
   return new Response(null, { status: response.status, headers: response.headers });
 }
+
+// Bound internal JSON reads, including decode and local fallback.
+export async function loadPrivateJson(context, { path, local, valid, empty, timeoutMs }) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  async function read() {
+    const binding = context.env?.HUB_BACKEND;
+    if (binding) {
+      try {
+        const request = new Request(new URL(path, context.request.url), { signal });
+        const response = await binding.fetch(request);
+        if (response.ok) {
+          const data = await response.json();
+          if (valid(data)) return data;
+        } else {
+          void response.body?.cancel().catch(() => {});
+        }
+      } catch {
+        // Transport, decode or abort failure.
+      }
+    }
+    return signal.aborted ? empty : local(context);
+  }
+  let timer;
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(empty);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([read(), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -77,7 +77,7 @@ The shared browser WebMCP provides read-only `get_travny_tv_channels` and
 
 Pages owns public URLs, static assets, HTML middleware, SEO and redirects.
 Private Worker owns radio metadata, badge rendering, weather JSON, TV
-API/playlist routes and the combined live home data read; Pages delegates GET/HEAD endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
+API/playlist routes, the combined live home data read and Reactor normalization; Pages delegates GET/HEAD endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
 binding fetch exception falls back to the same shared implementation.
 Worker HTTP responses (including upstream errors) pass through unchanged.
 Badge, weather and TV routes also fall back on an unmarked 404 from an older
@@ -89,8 +89,10 @@ backend to `weather`. Pages keeps its binding for rollback.
 Home weather and TV catalog: one private `/__hub/home-data` request.
 Pages renders HTML; the Worker reads both upstream services in parallel.
 No public route for internal data. Local readers retained for rollback.
-Atom stays beside Pages assets; avoid duplicate publication indexes and
-public-origin fetches for data already available via `ASSETS`.
+Reactor: private `/__hub/reactor?view=home|latest|feed`; one shared normalizer,
+fixed limits and ordering, stable IDs. `REACTOR_SERVICE` on both runtimes.
+Bound reads share one deadline with local fallback. Atom rendering stays
+beside Pages assets; no duplicate indexes or public-origin asset fetches.
 GET/HEAD only; existing JSON and cache headers preserved.
 The home radio defaults to TRAVNY Radio (direct MP3 from Tailscale Funnel).
 Its live-track link and the shared menu open the standalone player at
@@ -117,7 +119,9 @@ Cloudflare Builds settings for `travny-hub-backend`:
   `pages/functions/_shared/model-icons.js`,
   `pages/tests/badge.test.mjs`, `pages/functions/weather.js`,
   `pages/functions/_shared/service-fetch.js`, `pages/functions/_shared/shitpost.js`,
-  `pages/tests/service-fetch.test.mjs`, `pages/tests/tv-api.test.mjs`.
+  `pages/tests/service-fetch.test.mjs`, `pages/tests/tv-api.test.mjs`,
+  `pages/functions/_shared/digests.js`, `pages/functions/_shared/publication-lang.js`,
+  `pages/tests/teksty-feed.test.mjs`.
 
 Pages keeps its existing Git build. After first successful Worker build, add
 production service binding `HUB_BACKEND` → `travny-hub-backend` and redeploy

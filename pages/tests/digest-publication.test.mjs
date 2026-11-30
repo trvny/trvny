@@ -211,9 +211,10 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     assert.ok(main, 'publication list is present');
     assert.ok(main.includes(reactorHome));
     assert.equal(main.split('href="/przeglad/"').length - 1, 1);
-    assert.doesNotMatch(main, /href="\/przeglad\/2026-11-02\/"/);
+    assert.equal(textsHtml.split('href="/przeglad/"').length - 1, 2, 'one archive link in the list and one in the navigation');
+    assert.doesNotMatch(textsHtml, /href="\/przeglad\/2026-11-02\/"/);
     assert.ok(main.includes('REACTOR ↗'));
-    assert.ok(!main.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
+    assert.ok(!textsHtml.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
     const atom = await (await feed(context('/teksty/feed.xml'))).text();
     assert.ok(atom.includes('<link rel="alternate" href="https://shitpost.bartek.lol/posts/gh-1-7"/>'));
   } finally {

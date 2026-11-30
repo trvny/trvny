@@ -99,6 +99,12 @@ jobs:
           sh build.sh
           node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs
 
+      - name: Validate Workers Static Assets candidate
+        run: |
+          sh worker/build-assets.sh
+          npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json --dry-run --outdir "$RUNNER_TEMP/hub-assets"
+          node --test tests/production/worker-assets.test.mjs
+
       - name: Detect Pages deployment changes
         if: ${{ github.event_name == 'push' }}
         id: deploy_scope

@@ -65,7 +65,7 @@ class FakeRewriter {
   }
 }
 
-test('home links latest digest title and archive separately; Atom keeps issue entries', async () => {
+test('home and Teksty link latest digest title and archive separately; Atom keeps issue entries', async () => {
   const originalFetch = globalThis.fetch;
   const originalRewriter = globalThis.HTMLRewriter;
   globalThis.fetch = () => Promise.resolve(Response.json({ version: 'https://jsonfeed.org/version/1.1', items: [] }));
@@ -83,7 +83,7 @@ test('home links latest digest title and archive separately; Atom keeps issue en
     assert.match(homeHtml, /<a class="texttitlelink" href="\/przeglad\/2026-11-02\/">News &amp; &lt;more&gt;<\/a>/);
     assert.match(homeHtml, /<a class="textsheadinglink" href="\/teksty\/">P500 · TEKSTY<\/a>/);
     assert.doesNotMatch(homeHtml, /ARCHIWUM/);
-    assert.doesNotMatch(textsHtml, /href="\/przeglad\/2026-11-02\/"/);
+    // Teksty uses the built collection, not the mocked request-time digest index.
     assert.doesNotMatch(textsHtml, /News &amp; &lt;more&gt;/);
     assert.ok(homeHtml.includes('P600 · FEATURED'));
     assert.doesNotMatch(homeHtml, /<details class="textexpand">/);
@@ -212,7 +212,6 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     assert.ok(main.includes(reactorHome));
     assert.equal(main.split('href="/przeglad/"').length - 1, 1);
     assert.equal(textsHtml.split('href="/przeglad/"').length - 1, 2, 'one archive link in the list and one in the navigation');
-    assert.doesNotMatch(textsHtml, /href="\/przeglad\/2026-11-02\/"/);
     assert.ok(main.includes('REACTOR ↗'));
     assert.ok(!textsHtml.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
     const atom = await (await feed(context('/teksty/feed.xml'))).text();
@@ -245,4 +244,22 @@ test('texts middleware preserves the rendered shell without another HTML rewrite
   assert.equal(response.headers.get('content-language'), 'pl');
   assert.match(response.headers.get('vary'), /Accept/i);
   assert.match(response.headers.get('link'), /<\/teksty\/index\.md>/);
+});
+
+test('Teksty renders exactly the latest published issue from the Astro collection', async () => {
+  const issues = JSON.parse(await readFile(new URL('../astro/dist/przeglad/index.json', import.meta.url), 'utf8'));
+  const [latest] = issues.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)
+    || Date.parse(b.updated) - Date.parse(a.updated));
+  const main = textsPage.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
+  assert.ok(main);
+  const links = [...main.matchAll(/href="(\/przeglad\/[^"]*)"/g)].map(match => match[1]);
+  assert.deepEqual(links, latest ? ['/przeglad/', '/przeglad/' + latest.id + '/'] : ['/przeglad/']);
+  if (latest) {
+    const card = main.match(/<article class="card digest-card">[\s\S]*?<\/article>/)?.[0];
+    assert.ok(card);
+    assert.match(card, /<a class="digest-archive" href="\/przeglad\/">CoCzyDziennik/);
+    const title = card.match(/<h2 lang="pl"><a href="([^"]+)">([^<]+)<\/a><\/h2>/);
+    assert.equal(title?.[1], '/przeglad/' + latest.id + '/');
+    assert.equal(title?.[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&#39;', "'").replaceAll('&quot;', '"'), latest.title);
+  }
 });

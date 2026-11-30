@@ -7,6 +7,12 @@ import { latestFirst, publicationPath } from '../../../../functions/_shared/dige
 import { publicationLang } from '../../../../functions/_shared/publication-lang.js';
 
 const posts = (await getCollection('texts')).map(entry => entry.data).sort(latestFirst);
+const [latestDigest] = (await getCollection('digests', ({ data }) => !data.draft))
+  .map(({ id, data }) => ({
+    slug: id, digest: true, title: data.title, summary: data.description,
+    date: data.date.toISOString(), updated: (data.updated ?? data.date).toISOString(),
+  }))
+  .sort(latestFirst);
 ---
 <LegacyPage {html} shellPath="/teksty/">
   <main class="shell">
@@ -14,12 +20,16 @@ const posts = (await getCollection('texts')).map(entry => entry.data).sort(lates
     <h1>TEKSTY</h1>
     <p class="lede">Porównania, eksperymenty i inne rzeczy z kategorii „kto normalny to mierzy?”. Małe publikacje, bez silnika blogowego ważącego pół internetu.</p>
     <div class="rule"></div>
-    <a class="card" href="/przeglad/">
+    {latestDigest ? <article class="card digest-card">
+      <div class="meta"><a class="digest-archive" href="/przeglad/">CoCzyDziennik · ARCHIWUM ›</a> · <time datetime={latestDigest.date.slice(0, 10)}>{latestDigest.date.slice(0, 10)}</time></div>
+      <h2 lang="pl"><a href={publicationPath(latestDigest)}>{latestDigest.title}</a></h2>
+      <p lang="pl">{latestDigest.summary}</p>
+    </article> : <a class="card" href="/przeglad/">
       <span class="go">ARCHIWUM ›</span>
       <div class="meta">CoCzyDziennik</div>
       <h2 lang="pl">Wszystkie wydania</h2>
       <p lang="pl">Przeglądy uporządkowane od najnowszego. Pełna lista w archiwum.</p>
-    </a>
+    </a>}
     <div id="text-list">
       {posts.map(post => <a class="card" href={publicationPath(post)}>
         <span class="go">OTWÓRZ ›</span>

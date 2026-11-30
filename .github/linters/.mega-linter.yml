@@ -25,7 +25,7 @@ UPDATED_SOURCES_REPORTER: true
 UPDATED_SOURCES_REPORTER_DIR: updated_sources
 
 # The workflow artifact is the reporting surface. Avoid PR-comment/check spam.
-GITHUB_COMMENT_REPORTER: false
+GITHUB_COMMENT_REPORTER: true
 GITHUB_STATUS_REPORTER: false
 
 

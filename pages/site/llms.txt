@@ -9,6 +9,8 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 ## Main routes
 
 - [Hub](https://bartek.lol/) · [Markdown](https://bartek.lol/index.md)
+- [Lab Markdown](https://bartek.lol/lab/index.md) · [About and privacy](https://bartek.lol/lab/about/index.md) · [Tokenizer](https://bartek.lol/lab/tokenizer/index.md)
+- [CoCzyDziennik Markdown archive](https://bartek.lol/przeglad/index.md) · each published issue also has `index.md`.
 - [TVPI](https://bartek.lol/tv/) · [Markdown](https://bartek.lol/tv/index.md) · [M3U](https://bartek.lol/tv/playlist.m3u) · [channels JSON](https://bartek.lol/tv/api/channels) · [manifest status JSON](https://bartek.lol/tv/api/status)
 - [TRAVNY Radio](https://bartek.lol/radio/) · [Markdown](https://bartek.lol/radio/index.md) · [MP3](https://radio.bartek.lol/radio.mp3) · [now-playing JSON](https://bartek.lol/api/radio-station?station=travny)
 - [TRAVNY Lab](https://bartek.lol/lab/): experiments and live widgets · [Tokenizer playground](https://bartek.lol/lab/tokenizer/): count text tokens locally

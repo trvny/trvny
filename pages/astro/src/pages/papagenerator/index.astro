@@ -7,7 +7,7 @@
 <meta property="og:url" content="https://bartek.lol/papagenerator/">
 <meta property="og:image" content="https://bartek.lol/assets/og.png">
 <title>PAPAGENERATOR // Holy image manipulation</title>
-<style>
+<style is:inline>
 :root{font-family:ui-sans-serif,system-ui,sans-serif;color:#f5f5f8;background:#101118;font-synthesis:none}*{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 80% -20%,#34210e,transparent 55%),#101118}
 header{max-width:1140px;margin:auto;padding:26px 20px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -46,8 +46,8 @@ button:hover,.filebtn:hover{border-color:#ffd866}button:focus-visible,.filebtn:f
 </section>
 <section class="panel"><h2>03 / Emergency controls</h2><div class="actions"><button id="undo">↶ Undo</button><button id="reset">↺ Reset</button></div><p class="muted" style="font-size:12px">Tip: select a sticker on the canvas. Drag, resize, rotate. Delete key removes selected layer.</p></section>
 </aside></main><footer>Made for memes. Photos never leave your browser. No tracking, no servers, no cursed API keys.</footer>
-<script type="module" data-astro-rerun>
-import { skibidiClamp, yeetIntoFrame, certifiedRizz, sigmaDistance } from './brainrot.js';
+<script is:inline type="module" data-astro-rerun>
+import { skibidiClamp, yeetIntoFrame, certifiedRizz, sigmaDistance } from '/papagenerator/brainrot.js';
 const canvas=document.querySelector('#canvas'), ctx=canvas.getContext('2d');
 const page = document.body;
 const $=s=>page.querySelector(s), layers=[], history=[];

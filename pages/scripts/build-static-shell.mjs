@@ -44,7 +44,7 @@ export const STATIC_PAGES = [
     "path": "/papagenerator/",
     "page": "papagenerator",
     "lang": "en",
-    "source": "papagenerator/index.html"
+    "source": "astro/dist/papagenerator/index.html"
   },
   {
     "file": "radio/index.html",
@@ -55,7 +55,8 @@ export const STATIC_PAGES = [
   {
     "file": "badges/index.html",
     "path": "/badges/",
-    "lang": "pl"
+    "lang": "pl",
+    "source": "astro/dist/badges/index.html"
   }
 ];
 

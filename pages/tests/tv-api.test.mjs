@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tvCatalog, tvStatus, tvRoute, buildHubPlaylist } from "../functions/_shared/tv-api.js";
+import { tvCatalog, tvStatus, tvRoute, buildHubPlaylist } from "../worker/tv-api.js";
 import { onRequest } from "../functions/_middleware.js";
+import worker from "../worker/index.js";
 
 const item = { id: "399697", number: "101", slug: "tvp1", name: "TVP 1 HD",
   group: "Polska", logo: "https://s.tvp.pl/logo.png",
@@ -99,4 +100,39 @@ test("public TVPI fallback refuses redirects", async () => {
   assert.equal(res.status, 503);
   assert.equal(calls, 1);
   assert.equal(redirectMode, "manual");
+});
+
+test("Pages delegates TV APIs to the private Worker and retains old-version fallback", async () => {
+  for (const path of ["/tv/api/channels", "/tv/api/status", "/tv/playlist.m3u", "/tv/tvp1.m3u8", "/tv/missing.m3u"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const ctx = context(path, method);
+      const local = await onRequest(ctx);
+      ctx.env.HUB_BACKEND = { fetch: request => worker.fetch(request, { TVPI_SERVICE: service }) };
+      const remote = await onRequest(ctx);
+      assert.equal(remote.status, local.status, path);
+      assert.equal(remote.headers.get("x-travny-backend"), "worker", path);
+      for (const [name, value] of local.headers) assert.equal(remote.headers.get(name), value, path);
+      const expected = await local.text();
+      assert.equal(await remote.text(), expected, path);
+      for (const fetch of [async () => new Response("Not found", { status: 404 }), async () => { throw new Error("binding offline"); }]) {
+        ctx.env.HUB_BACKEND = { fetch };
+        const fallback = await onRequest(ctx);
+        assert.equal(fallback.status, local.status, path);
+        assert.equal(await fallback.text(), expected, path);
+      }
+    }
+  }
+});
+
+test("only TV endpoints reach the private Worker", async () => {
+  for (const path of ["/tv/", "/tv/index.html", "/tv/api/channels/", "/tv/unknown.json"]) {
+    const response = await worker.fetch(new Request("https://bartek.lol" + path));
+    assert.equal(response.status, 404, path);
+    assert.equal(response.headers.get("x-travny-backend"), null, path);
+  }
+  const ctx = context("/tv/api/channels", "POST");
+  ctx.env.HUB_BACKEND = { fetch: () => { throw new Error("must not forward POST"); } };
+  const response = await onRequest(ctx);
+  assert.equal(response.status, 405);
+  assert.equal(await response.text(), "");
 });

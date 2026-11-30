@@ -3,7 +3,8 @@ import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { serviceFetch, WEATHER_STATE_URL } from "./_shared/service-fetch.js";
 import { ORIGIN } from "./_shared/page-seo.js";
 import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
-import { tvCatalog, tvRoute } from "./_shared/tv-api.js";
+import { isTvRoute, tvCatalog, tvRoute } from "../worker/tv-api.js";
+import { forwardHubRequest } from "./_shared/hub-backend.js";
 
 // Edge rules also cover static paths that bypass Functions.
 const CANONICAL_HOST = new URL(ORIGIN).hostname;
@@ -269,8 +270,13 @@ export async function onRequest(context) {
     }), url.hostname);
   }
 
-  const tvResponse = await tvRoute(context, url);
-  if (tvResponse) return withPreviewNoindex(tvResponse, url.hostname);
+  if (isTvRoute(url.pathname)) {
+    const local = ctx => tvRoute(ctx, url);
+    const response = ["GET", "HEAD"].includes(context.request.method)
+      ? await forwardHubRequest(context, local, { fallbackOnMissingRoute: true })
+      : await local(context);
+    return withPreviewNoindex(response, url.hostname);
+  }
 
   const markdown = await negotiateMarkdown(context, url);
   if (markdown) return withPreviewNoindex(markdown, url.hostname);

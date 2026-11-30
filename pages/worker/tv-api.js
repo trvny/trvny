@@ -102,14 +102,24 @@ function reply(request, value, contentType, status = 200) {
   return new Response(body, { status, headers });
 }
 
-export async function tvRoute(context, url, fetchImpl = fetch) {
-  const path = url.pathname;
+function matchTvRoute(path) {
   if (!path.startsWith("/tv/")) return null;
   const isStream = /^\/tv\/([a-z0-9-]{1,32})\.m3u8$/.exec(path);
   const isOneM3u = /^\/tv\/([a-z0-9-]{1,32})\.m3u$/.exec(path);
   const api = path === "/tv/api/channels" || path === "/tv/api/status";
   const playlist = path === "/tv/playlist.m3u";
-  if (!(isStream || isOneM3u || api || playlist)) return null;
+  return isStream || isOneM3u || api || playlist ? { isStream, isOneM3u, playlist } : null;
+}
+
+export function isTvRoute(path) {
+  return matchTvRoute(path) !== null;
+}
+
+export async function tvRoute(context, url, fetchImpl = fetch) {
+  const path = url.pathname;
+  const match = matchTvRoute(path);
+  if (!match) return null;
+  const { isStream, isOneM3u, playlist } = match;
   if (!["GET", "HEAD"].includes(context.request.method)) {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   }

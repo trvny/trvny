@@ -9,7 +9,9 @@ const routes = JSON.parse(await readFile(new URL('../site/_routes.json', import.
 test('candidate uses the existing Worker and preserves Pages route precedence', () => {
   const config = assetsConfig(base, routes);
   assert.equal(config.name, base.name);
-  assert.equal(config.compatibility_date, base.compatibility_date);
+  assert.ok(config.compatibility_date >= base.compatibility_date);
+  assert.ok(config.compatibility_date >= '2026-11-18');
+  assert.ok(config.compatibility_flags.includes('nodejs_compat'));
   assert.equal(config.workers_dev, false);
   assert.equal(config.preview_urls, false);
   assert.deepEqual(config.assets.run_worker_first, [...routes.include, ...routes.exclude.map(path => '!' + path)]);

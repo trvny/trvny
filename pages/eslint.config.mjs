@@ -31,7 +31,7 @@ const workerGlobals = Object.fromEntries(
 export default [
   {
     // Generated site output and dependencies: linted elsewhere or not at all.
-    ignores: ["site/**", "node_modules/**"],
+    ignores: ["site/**", "worker/dist/**", "node_modules/**"],
   },
   {
     // This config file is matched too. eslint 9 warns "no matching

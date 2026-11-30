@@ -2,6 +2,8 @@
 import RadioRouter from '../components/RadioRouter.astro';
 import RadioDock from '../components/RadioDock.astro';
 import '../styles/lab.css';
+import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.js';
+import { markdownPath } from '../../../functions/_shared/markdown.js';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
 const { title = 'Laboratory', description = 'Experiments from the TRAVNY workshop.', noindex = false } = Astro.props.frontmatter ?? Astro.props;
 const canonicalPath = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
@@ -30,6 +32,8 @@ const breadcrumbs = breadcrumbJson(crumbs);
     <title>{title} · TRAVNY Lab</title>
     <script type="application/ld+json" set:html={breadcrumbs} />
     <RadioRouter />
+    <Fragment set:html={pageShellHead(Astro.url.pathname)} />
+    {markdownPath(Astro.url.pathname) && <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />}
 </head>
   <body>
     <main class="shell">
@@ -37,5 +41,6 @@ const breadcrumbs = breadcrumbJson(crumbs);
       <slot />
     </main>
     <RadioDock />
+    <Fragment set:html={NAV_BODY} />
 </body>
 </html>

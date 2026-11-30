@@ -259,6 +259,10 @@ Doc Bench edits text and structured documents and performs PDF maintenance local
 - Robots policy: https://bartek.lol/robots.txt
 - Web manifest: https://bartek.lol/site.webmanifest
 - Hub Markdown: https://bartek.lol/index.md
+- Lab Markdown: https://bartek.lol/lab/index.md
+- About and privacy Markdown: https://bartek.lol/lab/about/index.md
+- Tokenizer Markdown: https://bartek.lol/lab/tokenizer/index.md
+- CoCzyDziennik Markdown archive: https://bartek.lol/przeglad/index.md (each published dated issue also has `index.md`)
 - TVPI Markdown: https://bartek.lol/tv/index.md
 - TRAVNY Radio page: https://bartek.lol/radio/
 - TRAVNY Radio Markdown: https://bartek.lol/radio/index.md

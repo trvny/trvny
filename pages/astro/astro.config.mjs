@@ -13,6 +13,7 @@ export default defineConfig({
     server: { fs: { allow: [
       fileURLToPath(new URL('.', import.meta.url)),
       fileURLToPath(new URL('../site/assets/', import.meta.url)),
+      fileURLToPath(new URL('../functions/_shared/', import.meta.url)),
     ] } },
   },
 });

@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "claudiusz-mcp",
   "main": "src/index.ts",
-  "compatibility_date": "2026-09-24",
+  "compatibility_date": "2026-11-24",
   // A claude.ai connector needs a public URL. The token check in src/index.ts
   // fails closed while CLAUDIUSZ_MCP_TOKEN is unset.
   "workers_dev": true,

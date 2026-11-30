@@ -10,8 +10,9 @@ test('published Pagefind index matches canonical HTML and omits noindex pages', 
   const catalog = JSON.parse(await readFile(new URL('pagefind/pages.json', site), 'utf8'));
   const entry = JSON.parse(await readFile(new URL('pagefind/pagefind-entry.json', site), 'utf8'));
   assert.deepEqual(catalog.pages, expected.map(({ path }) => 'https://bartek.lol' + path));
-  assert.ok(catalog.pages.includes('https://bartek.lol/'));
-  assert.ok(catalog.pages.includes('https://bartek.lol/lab/about/'));
+  const indexed = new Set(catalog.pages);
+  assert.ok(indexed.has('https://bartek.lol/'));
+  assert.ok(indexed.has('https://bartek.lol/lab/about/'));
   assert.ok(catalog.pages.some(url => /\/przeglad\/\d{4}-\d{2}-\d{2}\/$/.test(url)));
   assert.ok(!catalog.pages.some(url => /field-notes|effort-matrix|radio-shell/.test(url)));
   assert.equal(Object.keys(entry.languages).length, 1);

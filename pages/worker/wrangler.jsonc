@@ -19,5 +19,11 @@
     "issues": {
       "enabled": true
     }
-}
+  },
+  "services": [
+    {
+      "binding": "TVPI_SERVICE",
+      "service": "tvpi"
+    }
+  ]
 }

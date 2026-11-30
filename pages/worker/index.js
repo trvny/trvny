@@ -1,10 +1,17 @@
 import { radioNow } from '../functions/api/radio-now.js';
 import { radioStation } from '../functions/api/radio-station.js';
 import { badgeResponse } from '../functions/badge/[[path]].js';
+import { isTvRoute, tvRoute } from './tv-api.js';
 
 export default {
-  async fetch(request) {
-    const rawPath = new URL(request.url).pathname.replace(/\/$/, '');
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (isTvRoute(url.pathname)) {
+      const response = await tvRoute({ request, env }, url);
+      response.headers.set('x-travny-backend', 'worker');
+      return response;
+    }
+    const rawPath = url.pathname.replace(/\/$/, '');
     const pathname = rawPath.toLowerCase();
     const badgePath = pathname.startsWith('/badge/') ? rawPath.slice('/badge/'.length) : null;
     let params;

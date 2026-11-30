@@ -104,3 +104,31 @@ test("TV aliases retain Markdown negotiation and do not rewrite the pre-rendered
     assert.equal(html.headers.get("vary"), "Accept");
   }
 });
+
+
+test("Lab and digest variants keep the Astro shell and negotiate explicit Markdown", async () => {
+  for (const route of ["/lab", "/lab/about", "/lab/tokenizer", "/przeglad", "/przeglad/2026-11-23"]) {
+    for (const suffix of ["", "/", "/index.html"]) {
+      const url = "https://bartek.lol" + route + suffix;
+      const response = await onRequest({
+        request: new Request(url, { headers: { accept: "text/markdown" } }),
+        env: { ASSETS: { fetch: async req => {
+          assert.equal(new URL(req.url).pathname, route + "/index.md");
+          return new Response("# Document");
+        } } },
+      });
+      assert.equal(await response.text(), "# Document");
+      assert.match(response.headers.get("content-type"), /text\/markdown/);
+      const html = await onRequest({
+        request: new Request(url),
+        next: async () => new Response("<html>Astro shell</html>", { headers: { "content-type": "text/html" } }),
+      });
+      assert.equal(await html.text(), "<html>Astro shell</html>");
+      assert.match(html.headers.get("vary"), /Accept/i);
+    }
+  }
+  for (const route of ["/lab/field-notes/", "/lab/unknown/", "/przeglad/unknown/"]) {
+    const url = new URL("https://bartek.lol" + route);
+    assert.equal(await negotiateMarkdown({ request: new Request(url, { headers: { accept: "text/markdown" } }), env: { ASSETS: { fetch: () => assert.fail("not an exposed variant") } } }, url), null);
+  }
+});

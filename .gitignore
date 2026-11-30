@@ -101,3 +101,7 @@ worker-configuration.d.ts
 /pages/site/tv/index.html
 
 /pages/site/pagefind/
+
+# Generated Markdown variants
+/pages/site/lab/**/index.md
+/pages/site/przeglad/**/index.md

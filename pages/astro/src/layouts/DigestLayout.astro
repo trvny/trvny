@@ -1,6 +1,8 @@
 ---
 import RadioRouter from '../components/RadioRouter.astro';
 import RadioDock from '../components/RadioDock.astro';
+import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.js';
+import { markdownPath } from '../../../functions/_shared/markdown.js';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
 const { title, description, published } = Astro.props;
 const article = Boolean(published);
@@ -43,6 +45,8 @@ const articleJson = article && JSON.stringify({
   <script type="application/ld+json" set:html={breadcrumbs} />
   {articleJson && <script type="application/ld+json" set:html={articleJson} />}
   <RadioRouter />
+    <Fragment set:html={pageShellHead(Astro.url.pathname)} />
+    {markdownPath(Astro.url.pathname) && <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />}
 </head>
 <body>
   <main class="shell">
@@ -50,6 +54,7 @@ const articleJson = article && JSON.stringify({
     <slot />
   </main>
   <RadioDock />
+    <Fragment set:html={NAV_BODY} />
 </body>
 </html>
 <style is:global>

@@ -37,8 +37,12 @@ uses shared `functions/_shared/page-shell.js`, writes navigation, SEO and
 static `_headers`; exact document aliases bypass Functions.
 Run `sh build.sh` before serving `site/` locally; generated shell and route
 headers are build output. CI rejects committed shell markers in tracked HTML.
-Keep dynamic HTML,
-discovery, feeds, redirects and APIs in middleware. Avoid broad
+Lab and digest layouts also render the shared shell in Astro. Middleware
+negotiates Markdown, sets headers and preserves aliases; no HTML rewrite for
+these layouts. Generated Markdown: Lab, About, tokenizer, digest archive and
+published dated issues. Turndown + GFM convert the published main content;
+no second maintained text, draft or Field Notes variant.
+Keep dynamic HTML, discovery, feeds, redirects and APIs in middleware. Avoid broad
 extension globs: dynamic SVG badges and JSON routes share those extensions.
 `bartek.lol` and `travny.pages.dev` serve the hub directly. Cloudflare redirects
 `www.bartek.lol`, `trfny.com` and `www.trfny.com` to the canonical hub.

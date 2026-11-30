@@ -1,4 +1,4 @@
-import { isStaticMarkdownPage, markdownPath, negotiateMarkdown, varyAccept, withMarkdownVary } from "./_shared/markdown.js";
+import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, varyAccept, withMarkdownVary } from "./_shared/markdown.js";
 import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { loadHomeData } from "../worker/home-data.js";
 import { ORIGIN } from "./_shared/page-seo.js";
@@ -258,7 +258,7 @@ export async function onRequest(context) {
   const known = channels.some((channel) => channel.status !== null);
   const countText = known ? `${online}/${channels.length}` : `—/${channels.length || "?"}`;
 
-  // Astro renders the shared shell for home and texts at build time.
+  // Astro renders the shared shell for home, texts, Lab and digests at build time.
   let transformed = assetResponse;
   if (page === "home") {
     let rewriter = new globalThis.HTMLRewriter()
@@ -279,7 +279,7 @@ export async function onRequest(context) {
       }
     }
     transformed = rewriter.transform(assetResponse);
-  } else if (page !== "texts") {
+  } else if (page !== "texts" && !isAstroShellPage(url.pathname)) {
     transformed = new globalThis.HTMLRewriter()
       .on("html", new SetAttribute("lang", pageLanguage))
       .on("head", new AppendHtml(pageShellHead(url.pathname, page)))

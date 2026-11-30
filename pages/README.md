@@ -76,16 +76,21 @@ The shared browser WebMCP provides read-only `get_travny_tv_channels` and
 ## Hub backend
 
 Pages owns public URLs, static assets, HTML middleware, SEO and redirects.
-Private Worker owns radio metadata, badge rendering, weather JSON and TV
-API/playlist routes; Pages delegates GET/HEAD endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
+Private Worker owns radio metadata, badge rendering, weather JSON, TV
+API/playlist routes and the combined live home data read; Pages delegates GET/HEAD endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
 binding fetch exception falls back to the same shared implementation.
 Worker HTTP responses (including upstream errors) pass through unchanged.
 Badge, weather and TV routes also fall back on an unmarked 404 from an older
 Worker bundle. TV route implementation: `worker/tv-api.js`; both runtimes reuse
 it. `TVPI_SERVICE` binds the backend to `tvpi`; the Pages binding remains for
-the home page and rollback. Stream bytes never pass through the hub.
+rollback. Stream bytes never pass through the hub.
 `/weather` delegates to `worker/weather-api.js`; `WEATHER_SERVICE` binds the
-backend to `weather`. The home page and rollback still use the Pages binding.
+backend to `weather`. Pages keeps its binding for rollback.
+Home weather and TV catalog: one private `/__hub/home-data` request.
+Pages renders HTML; the Worker reads both upstream services in parallel.
+No public route for internal data. Local readers retained for rollback.
+Atom stays beside Pages assets; avoid duplicate publication indexes and
+public-origin fetches for data already available via `ASSETS`.
 GET/HEAD only; existing JSON and cache headers preserved.
 The home radio defaults to TRAVNY Radio (direct MP3 from Tailscale Funnel).
 Its live-track link and the shared menu open the standalone player at
@@ -131,9 +136,10 @@ Configure in Cloudflare Pages settings; activate with a native Pages build.
 
 ### Workers Static Assets candidate
 
-No production cutover yet. Same `travny-hub-backend` Worker; no new script
-or public hostname. Keep the existing private deployment config and Pages
-Git build active until candidate validation and a reversible cutover.
+Hosting migration paused. Pages remains the public frontend at both
+`bartek.lol` and `travny.pages.dev`; move independent dynamic reads to the
+private `travny-hub-backend` Worker. Keep the existing Git builds.
+Candidate below is optional, dry-run only. No new script or public hostname.
 
 ```sh
 cd pages

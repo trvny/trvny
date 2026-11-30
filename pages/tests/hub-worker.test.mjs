@@ -145,3 +145,47 @@ test('weather passes through upstream errors without retrying public fetch', asy
   assert.deepEqual(await error.json(), { error: 'upstream_503' });
   assert.equal(publicFetch.mock.callCount(), 0);
 });
+
+test('home reads TV and weather via one private binding; old Worker falls back', async t => {
+  const { loadHomeData, HOME_DATA_PATH } = await import('../worker/home-data.js');
+  const publicFetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected public fetch'); });
+  const channel = { id: '1', number: '101', slug: 'tvp1', name: 'TVP 1', group: 'TV', logo: 'https://s.tvp.pl/logo.png' };
+  const upstream = {
+    ...weatherEnv(),
+    TVPI_SERVICE: { fetch: () => Response.json({ channels: [channel] }) },
+  };
+  const calls = [];
+  const current = { fetch(request) {
+    calls.push(new URL(request.url).pathname);
+    return worker.fetch(request, upstream);
+  } };
+  const old = { fetch: () => new Response('Not found', { status: 404 }) };
+  const request = new Request('https://bartek.lol/');
+  const expected = { channels: [{ ...channel, streamUrl: 'https://bartek.lol/tv/tvp1.m3u8', no: '101', tag: 'TVP1', status: null }], weatherState: { state: 'ok' } };
+  assert.deepEqual(await loadHomeData({ request, env: { HUB_BACKEND: current } }), expected);
+  assert.deepEqual(calls, [HOME_DATA_PATH]);
+  assert.deepEqual(await loadHomeData({ request, env: { ...upstream, HUB_BACKEND: old } }), expected);
+  assert.deepEqual(await loadHomeData({ request, env: upstream }), expected);
+  assert.equal(publicFetch.mock.callCount(), 0);
+});
+
+test('home data preserves independent upstream degradation and stays private', async () => {
+  const { HOME_DATA_PATH } = await import('../worker/home-data.js');
+  const { onRequest } = await import('../functions/_middleware.js');
+  const request = new Request('https://bartek.lol' + HOME_DATA_PATH);
+  const env = {
+    ...weatherEnv(),
+    TVPI_SERVICE: { fetch: () => new Response(null, { status: 503 }) },
+  };
+  const response = await worker.fetch(request, env);
+  assert.equal(response.headers.get('x-travny-backend'), 'worker');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { channels: [], weatherState: { state: 'ok' } });
+  assert.equal((await worker.fetch(new Request(request, { method: 'POST' }), env)).status, 405);
+  const publicResponse = await onRequest({
+    request,
+    env: { HUB_BACKEND: { fetch: () => { throw new Error('private route exposed'); } } },
+    next: () => new Response(null, { status: 404 }),
+  });
+  assert.equal(publicResponse.status, 404);
+});

@@ -1,6 +1,7 @@
 import { radioNow } from '../functions/api/radio-now.js';
 import { radioStation } from '../functions/api/radio-station.js';
 import { badgeResponse } from '../functions/badge/[[path]].js';
+import { HOME_DATA_PATH, homeDataResponse } from './home-data.js';
 import { weatherResponse } from './weather-api.js';
 import { isTvRoute, tvRoute } from './tv-api.js';
 
@@ -23,7 +24,8 @@ export default {
         return new Response('Invalid path', { status: 400 });
       }
     }
-    const handler = pathname === '/weather' ? weatherResponse :
+    const handler = pathname === HOME_DATA_PATH ? homeDataResponse :
+      pathname === '/weather' ? weatherResponse :
       pathname === '/api/radio-now' ? radioNow :
       pathname === '/api/radio-station' ? radioStation :
       badgePath !== null ? badgeResponse : null;

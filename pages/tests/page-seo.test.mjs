@@ -157,7 +157,7 @@ test("hub catalog matches visible shortcuts and creator identity", async () => {
   assert.ok(links.length > 0, "home shortcuts are empty");
   assert.ok(!links.includes(site.url + "papagenerator/"));
   const badgePage = STATIC_PAGES.find(page => page.path === "/badges/");
-  const badgeSource = await readFile(new URL("../site/" + badgePage.file, import.meta.url), "utf8");
+  const badgeSource = await readFile(new URL("../" + badgePage.source, import.meta.url), "utf8");
   const rendered = renderStaticShell(badgeSource, badgePage);
   const menuLinks = [...rendered.matchAll(/<a class="trvny-nav-link" href="([^"]+)"/g)].map(match => match[1]);
   assert.equal(menuLinks.at(-1), "/lab/about/");

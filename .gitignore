@@ -95,3 +95,5 @@ worker-configuration.d.ts
 # Astro-generated Pages entries
 /pages/site/index.html
 /pages/site/teksty/index.html
+
+/pages/site/badges/

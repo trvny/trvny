@@ -8,10 +8,6 @@ cp token-worldcup/effort-matrix.html "$out/effort-matrix.html"
 # Pages link these sources by relative name; publish them next to the HTML.
 cp token-worldcup/recount-*.py token-worldcup/recount-*.mjs token-worldcup/*-token-counts.json "$out/"
 
-# Publish local Papagenerator runtime files; demos stay in source.
-mkdir -p site/papagenerator
-cp papagenerator/index.html papagenerator/brainrot.js site/papagenerator/
-
 # Publish generated Astro routes without writing over source HTML.
 npm --prefix astro ci --no-audit --no-fund
 mkdir -p site/assets/vendor
@@ -25,6 +21,8 @@ npm --prefix astro run build
 cp astro/dist/universe-webgl.1.js site/assets/vendor/universe-webgl.1.js
 cp astro/dist/index.html site/index.html
 cp astro/dist/teksty/index.html site/teksty/index.html
+cp -R astro/dist/papagenerator site/
+cp -R astro/dist/badges site/
 cp -R astro/dist/lab site/
 cp -R astro/dist/przeglad site/
 if [ -d astro/dist/_astro ]; then cp -R astro/dist/_astro site/; fi

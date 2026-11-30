@@ -7,15 +7,17 @@ Static, mobile-first sticker editor. No backend, account, cookies, analytics or 
 ## Run
 
 ```sh
-python -m http.server 8000 --directory pages/papagenerator
-# visit http://localhost:8000
+cd pages/astro
+npm ci
+npm run dev
+# visit /papagenerator/ on the local dev server
 ```
 
-Use an ordinary static host. The [TRAVNY Pages build](../README.md) publishes the runtime files from this canonical directory; demos stay in source.
+Astro route: [`../astro/src/pages/papagenerator/index.astro`](../astro/src/pages/papagenerator/index.astro). The [TRAVNY Pages build](../README.md) publishes the static output; demos stay here.
 
 ## Source / limits
 
 - Photo or blank canvas; original cartoon stickers, halo, custom transparent PNG. Drag, rotate, resize, duplicate, reorder, remove.
 - PNG export caps at 4096 pixels per edge / 12 megapixels; larger photos scale down.
-- `brainrot.js` is a required runtime module imported by `index.html`; examples in `brainrot/` and `rickroll/` are **not** runtime dependencies. External [Brainrot](https://github.com/Brainrotlang/brainrot) / [Rickroll-Lang](https://github.com/Rick-Lang/rickroll-lang) interpreters are only for those demos.
+- `../astro/public/papagenerator/brainrot.js` is the required browser runtime module; examples in `brainrot/` and `rickroll/` are **not** runtime dependencies. External [Brainrot](https://github.com/Brainrotlang/brainrot) / [Rickroll-Lang](https://github.com/Rick-Lang/rickroll-lang) interpreters are only for those demos.
 - Original inline SVG starter art; custom user images stay local. [Repository license](../../LICENSE).

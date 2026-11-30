@@ -1,6 +1,6 @@
 import { getDigestPosts, latestFirst, publicationPath } from "./_shared/digests.js";
-import { getShitposts, REACTOR_HOME_URL } from "./_shared/shitpost.js";
-import { serviceFetch } from "./_shared/service-fetch.js";
+import { REACTOR_HOME_URL } from "./_shared/shitpost.js";
+import { loadReactorPosts } from "../worker/reactor-data.js";
 import { publicationLang } from "./_shared/publication-lang.js";
 
 function escapeHtml(value) {
@@ -105,7 +105,7 @@ export async function onRequest(context) {
     context.env.ASSETS.fetch(context.request),
     getPosts(context),
     getDigestPosts(context),
-    getShitposts(serviceFetch(context, "REACTOR_SERVICE"), 1, latestFirst),
+    loadReactorPosts(context, "home"),
   ]);
   const contentType = response.headers.get("content-type") || "";
 

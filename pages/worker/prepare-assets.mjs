@@ -9,9 +9,6 @@ export function assetsConfig(base, routes) {
   const patterns = [...routes.include, ...routes.exclude.map(path => '!' + path)];
   if (patterns.length > 100) throw new Error('Too many Worker route patterns');
   const services = (base.services ?? []).filter(service => service.binding !== 'HUB_BACKEND');
-  if (!services.some(service => service.binding === 'REACTOR_SERVICE')) {
-    services.push({ binding: 'REACTOR_SERVICE', service: 'shitpost-reactor' });
-  }
   return {
     ...base,
     main: '../site.js',

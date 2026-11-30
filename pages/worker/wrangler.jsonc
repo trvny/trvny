@@ -28,6 +28,10 @@
     {
       "binding": "WEATHER_SERVICE",
       "service": "weather"
+    },
+    {
+      "binding": "REACTOR_SERVICE",
+      "service": "shitpost-reactor"
     }
   ]
 }

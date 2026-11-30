@@ -207,11 +207,13 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     assert.equal(listing.split(reactorHome).length - 1, 1);
     assert.match(initial, /href="https:\/\/shitpost\.bartek\.lol\/">Reactor<\/a>/);
     const textsHtml = await (await texts(context('/teksty/'))).text();
-    assert.ok(textsHtml.includes(reactorHome));
-    assert.equal(textsHtml.split('href="/przeglad/"').length - 1, 1);
-    assert.doesNotMatch(textsHtml, /href="\/przeglad\/2026-11-02\/"/);
-    assert.ok(textsHtml.includes('REACTOR ↗'));
-    assert.ok(!textsHtml.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
+    const main = textsHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
+    assert.ok(main, 'publication list is present');
+    assert.ok(main.includes(reactorHome));
+    assert.equal(main.split('href="/przeglad/"').length - 1, 1);
+    assert.doesNotMatch(main, /href="\/przeglad\/2026-11-02\/"/);
+    assert.ok(main.includes('REACTOR ↗'));
+    assert.ok(!main.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
     const atom = await (await feed(context('/teksty/feed.xml'))).text();
     assert.ok(atom.includes('<link rel="alternate" href="https://shitpost.bartek.lol/posts/gh-1-7"/>'));
   } finally {

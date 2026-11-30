@@ -76,12 +76,17 @@ The shared browser WebMCP provides read-only `get_travny_tv_channels` and
 ## Hub backend
 
 Pages owns public URLs, static assets, HTML middleware, SEO and redirects.
-Private Worker owns radio metadata, badge rendering, weather JSON and TV API/playlist routes; Pages delegates GET/HEAD
-endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
+Private Worker owns radio metadata, badge rendering, weather JSON and TV
+API/playlist routes; Pages delegates GET/HEAD endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
 binding fetch exception falls back to the same shared implementation.
 Worker HTTP responses (including upstream errors) pass through unchanged.
-Badge, weather and TV routes also fall back on an unmarked 404 from an older Worker bundle. TV route implementation: `worker/tv-api.js`; both runtimes reuse it. `TVPI_SERVICE` binds the backend to `tvpi`; the Pages binding remains for the home page and rollback. Stream bytes never pass through the hub.
-`/weather` delegates to `worker/weather-api.js`; `WEATHER_SERVICE` binds the backend to `weather`. The home page and rollback still use the Pages binding. GET/HEAD only; existing JSON and cache headers preserved.
+Badge, weather and TV routes also fall back on an unmarked 404 from an older
+Worker bundle. TV route implementation: `worker/tv-api.js`; both runtimes reuse
+it. `TVPI_SERVICE` binds the backend to `tvpi`; the Pages binding remains for
+the home page and rollback. Stream bytes never pass through the hub.
+`/weather` delegates to `worker/weather-api.js`; `WEATHER_SERVICE` binds the
+backend to `weather`. The home page and rollback still use the Pages binding.
+GET/HEAD only; existing JSON and cache headers preserved.
 The home radio defaults to TRAVNY Radio (direct MP3 from Tailscale Funnel).
 Its live-track link and the shared menu open the standalone player at
 `radio.bartek.lol`; the info page remains canonical at `/radio/` and is

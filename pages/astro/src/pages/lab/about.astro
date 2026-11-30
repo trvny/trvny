@@ -16,7 +16,10 @@ import LabLayout from '../../layouts/LabLayout.astro';
   <section class="panel" style="margin-top:16px" aria-labelledby="source-heading">
     <h2 id="source-heading">Source and feedback</h2>
     <p>Browse the <a href="https://github.com/trvny/trvny/tree/main/pages">hub source</a> or the <a href="https://github.com/travnie/twojstar/tree/main/benches">workbench source</a>.</p>
-    <p>Browse the <a href="https://travnie.docs7.io/">travnie project documentation (Docs7)</a> for guides across the wider ecosystem.</p>
+    <div class="documentation-links" aria-label="Project documentation">
+      <a href="https://ai.bartek.lol/"><strong>.ai Wiki</strong><span>AI profiles, instructions and skills</span></a>
+      <a href="https://travnie.docs7.io/"><strong>Docs7</strong><span>Project guides and technical references</span></a>
+    </div>
     <p><a href="https://github.com/trvny/trvny/issues">Report a hub issue</a> or <a href="https://github.com/travnie/twojstar/issues">report a workbench issue</a>. Never include confidential input or credentials in a public report.</p>
   </section>
   <section class="panel" style="margin-top:16px" aria-labelledby="privacy">
@@ -34,3 +37,21 @@ import LabLayout from '../../layouts/LabLayout.astro';
   </section>
   <p><a href="/lab/">Back to the workshop</a></p>
 </LabLayout>
+
+<style>
+  .documentation-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .documentation-links a {
+    display: grid;
+    gap: 4px;
+    border: 1px solid var(--line);
+    padding: 12px;
+    text-decoration: none;
+  }
+  .documentation-links a:hover { border-color: var(--yellow); }
+  .documentation-links span { color: var(--muted); }
+</style>

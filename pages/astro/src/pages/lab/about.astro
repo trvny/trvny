@@ -38,20 +38,3 @@ import LabLayout from '../../layouts/LabLayout.astro';
   <p><a href="/lab/">Back to the workshop</a></p>
 </LabLayout>
 
-<style>
-  .documentation-links {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 12px;
-    margin: 16px 0;
-  }
-  .documentation-links a {
-    display: grid;
-    gap: 4px;
-    border: 1px solid var(--line);
-    padding: 12px;
-    text-decoration: none;
-  }
-  .documentation-links a:hover { border-color: var(--yellow); }
-  .documentation-links span { color: var(--muted); }
-</style>

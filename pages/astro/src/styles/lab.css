@@ -70,3 +70,19 @@ audio { max-width: 100%; width: 100%; margin: 12px 0; }
   .news { grid-row: auto; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.documentation-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.documentation-links a {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  text-decoration: none;
+}
+.documentation-links a:hover { border-color: var(--yellow); }
+.documentation-links span { color: var(--muted); }

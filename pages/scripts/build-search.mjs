@@ -9,8 +9,9 @@ const ORIGIN = 'https://bartek.lol';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url));
 
 function attribute(tag, name) {
-  return new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i')
-    .exec(tag)?.slice(1).find(value => value !== undefined);
+  const match = [...tag.matchAll(/\s+([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+    .find(parts => parts[1].toLowerCase() === name);
+  return match?.slice(2).find(value => value !== undefined);
 }
 
 export function canonicalSearchPath(html, file) {

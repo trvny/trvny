@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { canonicalSearchPath } from '../scripts/build-search.mjs';
 import { createSiteSearch, normalizeSearchResult } from '../site/assets/site-search.mjs';
 
-const doc = (path, robots = 'index,follow') => '<html><head><meta content="' + robots
+function doc(path, robots = 'index,follow') {
+  return '<html><head><meta content="' + robots
   + '" name="robots"><link href="https://bartek.lol' + path + '" rel="canonical"></head><body><h1>Title</h1></body></html>';
+}
 
 test('search selects only canonical public final HTML', () => {
   assert.equal(canonicalSearchPath(doc('/lab/about/'), 'lab/about/index.html'), '/lab/about/');

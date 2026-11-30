@@ -32,6 +32,7 @@
     "/badges/",
     "/badges",
     "/badges/index.html",
-    "/radio/logo.png"
+    "/radio/logo.png",
+    "/pagefind/*"
   ]
 }

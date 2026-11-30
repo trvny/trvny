@@ -123,3 +123,16 @@ body.trvny-nav-locked { overflow: hidden !important; }
 @media (prefers-reduced-motion: reduce) {
   #trvny-nav-drawer { transition: none; }
 }
+
+#trvny-page-search-status { margin: 20px 0 7px; color: #aab1bb; font-size: 17px; }
+#trvny-page-search-results[hidden], #trvny-page-search-status[hidden] { display: none; }
+.trvny-page-search-link {
+  display: block; padding: 9px 10px; margin-bottom: 5px;
+  border-left: 3px solid #3a4150; color: #e6e8ea !important;
+  font-size: 20px; line-height: 1.1; text-decoration: none !important;
+  overflow-wrap: anywhere;
+}
+.trvny-page-search-link:focus-visible, .trvny-page-search-link:hover {
+  border-left-color: #46e0e0; color: #46e0e0 !important; background: #101725; outline: none;
+}
+.trvny-page-search-link small { display: block; margin-top: 5px; font-size: 15px; color: #aab1bb; }

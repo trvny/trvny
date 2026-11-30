@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { canonicalSearchPath } from '../scripts/build-search.mjs';
+import { createSiteSearch, normalizeSearchResult } from '../site/assets/site-search.mjs';
+
+const doc = (path, robots = 'index,follow') => '<html><head><meta content="' + robots
+  + '" name="robots"><link href="https://bartek.lol' + path + '" rel="canonical"></head><body><h1>Title</h1></body></html>';
+
+test('search selects only canonical public final HTML', () => {
+  assert.equal(canonicalSearchPath(doc('/lab/about/'), 'lab/about/index.html'), '/lab/about/');
+  assert.equal(canonicalSearchPath(doc('/'), 'index.html'), '/');
+  assert.equal(canonicalSearchPath(doc('/teksty/universe'), 'teksty/universe.html'), '/teksty/universe');
+  assert.equal(canonicalSearchPath(doc('/lab/field-notes/', 'noindex,follow'), 'lab/field-notes/index.html'), null);
+  assert.equal(canonicalSearchPath(doc('/lab/'), 'lab/duplicate.html'), null);
+  assert.equal(canonicalSearchPath('<html><head></head><body>internal</body></html>', 'radio-shell/index.html'), null);
+  assert.equal(canonicalSearchPath(doc('/lab/').replace('bartek.lol', 'other.test'), 'lab/index.html'), null);
+});
+
+test('one lazy search client returns bounded plain canonical results', async () => {
+  let loads = 0;
+  const queries = [];
+  const search = createSiteSearch(async () => {
+    loads++;
+    return { async search(query) {
+      queries.push(query);
+      return { results: [
+        { data: async () => ({ url: '/teksty/universe.html', meta: { title: 'Universe' }, plain_excerpt: '<plain text>' }) },
+        { data: async () => ({ url: 'https://evil.test/', meta: { title: 'Bad' } }) },
+      ] };
+    } };
+  });
+  assert.deepEqual(await search('a'), []);
+  assert.equal(loads, 0);
+  assert.deepEqual(await search(' universe ', 2), [{
+    url: 'https://bartek.lol/teksty/universe', title: 'Universe', excerpt: '<plain text>',
+  }]);
+  assert.equal((await search('radio', 1)).length, 1);
+  assert.equal(loads, 1);
+  assert.deepEqual(queries, ['universe', 'radio']);
+  await assert.rejects(search('radio', 13), /Invalid/);
+  assert.equal(normalizeSearchResult({ url: '//evil.test/' }), null);
+});

@@ -106,6 +106,7 @@
         { name: "Project atlas", url: base + "/teksty/githubowa-kraina/atlas.json" },
         { name: "Infrastructure snapshot", url: base + infrastructurePath },
         { name: "Sitemap", url: base + "/sitemap.xml" },
+        { name: "Search page catalog", url: base + "/pagefind/pages.json" },
       ] };
     },
   };
@@ -309,7 +310,36 @@
     },
   };
 
-  for (const definition of [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure]) {
+  const siteSearch = {
+    name: "search_travny_pages",
+    title: "Search TRAVNY pages",
+    description: "Full-text search of public hub HTML, including articles, daily editions and documentation. Returns canonical URLs and plain excerpts. Excludes noindex pages.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", minLength: 2, maxLength: 100 },
+        limit: { type: "integer", minimum: 1, maximum: 12 },
+      },
+      required: ["query"], additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    async execute(input = {}) {
+      if (!input || typeof input !== "object" || Array.isArray(input)
+        || Object.keys(input).some(key => key !== "query" && key !== "limit")
+        || typeof input.query !== "string" || input.query.trim().length < 2 || input.query.length > 100
+        || (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 12))) {
+        return { ok: false, error: "Valid query and optional limit (1–12) required." };
+      }
+      try {
+        const { searchHub } = await import("/assets/site-search.mjs?v=1");
+        return { ok: true, results: await searchHub(input.query, input.limit) };
+      } catch {
+        return { ok: false, error: "Page search temporarily unavailable." };
+      }
+    },
+  };
+
+  for (const definition of [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch]) {
     try {
       Promise.resolve(context.registerTool(definition, { signal: lifecycle.signal }))
         .catch((error) => console.warn("TRAVNY WebMCP registration failed", error));

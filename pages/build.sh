@@ -37,5 +37,8 @@ node scripts/build-static-shell.mjs
 # Drop digest editions left in the sitemap by older local builds.
 node scripts/sitemap-variants.mjs
 
+# Index the final canonical HTML; no new search service.
+node scripts/build-search.mjs
+
 # Legacy AI Catalog path uses the same ARD manifest; one maintained source.
 cp site/.well-known/ard.json site/.well-known/ai-catalog.json

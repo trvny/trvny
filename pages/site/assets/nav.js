@@ -7,6 +7,10 @@
   const empty = document.getElementById("trvny-nav-empty");
   if (!toggle || !drawer || !backdrop || !closeButton) return;
 
+  const pageResults = document.getElementById("trvny-page-search-results");
+  const pageStatus = document.getElementById("trvny-page-search-status");
+  let searchGeneration = 0;
+  let searchTimer;
   let previousFocus = null;
   const links = [...drawer.querySelectorAll(".trvny-nav-link")];
   const groups = [...drawer.querySelectorAll(".trvny-nav-group")];
@@ -24,7 +28,46 @@
     for (const group of groups) {
       group.hidden = !group.querySelector(".trvny-nav-link:not([hidden])");
     }
-    empty.hidden = links.some((link) => !link.hidden);
+    empty.hidden = links.some((link) => !link.hidden) || Boolean(pageResults && search.value.trim().length >= 2);
+  }
+
+  function resetPageResults() {
+    searchGeneration++;
+    clearTimeout(searchTimer);
+    pageResults?.replaceChildren();
+    if (pageResults) pageResults.hidden = true;
+    if (pageStatus) pageStatus.hidden = true;
+  }
+
+  function searchPages() {
+    resetPageResults();
+    const query = search?.value.trim();
+    if (!pageResults || !pageStatus || !query || query.length < 2) return;
+    const generation = searchGeneration;
+    pageStatus.hidden = false;
+    pageStatus.textContent = "Searching pages…";
+    searchTimer = setTimeout(async () => {
+      try {
+        const { searchHub } = await import("/assets/site-search.mjs?v=1");
+        const matches = await searchHub(query);
+        if (generation !== searchGeneration) return;
+        for (const result of matches) {
+          const link = document.createElement("a");
+          link.className = "trvny-page-search-link";
+          const url = new URL(result.url);
+          link.href = url.pathname + url.search + url.hash;
+          link.textContent = result.title;
+          const excerpt = document.createElement("small");
+          excerpt.textContent = result.excerpt;
+          link.append(excerpt);
+          pageResults.append(link);
+        }
+        pageResults.hidden = !matches.length;
+        pageStatus.textContent = matches.length ? "Pages" : "No matching pages.";
+      } catch {
+        if (generation === searchGeneration) pageStatus.textContent = "Page search unavailable. Menu remains available.";
+      }
+    }, 180);
   }
 
   function openDrawer() {
@@ -48,6 +91,7 @@
     backdrop.hidden = true;
     document.body.classList.remove("trvny-nav-locked");
     if (search) search.value = "";
+    resetPageResults();
     filterLinks();
     if (previousFocus instanceof HTMLElement) previousFocus.focus();
   }
@@ -55,10 +99,10 @@
   toggle.addEventListener("click", openDrawer);
   closeButton.addEventListener("click", closeDrawer);
   backdrop.addEventListener("click", closeDrawer);
-  search?.addEventListener("input", filterLinks);
+  search?.addEventListener("input", () => { filterLinks(); searchPages(); });
 
   const keys = new AbortController();
-  document.addEventListener("astro:after-swap", () => keys.abort(), { once: true });
+  document.addEventListener("astro:after-swap", () => { resetPageResults(); keys.abort(); }, { once: true });
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.isComposing) return;
     if (search && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
@@ -74,7 +118,7 @@
       closeDrawer();
       return;
     }
-    const results = links.filter((link) => !link.hidden);
+    const results = [...links.filter((link) => !link.hidden), ...(pageResults?.querySelectorAll("a") ?? [])];
     if (search && document.activeElement === search && (event.key === "ArrowDown" || event.key === "Enter")) {
       const result = results[0];
       if (!result) return;

@@ -36,7 +36,7 @@ test("hub exposes navigation and read-only discovery tools", async () => {
       querySelectorAll: selector => selector === ".trvny-nav-link[href]" ? links : [],
     }, window, AbortController, console,
   });
-  assert.equal(tools.size, 8);
+  assert.equal(tools.size, 9);
   const list = tools.get("list_travny_destinations");
   assert.equal(list.tool.annotations.readOnlyHint, true);
   assert.equal(list.tool.execute({ query: "feed" }).destinations.length, 1);
@@ -57,7 +57,13 @@ test("hub exposes navigation and read-only discovery tools", async () => {
     { name: "Project atlas", url: "https://bartek.lol/teksty/githubowa-kraina/atlas.json" },
     { name: "Infrastructure snapshot", url: "https://bartek.lol/teksty/githubowa-kraina/infrastructure.json" },
     { name: "Sitemap", url: "https://bartek.lol/sitemap.xml" },
+    { name: "Search page catalog", url: "https://bartek.lol/pagefind/pages.json" },
   ]);
+  const siteSearch = tools.get("search_travny_pages").tool;
+  assert.equal(siteSearch.annotations.readOnlyHint, true);
+  assert.equal((await siteSearch.execute({ query: "x" })).ok, false);
+  assert.equal((await siteSearch.execute({ query: "radio", url: "https://example.com" })).ok, false);
+  assert.equal((await siteSearch.execute({ query: "radio", limit: 13 })).ok, false);
   const search = tools.get("search_travny_projects").tool;
   assert.equal(search.annotations.readOnlyHint, true);
   assert.equal((await search.execute()).regions.length, 1);
@@ -103,9 +109,9 @@ test("hub exposes navigation and read-only discovery tools", async () => {
     navigator: { modelContext: { registerTool: (tool, options) => tools.set(tool.name, { tool, options }) } },
     window: new EventTarget(), AbortController, console,
   });
-  assert.equal(tools.size, 8);
+  assert.equal(tools.size, 9);
   assert.equal(tools.get("list_travny_destinations").tool.execute().destinations.length, 0);
-  assert.equal(tools.get("get_travny_agent_resources").tool.execute().resources.length, 10);
+  assert.equal(tools.get("get_travny_agent_resources").tool.execute().resources.length, 11);
   const cached = new Event("pagehide");
   cached.persisted = true;
   window.dispatchEvent(cached);

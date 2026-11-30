@@ -17,6 +17,7 @@ on: # yamllint disable-line rule:truthy
       - "pages/scripts/build-badge-previews.mjs"
       - "pages/scripts/build-static-shell.mjs"
       - "pages/scripts/worldcup-seo.mjs"
+      - "pages/scripts/build-search.mjs"
       - ".github/scripts/indexnow*.cjs"
       - ".github/workflows/travny-pages.yml"
   pull_request:
@@ -35,6 +36,7 @@ on: # yamllint disable-line rule:truthy
       - "pages/scripts/build-badge-previews.mjs"
       - "pages/scripts/build-static-shell.mjs"
       - "pages/scripts/worldcup-seo.mjs"
+      - "pages/scripts/build-search.mjs"
       - ".github/scripts/indexnow*.cjs"
       - ".github/workflows/travny-pages.yml"
   workflow_dispatch:
@@ -97,7 +99,7 @@ jobs:
           sed -i '/^<\/urlset>$/i\  <url><loc>https://bartek.lol/przeglad/2000-01-01/</loc></url>' site/sitemap.xml
           grep -qF 'https://bartek.lol/przeglad/2000-01-01/' site/sitemap.xml
           sh build.sh
-          node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs
+          node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs tests/production/site-search.test.mjs
 
       - name: Validate Workers Static Assets candidate
         run: |
@@ -118,7 +120,7 @@ jobs:
             echo "pages_deploy_expected=true" >> "$GITHUB_OUTPUT"
           else
             changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
-            if grep -Eq '^pages/(astro/|site/|token-worldcup/|papagenerator/|functions/|scripts/(sitemap-variants|build-badge-previews|build-static-shell|worldcup-seo)\.mjs$|build\.sh$)' <<<"$changed"; then
+            if grep -Eq '^pages/(astro/|site/|token-worldcup/|papagenerator/|functions/|scripts/(sitemap-variants|build-badge-previews|build-static-shell|worldcup-seo|build-search)\.mjs$|build\.sh$)' <<<"$changed"; then
               echo "pages_deploy_expected=true" >> "$GITHUB_OUTPUT"
             else
               echo "pages_deploy_expected=false" >> "$GITHUB_OUTPUT"

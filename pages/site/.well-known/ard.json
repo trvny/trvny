@@ -171,6 +171,21 @@
         "Find Audacity and Paint.NET plugins",
         "List SpaceMolt tools and desktop pets"
       ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:search-pages",
+      "displayName": "TRAVNY searchable page catalog",
+      "type": "application/json",
+      "url": "https://bartek.lol/pagefind/pages.json",
+      "description": "Canonical public HTML URLs included in the static Pagefind search index; excludes noindex pages. Browser WebMCP tool search_travny_pages searches full text.",
+      "capabilities": [
+        "page-discovery",
+        "full-text-search"
+      ],
+      "representativeQueries": [
+        "Find searchable articles and daily editions on TRAVNY",
+        "List public pages included in the hub search index"
+      ]
     }
   ]
 }

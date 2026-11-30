@@ -291,3 +291,22 @@ test("Reactor delegates privately, bounds stalls and falls back on invalid respo
   });
   assert.equal(response.status, 404);
 });
+
+test("Reactor distinguishes upstream failure from legitimate empty feed", async () => {
+  const { default: worker } = await import("../worker/index.js");
+  const { loadReactorPosts } = await import("../worker/reactor-data.js");
+  const ctx = context();
+  let localCalls = 0;
+  ctx.env.REACTOR_SERVICE = { fetch() {
+    localCalls++;
+    return Response.json({ items: [first] });
+  } };
+  const failed = { REACTOR_SERVICE: { fetch: () => new Response(null, { status: 503 }) } };
+  ctx.env.HUB_BACKEND = { fetch: request => worker.fetch(request, failed) };
+  assert.equal((await loadReactorPosts(ctx))[0].id, first.id);
+  assert.equal(localCalls, 1);
+  const empty = { REACTOR_SERVICE: { fetch: () => Response.json({ items: [] }) } };
+  ctx.env.HUB_BACKEND = { fetch: request => worker.fetch(request, empty) };
+  assert.deepEqual(await loadReactorPosts(ctx), []);
+  assert.equal(localCalls, 1);
+});

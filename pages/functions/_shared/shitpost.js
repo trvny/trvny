@@ -70,7 +70,8 @@ function normalizeShitpostItem(item) {
   };
 }
 
-export async function getShitposts(fetchImpl = fetch, limit = 50, compare = (a, b) => b.updated.localeCompare(a.updated)) {
+// Null distinguishes an unavailable feed from a valid empty feed.
+export async function readShitposts(fetchImpl = fetch, limit = 50, compare = (a, b) => b.updated.localeCompare(a.updated)) {
   try {
     const response = await fetchImpl(SHITPOST_FEED_URL, {
       headers: { accept: "application/feed+json, application/json" },
@@ -79,12 +80,12 @@ export async function getShitposts(fetchImpl = fetch, limit = 50, compare = (a, 
     });
     if (!response.ok) {
       console.warn("shitpost_feed_unavailable", { reason: "http", status: response.status });
-      return [];
+      return null;
     }
     const feed = await response.json();
     if (!feed || !Array.isArray(feed.items)) {
       console.warn("shitpost_feed_unavailable", { reason: "invalid_feed" });
-      return [];
+      return null;
     }
 
     const count = Math.max(0, Math.min(100, Math.trunc(limit) || 0));
@@ -104,8 +105,12 @@ export async function getShitposts(fetchImpl = fetch, limit = 50, compare = (a, 
       .slice(0, count);
   } catch {
     console.warn("shitpost_feed_unavailable", { reason: "request_or_json" });
-    return [];
+    return null;
   }
+}
+
+export async function getShitposts(fetchImpl, limit, compare) {
+  return (await readShitposts(fetchImpl, limit, compare)) ?? [];
 }
 
 export async function getLatestShitpost(fetchImpl = fetch) {

@@ -260,6 +260,7 @@ test('Teksty renders exactly the latest published issue from the Astro collectio
     assert.match(card, /<a class="digest-archive" href="\/przeglad\/">CoCzyDziennik/);
     const title = card.match(/<h2 lang="pl"><a href="([^"]+)">([^<]+)<\/a><\/h2>/);
     assert.equal(title?.[1], '/przeglad/' + latest.id + '/');
-    assert.equal(title?.[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&#39;', "'").replaceAll('&quot;', '"'), latest.title);
+    const entities = { amp: '&', lt: '<', gt: '>', '#39': "'", quot: '"' };
+    assert.equal(title?.[2].replace(/&(amp|lt|gt|#39|quot);/g, (_, key) => entities[key]), latest.title);
   }
 });

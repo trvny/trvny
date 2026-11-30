@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { assetsConfig } from '../worker/prepare-assets.mjs';
+
+const base = JSON.parse(await readFile(new URL('../worker/wrangler.jsonc', import.meta.url), 'utf8'));
+const routes = JSON.parse(await readFile(new URL('../site/_routes.json', import.meta.url), 'utf8'));
+
+test('candidate uses the existing Worker and preserves Pages route precedence', () => {
+  const config = assetsConfig(base, routes);
+  assert.equal(config.name, base.name);
+  assert.equal(config.compatibility_date, base.compatibility_date);
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  assert.deepEqual(config.assets.run_worker_first, [...routes.include, ...routes.exclude.map(path => '!' + path)]);
+  assert.equal(config.assets.binding, 'ASSETS');
+  assert.equal(config.assets.not_found_handling, '404-page');
+  assert.equal(config.assets.html_handling, 'auto-trailing-slash');
+  assert.ok(config.services.some(binding => binding.binding === 'REACTOR_SERVICE'));
+  assert.ok(!config.services.some(binding => binding.binding === 'HUB_BACKEND'));
+  assert.equal(base.assets, undefined);
+});
+
+test('unsupported routing config fails before deployment', () => {
+  assert.throws(() => assetsConfig(base, { version: 2 }), /Unsupported/);
+  assert.throws(() => assetsConfig(base, { version: 1, include: ['/*'], exclude: Array(100).fill('/x') }), /Too many/);
+});

@@ -128,3 +128,27 @@ GET only to fixed public JSON endpoints; 5m named edge cache for successful
 bound responses. Missing/throwing bindings retain public HTTP reads and
 original cache options. No retry for upstream HTTP errors or aborted reads.
 Configure in Cloudflare Pages settings; activate with a native Pages build.
+
+### Workers Static Assets candidate
+
+No production cutover yet. Same `travny-hub-backend` Worker; no new script
+or public hostname. Keep the existing private deployment config and Pages
+Git build active until candidate validation and a reversible cutover.
+
+```sh
+cd pages
+sh build.sh
+sh worker/build-assets.sh
+npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json --dry-run
+node --test tests/production/worker-assets.test.mjs
+```
+
+Generated config derives bindings and compatibility date from
+`worker/wrangler.jsonc`; route precedence from `site/_routes.json`.
+Wrangler compiles existing Pages Functions. `worker/site.js` dispatches
+`HUB_BACKEND` locally; no service binding back to itself.
+Same site build, Atom IDs, Markdown variants, redirects and 404 document.
+Do not deploy the candidate config until Workers Builds settings and
+domain/alias rollback are ready. Verify the old `travny.pages.dev` URLs
+before removing Pages hosting; that hostname cannot become a Worker
+custom domain. Keep alias redirects and IndexNow post-deploy verification.

@@ -26,7 +26,7 @@ test('one lazy search client returns bounded plain canonical results', async () 
     return { async search(query) {
       queries.push(query);
       return { results: [
-        { data: async () => ({ url: '/teksty/universe.html', meta: { title: 'Universe' }, plain_excerpt: '<plain text>' }) },
+        { data: async () => ({ url: '/teksty/universe.html', meta: { title: 'Universe' }, plain_excerpt: '&lt;plain text&gt; &amp; &quot;quote&quot; &#39;apostrophe&#39;' }) },
         { data: async () => ({ url: 'https://evil.test/', meta: { title: 'Bad' } }) },
       ] };
     } };
@@ -34,7 +34,7 @@ test('one lazy search client returns bounded plain canonical results', async () 
   assert.deepEqual(await search('a'), []);
   assert.equal(loads, 0);
   assert.deepEqual(await search(' universe ', 2), [{
-    url: 'https://bartek.lol/teksty/universe', title: 'Universe', excerpt: '<plain text>',
+    url: 'https://bartek.lol/teksty/universe', title: 'Universe', excerpt: `<plain text> & "quote" 'apostrophe'`,
   }]);
   assert.equal((await search('radio', 1)).length, 1);
   assert.equal(loads, 1);

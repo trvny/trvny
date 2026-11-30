@@ -1,5 +1,12 @@
 const ORIGIN = 'https://bartek.lol';
 
+// Pagefind plain_excerpt omits mark tags but still escapes HTML entities.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" };
+function plainExcerpt(value) {
+  return String(value || '').replace(/&(amp|lt|gt|quot|apos|#39|#x27);/g,
+    (match, entity) => entity === '#x27' ? "'" : ENTITIES[entity] ?? match);
+}
+
 export function normalizeSearchResult(data) {
   if (!data || typeof data.url !== 'string') return null;
   try {
@@ -9,7 +16,7 @@ export function normalizeSearchResult(data) {
     return {
       url: url.href,
       title: String(data.meta?.title || url.pathname).slice(0, 180),
-      excerpt: String(data.plain_excerpt || '').slice(0, 300),
+      excerpt: plainExcerpt(data.plain_excerpt).slice(0, 300),
     };
   } catch {
     return null;

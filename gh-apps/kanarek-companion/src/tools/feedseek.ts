@@ -32,15 +32,25 @@ async function callFeedseek(
     const response = await fetcher(FEEDSEEK_MCP_URL, {
       method: 'POST',
       headers: {
-        Accept: 'application/json',
+        Accept: 'application/json, text/event-stream',
         'Content-Type': 'application/json',
         'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': name,
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: `gremlin-${name}`,
         method: 'tools/call',
-        params: { name, arguments: args },
+        params: {
+          name,
+          arguments: args,
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': MCP_PROTOCOL_VERSION,
+            'io.modelcontextprotocol/clientInfo': { name: 'travny-companion', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
       }),
       redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

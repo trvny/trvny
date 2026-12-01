@@ -64,7 +64,7 @@ function fixture(conflict = false, scanFailure = false) {
       return Promise.resolve({ summary: { updated: 1, failed: 0 } });
     },
   };
-  const fetcher: typeof fetch = (input, init) => {
+  function fetcher(input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<Response> {
     const url = new URL(String(input));
     assert.equal(init?.redirect, 'manual');
     if (url.host === 'storage.anchor.cc') {
@@ -86,7 +86,7 @@ function fixture(conflict = false, scanFailure = false) {
     assert.equal(url.pathname, '/repos/' + second.repo + '/issues/comments');
     if (scanFailure) return Promise.resolve(new Response(null, { status: 500 }));
     return Promise.resolve(Response.json([comment(second)]));
-  };
+  }
   return { anchor, fetcher, writes, apiCalls, get raw() { return raw; } };
 }
 

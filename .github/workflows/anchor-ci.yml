@@ -16,18 +16,22 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/core/http-response.ts"
       - ".github/workflows/anchor-ci.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 concurrency:
   group: anchor-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,13 +39,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node --test mcp/anchor/client.test.ts
+      - run: node --test mcp/anchor/*.test.ts
 
   smoke:
     needs: test
     if: github.repository == 'trvny/trvny' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,3 +56,8 @@ jobs:
       - run: node mcp/anchor/smoke.ts
         env:
           ANCHOR_BOT_KEY: ${{ secrets.ANCHOR_BOT_KEY }}
+      - name: Collect CodeRabbit poems
+        run: node mcp/anchor/collect-rabbit.ts
+        env:
+          ANCHOR_BOT_KEY: ${{ secrets.ANCHOR_BOT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}

@@ -55,13 +55,17 @@ test('Feedseek Actions appear in OpenAPI with operator OAuth', () => {
 test('Feedseek recent delegates only to the fixed remote MCP endpoint', async () => {
   const fetcher: typeof fetch = async (input, init) => {
     assert.equal(String(input), 'https://feeds.trfny.com/mcp');
-    assert.equal(new Headers(init?.headers).get('mcp-protocol-version'), '2026-07-28');
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get('mcp-protocol-version'), '2026-07-28');
+    assert.equal(headers.get('mcp-method'), 'tools/call');
+    assert.equal(headers.get('mcp-name'), 'recent');
     const body = JSON.parse(String(init?.body)) as {
       method: string;
-      params: { name: string; arguments: Record<string, unknown> };
+      params: { name: string; arguments: Record<string, unknown>; _meta: Record<string, unknown> };
     };
     assert.equal(body.method, 'tools/call');
     assert.equal(body.params.name, 'recent');
+    assert.equal(body.params._meta['io.modelcontextprotocol/protocolVersion'], '2026-07-28');
     assert.deepEqual(body.params.arguments, {
       query: 'AI',
       sources: ['openai', 'anthropic'],

@@ -39,7 +39,7 @@ jobs:
 
   smoke:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.repository == 'trvny/trvny' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

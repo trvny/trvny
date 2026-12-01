@@ -6,10 +6,11 @@ async function main() {
   const key = process.env.ANCHOR_BOT_KEY ?? '';
   const client = createAnchorBotClient(key);
   const result = await client.call('read_file', { file_id: ANTHOLOGY_ID, start_line: 1, max_lines: 1 });
-  if (typeof result.content !== 'string' || !result.content.includes('CODERABBIT: THE PULL REQUEST POETRY ANTHOLOGY')) {
+  const content = typeof result.content === 'string' ? result.content : result.text;
+  if (typeof content !== 'string' || !content.includes('CODERABBIT: THE PULL REQUEST POETRY ANTHOLOGY')) {
     throw new Error('anchor_anthology_read_failed');
   }
-  console.log('Anchor bot: authenticated; anthology read access verified.');
+  process.stdout.write('Anchor bot: authenticated; anthology read access verified.\n');
 }
 
 main().catch((error: unknown) => {
@@ -17,6 +18,6 @@ main().catch((error: unknown) => {
   const message = error instanceof Error && /^anchor_[a-z_]+$/.test(error.message)
     ? error.message
     : 'anchor_smoke_failed';
-  console.error(message);
+  process.stderr.write(message + '\n');
   process.exitCode = 1;
 });

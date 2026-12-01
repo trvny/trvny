@@ -67,3 +67,21 @@ test('does not retry a failed write', async () => {
   await assert.rejects(client.call('write_file', {}), /anchor_mcp_unavailable/);
   assert.equal(writes, 1);
 });
+
+test('401 invalidates only the rejected token; the next call exchanges without retrying the original', async () => {
+  let exchanges = 0;
+  let calls = 0;
+  const client = createAnchorBotClient('example-key', (input, init) => {
+    if (String(input) === exchangeUrl) return Promise.resolve(Response.json({ token: 'token-' + (++exchanges) }));
+    calls += 1;
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer token-' + exchanges);
+    return Promise.resolve(calls === 1
+      ? new Response(null, { status: 401 })
+      : Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'plain text' }] } }));
+  });
+  await assert.rejects(client.call('write_file', {}), /anchor_oauth_required/);
+  assert.equal(calls, 1);
+  assert.deepEqual(await client.call('read_file', {}), { text: 'plain text' });
+  assert.equal(exchanges, 2);
+  assert.equal(calls, 2);
+});

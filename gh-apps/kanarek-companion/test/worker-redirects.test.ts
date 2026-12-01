@@ -51,7 +51,7 @@ test('all guarded upstream clients refuse automatic redirects in workerd', async
     '../src/tools/context7.ts',
     '../src/tools/feedseek.ts',
     '../src/tools/engram.ts',
-    '../src/specialists/anchor-storage.ts',
+    '../../core/anchor-transport.ts',
     '../src/specialists/package-intelligence.ts',
   ];
   for (const path of paths) {

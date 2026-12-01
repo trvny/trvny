@@ -1,3 +1,4 @@
+import { AnchorTransportError, mcpPost, mcpToolResult, prepareMcpSession } from '../../../core/anchor-transport.ts';
 import {
   AnchorReplayError,
   anchorMutationInputHash,
@@ -7,32 +8,23 @@ import {
   releaseAnchorMutation,
   type AnchorMutationReplayEnv,
 } from './anchor-replay.ts';
-import { SpecialistToolError, boundedJson, boundedText, integerValue, isObject, optionalStringValue, sseMcpPayload, stringValue, type JsonObject, CodedError } from '../tools/common.ts';
+import { SpecialistToolError, integerValue, isObject, optionalStringValue, stringValue, type JsonObject, CodedError } from '../tools/common.ts';
 import { json } from '../json-response.ts';
 
 export const ANCHOR_STORAGE_PATH = '/gpt-actions/anchor/storage';
 export const ANCHOR_OPENAPI_PATH = '/gpt-actions/anchor/openapi.json';
 
-const ANCHOR_MCP_URL = 'https://mcp.anchor.cc/mcp';
-const REQUEST_TIMEOUT_MS = 10_000;
 const CONTAINMENT_TIMEOUT_MS = 30_000;
 const MAX_REQUEST_BYTES = 220_000;
 const MAX_CONTENT_BYTES = 200_000;
-const MAX_MCP_RESPONSE_BYTES = 1_000_000;
 const MAX_PARENT_DEPTH = 64;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MCP_PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18'] as const;
 
 type StorageOperation = 'status' | 'list' | 'read' | 'write' | 'move' | 'mkdir';
 type MutationOperation = 'write' | 'move' | 'mkdir';
 
 export interface AnchorStorageEnv extends AnchorMutationReplayEnv {
   GREMLIN_ANCHOR_FOLDER_ID?: string;
-}
-
-interface McpSession {
-  protocolVersion: string;
-  sessionId?: string;
 }
 
 interface GuardedMutationResult {
@@ -122,161 +114,6 @@ function storageOperation(value: unknown): StorageOperation {
   throw new AnchorStorageError('invalid_storage_operation');
 }
 
-async function mcpPost(
-  accessToken: string,
-  body: JsonObject,
-  protocolVersion?: string,
-  sessionId?: string,
-  fetcher: typeof fetch = fetch,
-): Promise<{ payload: JsonObject | null; sessionId?: string; status: number }> {
-  try {
-    const headers = new Headers({
-      accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${accessToken}`,
-      'content-type': 'application/json',
-    });
-    if (protocolVersion) headers.set('mcp-protocol-version', protocolVersion);
-    if (sessionId) headers.set('mcp-session-id', sessionId);
-
-    const response = await fetcher(ANCHOR_MCP_URL, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    const nextSession = response.headers.get('mcp-session-id') ?? sessionId ?? undefined;
-
-    if (response.status === 202 || response.status === 204) {
-      if (response.body) await response.body.cancel().catch(() => undefined);
-      return { payload: null, sessionId: nextSession, status: response.status };
-    }
-    if (!response.ok) {
-      if (response.body) await response.body.cancel().catch(() => undefined);
-      throw new AnchorStorageError(
-        response.status === 401 ? 'anchor_oauth_required' : 'anchor_mcp_unavailable',
-        response.status === 401 ? 401 : 502,
-      );
-    }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    if (contentType.includes('text/event-stream')) {
-      const text = await boundedText(
-        response,
-        MAX_MCP_RESPONSE_BYTES,
-        'anchor_mcp_response_too_large',
-      );
-      const payload = body.id === undefined
-        ? null
-        : sseMcpPayload(text, body.id as string | number);
-      if (body.id !== undefined && !payload) {
-        throw new AnchorStorageError('anchor_mcp_response_invalid', 502);
-      }
-      return { payload, sessionId: nextSession, status: response.status };
-    }
-
-    const value = await boundedJson(
-      response,
-      MAX_MCP_RESPONSE_BYTES,
-      'anchor_mcp_response_invalid',
-      'anchor_mcp_response_too_large',
-    );
-    return {
-      payload: isObject(value) ? value : null,
-      sessionId: nextSession,
-      status: response.status,
-    };
-  } catch (error) {
-    if (error instanceof AnchorStorageError || error instanceof SpecialistToolError) throw error;
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new AnchorStorageError('anchor_mcp_timeout', 504);
-    }
-    throw new AnchorStorageError('anchor_mcp_unreachable', 503);
-  }
-}
-
-function mcpToolResult(payload: JsonObject | null): JsonObject {
-  if (!payload || isObject(payload.error)) {
-    throw new AnchorStorageError('anchor_mcp_tool_failed', 502);
-  }
-  const result = isObject(payload.result) ? payload.result : null;
-  if (!result || result.isError === true) {
-    throw new AnchorStorageError('anchor_mcp_tool_failed', 502);
-  }
-  if (isObject(result.structuredContent)) return result.structuredContent;
-
-  const content = Array.isArray(result.content) ? result.content : [];
-  for (const entry of content) {
-    if (!isObject(entry) || entry.type !== 'text' || typeof entry.text !== 'string') continue;
-    try {
-      const parsed: unknown = JSON.parse(entry.text);
-      if (isObject(parsed)) return parsed;
-    } catch {
-      return { text: entry.text };
-    }
-  }
-  return {};
-}
-
-async function negotiateMcp(
-  accessToken: string,
-  fetcher: typeof fetch = fetch,
-): Promise<McpSession> {
-  let lastError: unknown;
-  for (const requestedVersion of MCP_PROTOCOLS) {
-    try {
-      const initialized = await mcpPost(
-        accessToken,
-        {
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'initialize',
-          params: {
-            protocolVersion: requestedVersion,
-            capabilities: {},
-            clientInfo: { name: 'gremlin-storage', version: '1.0.0' },
-          },
-        },
-        undefined,
-        undefined,
-        fetcher,
-      );
-      const result = initialized.payload && isObject(initialized.payload.result)
-        ? initialized.payload.result
-        : null;
-      if (!result || typeof result.protocolVersion !== 'string') {
-        throw new AnchorStorageError('anchor_mcp_initialize_failed', 502);
-      }
-      return {
-        protocolVersion: result.protocolVersion,
-        ...(initialized.sessionId ? { sessionId: initialized.sessionId } : {}),
-      };
-    } catch (error) {
-      if (error instanceof AnchorStorageError && error.code === 'anchor_oauth_required') {
-        throw error;
-      }
-      lastError = error;
-    }
-  }
-  if (lastError instanceof AnchorStorageError) throw lastError;
-  throw new AnchorStorageError('anchor_mcp_initialize_failed', 502);
-}
-
-async function prepareMcpSession(
-  accessToken: string,
-  fetcher: typeof fetch,
-): Promise<McpSession> {
-  const session = await negotiateMcp(accessToken, fetcher);
-  await mcpPost(
-    accessToken,
-    { jsonrpc: '2.0', method: 'notifications/initialized' },
-    session.protocolVersion,
-    session.sessionId,
-    fetcher,
-  );
-  return session;
-}
-
 async function callAnchorTool(
   accessToken: string,
   name: 'ls' | 'read_file' | 'write_file' | 'mkdir' | 'mv',
@@ -321,7 +158,7 @@ async function callAnchorMutationTool(
     );
     return mcpToolResult(called.payload);
   } catch (error) {
-    if (error instanceof AnchorStorageError && error.code === 'anchor_oauth_required') {
+    if (error instanceof AnchorTransportError && error.code === 'anchor_oauth_required') {
       throw error;
     }
     throw new AnchorMutationAttemptError(error);
@@ -716,7 +553,7 @@ export async function handleAnchorStorageAction(
       fetcher,
     );
   } catch (error) {
-    if (error instanceof AnchorStorageError) {
+    if (error instanceof AnchorStorageError || error instanceof AnchorTransportError) {
       return json({ ok: false, error: error.code }, error.status);
     }
     if (error instanceof AnchorReplayError) {

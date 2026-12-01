@@ -1,0 +1,54 @@
+name: Anchor CI
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+    paths:
+      - "mcp/anchor/**"
+      - "gh-apps/core/anchor-transport.ts"
+      - "gh-apps/core/http-response.ts"
+      - ".github/workflows/anchor-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mcp/anchor/**"
+      - "gh-apps/core/anchor-transport.ts"
+      - "gh-apps/core/http-response.ts"
+      - ".github/workflows/anchor-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anchor-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test mcp/anchor/client.test.ts
+
+  smoke:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node mcp/anchor/smoke.ts
+        env:
+          ANCHOR_BOT_KEY: ${{ secrets.ANCHOR_BOT_KEY }}

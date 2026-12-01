@@ -7,6 +7,7 @@ Dependency-free modules shared by **two or more** Workers under `gh-apps/`. Impo
 | Module | Consumers / contract |
 | --- | --- |
 | `github-app.ts` | Automation, Claudiusz; Gremlin through companion runtime |
+| `anchor-transport.ts`, `http-response.ts` | Automation Anchor OAuth bridge and MCP bot client |
 | `auth.ts` | Companion ↔ Review auth |
 | `review-service-protocol.ts` | Companion ↔ Review routing payload |
 | `review-cooldown-store.ts` | Companion Durable Object; Review tests |

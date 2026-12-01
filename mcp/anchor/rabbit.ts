@@ -23,7 +23,9 @@ export interface Anthology {
   poems: Poem[];
 }
 
-const normalizePoem = (poem: string) => poem.normalize('NFC').replace(/\s+/g, ' ').trim();
+function normalizePoem(poem: string): string {
+  return poem.normalize('NFC').replace(/\s+/g, ' ').trim();
+}
 
 function assertEntry(entry: Poem) {
   const match = URL_RE.exec(entry.url);
@@ -79,8 +81,10 @@ export function extractPoem(repo: string, value: unknown): Poem | null {
 export function mergePoems(existing: Poem[], incoming: Poem[]): { poems: Poem[]; added: number } {
   const urls = new Set(existing.map((p) => p.url));
   const texts = new Set(existing.map((p) => normalizePoem(p.poem)));
-  const compare = (a: Poem, b: Poem) => a.repo.toLowerCase().localeCompare(b.repo.toLowerCase(), 'en')
-    || a.date.localeCompare(b.date) || a.url.localeCompare(b.url);
+  function compare(a: Poem, b: Poem): number {
+    return a.repo.toLowerCase().localeCompare(b.repo.toLowerCase(), 'en')
+      || a.date.localeCompare(b.date) || a.url.localeCompare(b.url);
+  }
   const added: Poem[] = [];
   for (const p of [...incoming].sort(compare)) {
     assertEntry(p);
@@ -119,7 +123,9 @@ async function githubPage(path: string, token: string, fetcher: typeof fetch): P
   if (url.origin !== 'https://api.github.com') throw new Error('rabbit_github_origin');
   const headers = new Headers({ accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' });
   if (token) headers.set('authorization', 'Bearer ' + token);
-  const request = () => fetcher(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  function request(): Promise<Response> {
+    return fetcher(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  }
   let response = await request();
   // Public-only scan; installation tokens may not cover other repositories.
   if (token && response.status === 404) {

@@ -33,7 +33,7 @@ test('extracts original footer only; excludes non-bot, issue and footerless comm
 test('round trip, deterministic order and URL/text deduplication', () => {
   const merged = mergePoems([first], [
     { ...first, poem: 'Edited footer' },
-    { ...second, url: 'https://github.com/travnie/test/pull/3#issuecomment-3', poem: first.poem.replace('\n', '  ') },
+    { ...second, url: 'https://github.com/travnie/test/pull/3#issuecomment-3', poem: first.poem.replaceAll('\n', '  ') },
     second,
     second,
   ]);

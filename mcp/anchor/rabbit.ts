@@ -1,5 +1,5 @@
 import type { AnchorBotClient } from './client.ts';
-import { boundedText, isObject, type JsonObject } from '../../gh-apps/core/http-response.ts';
+import { boundedText, isObject } from '../../gh-apps/core/http-response.ts';
 
 const TITLE = 'CODERABBIT: THE PULL REQUEST POETRY ANTHOLOGY';
 const END = '[END OF ANTHOLOGY]';
@@ -156,7 +156,8 @@ export async function scanGitHub(since: string, token: string, fetcher: typeof f
     const values = await githubPages(route, token, fetcher);
     for (const value of values) {
       if (!isObject(value) || typeof value.full_name !== 'string' || value.private !== false) continue;
-      if (!new RegExp('^' + owner + '/[a-z0-9_.-]+$', 'i').test(value.full_name)) continue;
+      const match = /^(trvny|travnie)\/[a-z0-9_.-]+$/i.exec(value.full_name);
+      if (!match || match[1].toLowerCase() !== owner) continue;
       repositories.add(value.full_name);
     }
     if (![...repositories].some((repo) => repo.toLowerCase().startsWith(owner + '/'))) {

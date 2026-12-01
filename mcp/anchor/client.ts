@@ -40,8 +40,8 @@ export function createAnchorBotClient(key: string, fetcher: typeof fetch = fetch
   let expiresAt = 0;
   let pending: Promise<string> | undefined;
 
-  async function accessToken(): Promise<string> {
-    if (token && Date.now() < expiresAt) return token;
+  function accessToken(): Promise<string> {
+    if (token && Date.now() < expiresAt) return Promise.resolve(token);
     if (!pending) {
       const started = Date.now();
       pending = exchangeKey(key, fetcher).then((value) => {
@@ -55,15 +55,25 @@ export function createAnchorBotClient(key: string, fetcher: typeof fetch = fetch
 
   return {
     async call(name, args) {
-      const called = await mcpPost(
-        await accessToken(),
-        { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-        undefined,
-        undefined,
-        fetcher,
-      );
-      if (called.payload?.id !== 1) throw new AnchorTransportError('anchor_mcp_response_invalid', 502);
-      return mcpToolResult(called.payload);
+      const currentToken = await accessToken();
+      // Anchor's bot API documents direct tools/call, without OAuth session initialization.
+      try {
+        const called = await mcpPost(
+          currentToken,
+          { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+          undefined,
+          undefined,
+          fetcher,
+        );
+        if (called.payload?.id !== 1) throw new AnchorTransportError('anchor_mcp_response_invalid', 502);
+        return mcpToolResult(called.payload);
+      } catch (error) {
+        if (error instanceof AnchorTransportError && error.status === 401 && token === currentToken) {
+          token = undefined;
+          expiresAt = 0;
+        }
+        throw error;
+      }
     },
   };
 }

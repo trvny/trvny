@@ -193,6 +193,22 @@ export function integerValue(
   return value;
 }
 
+/** Find the response for an MCP request in a bounded event stream. */
+export function sseMcpPayload(text: string, expectedId: string | number): JsonObject | null {
+  for (const event of text.replace(/\r\n?/g, '\n').split('\n\n')) {
+    const data = event.split('\n').filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).replace(/^ /, '')).join('\n');
+    if (!data) continue;
+    try {
+      const value: unknown = JSON.parse(data);
+      if (isObject(value) && value.id === expectedId) return value;
+    } catch {
+      // Ignore unrelated or malformed events.
+    }
+  }
+  return null;
+}
+
 export async function boundedText(
   response: Response,
   maxBytes: number,

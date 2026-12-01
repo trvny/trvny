@@ -7,7 +7,7 @@ import {
   releaseAnchorMutation,
   type AnchorMutationReplayEnv,
 } from './anchor-replay.ts';
-import { SpecialistToolError, boundedJson, boundedText, integerValue, isObject, optionalStringValue, stringValue, type JsonObject, CodedError } from '../tools/common.ts';
+import { SpecialistToolError, boundedJson, boundedText, integerValue, isObject, optionalStringValue, sseMcpPayload, stringValue, type JsonObject, CodedError } from '../tools/common.ts';
 import { json } from '../json-response.ts';
 
 export const ANCHOR_STORAGE_PATH = '/gpt-actions/anchor/storage';
@@ -122,19 +122,6 @@ function storageOperation(value: unknown): StorageOperation {
   throw new AnchorStorageError('invalid_storage_operation');
 }
 
-function ssePayload(text: string, expectedId: string | number): JsonObject | null {
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.startsWith('data:')) continue;
-    try {
-      const value: unknown = JSON.parse(line.slice(5).trim());
-      if (isObject(value) && value.id === expectedId) return value;
-    } catch {
-      // ignore unrelated or malformed events
-    }
-  }
-  return null;
-}
-
 async function mcpPost(
   accessToken: string,
   body: JsonObject,
@@ -181,7 +168,7 @@ async function mcpPost(
       );
       const payload = body.id === undefined
         ? null
-        : ssePayload(text, body.id as string | number);
+        : sseMcpPayload(text, body.id as string | number);
       if (body.id !== undefined && !payload) {
         throw new AnchorStorageError('anchor_mcp_response_invalid', 502);
       }

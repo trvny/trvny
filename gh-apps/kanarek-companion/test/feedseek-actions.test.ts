@@ -132,6 +132,25 @@ test('Feedseek fetch keeps opaque ids and external text bounded behind the provi
   });
 });
 
+test('Feedseek reads a streamed result with an unrelated event before it', async () => {
+  const fetcher: typeof fetch = async () => new Response([
+    'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{}}',
+    '',
+    'data: {"jsonrpc":"2.0","id":"gremlin-recent",',
+    'data: "result":{"structuredContent":{"count":0,"entries":[]}}}',
+    '',
+    '',
+  ].join('\r\n'), { headers: { 'content-type': 'text/event-stream' } });
+  const response = await handleFeedseekAction(
+    request('/gpt-actions/feedseek/recent', {}),
+    {},
+    authorizedInvoke(),
+    fetcher,
+  );
+  assert.ok(response);
+  assert.deepEqual(await response.json(), { ok: true, count: 0, entries: [] });
+});
+
 test('Feedseek authorization happens before remote MCP access', async () => {
   let upstreamCalls = 0;
   const response = await handleFeedseekAction(

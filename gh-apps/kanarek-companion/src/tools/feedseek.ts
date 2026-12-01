@@ -1,9 +1,11 @@
 import {
   assertSerializedSize,
   boundedJson,
+  boundedText,
   integerValue,
   isObject,
   optionalStringValue,
+  sseMcpPayload,
   SpecialistToolError,
   stringValue,
   type JsonObject,
@@ -29,6 +31,8 @@ async function callFeedseek(
   fetcher: typeof fetch,
 ): Promise<JsonObject> {
   try {
+    const id = `gremlin-${name}`;
+    const tooLarge = 'feedseek_response_too_large';
     const response = await fetcher(FEEDSEEK_MCP_URL, {
       method: 'POST',
       headers: {
@@ -40,7 +44,7 @@ async function callFeedseek(
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
-        id: `gremlin-${name}`,
+        id,
         method: 'tools/call',
         params: {
           name,
@@ -59,12 +63,10 @@ async function callFeedseek(
       if (response.body) await response.body.cancel().catch(() => undefined);
       throw upstreamError(response.status);
     }
-    const payload = await boundedJson(
-      response,
-      MAX_RESPONSE_BYTES,
-      'feedseek_invalid_response',
-      'feedseek_response_too_large',
-    );
+    const streamed = response.headers.get('content-type')?.includes('text/event-stream');
+    const payload = streamed
+      ? sseMcpPayload(await boundedText(response, MAX_RESPONSE_BYTES, tooLarge), id)
+      : await boundedJson(response, MAX_RESPONSE_BYTES, 'feedseek_invalid_response', tooLarge);
     if (!isObject(payload) || payload.jsonrpc !== '2.0') {
       throw new SpecialistToolError('feedseek_invalid_response', 502);
     }

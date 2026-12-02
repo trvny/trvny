@@ -38,9 +38,6 @@ const articleJson = article && JSON.stringify({
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content="https://bartek.lol/assets/og.png" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
   <title>{title} · TRAVNY</title>
   <script type="application/ld+json" set:html={breadcrumbs} />
   {articleJson && <script type="application/ld+json" set:html={articleJson} />}

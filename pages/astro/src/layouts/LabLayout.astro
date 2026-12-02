@@ -6,7 +6,7 @@ import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.j
 import { markdownPath } from '../../../functions/_shared/markdown.js';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
 const { title = 'Laboratory', description = 'Experiments from the TRAVNY workshop.', noindex = false } = Astro.props.frontmatter ?? Astro.props;
-const canonicalPath = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const canonicalPath = Astro.url.pathname.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
 const canonicalUrl = new URL(canonicalPath, 'https://bartek.lol').toString();
 const isLabHome = canonicalPath === '/lab/';
 const isAbout = canonicalPath === '/about/';

@@ -27,6 +27,9 @@ cp astro/dist/tv/index.html site/tv/index.html
 cp -R astro/dist/papagenerator site/
 cp -R astro/dist/badges site/
 cp -R astro/dist/lab site/
+cp -R astro/dist/about site/
+# Remove obsolete generated About documents from reused builds.
+rm -f site/lab/about/index.html site/lab/about/index.md
 cp -R astro/dist/przeglad site/
 if [ -d astro/dist/_astro ]; then cp -R astro/dist/_astro site/; fi
 

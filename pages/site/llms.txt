@@ -9,7 +9,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 ## Main routes
 
 - [Hub](https://bartek.lol/) · [Markdown](https://bartek.lol/index.md)
-- [Lab Markdown](https://bartek.lol/lab/index.md) · [About and privacy](https://bartek.lol/lab/about/index.md) · [Tokenizer](https://bartek.lol/lab/tokenizer/index.md)
+- [Lab Markdown](https://bartek.lol/lab/index.md) · [About and privacy](https://bartek.lol/about/index.md) · [Tokenizer](https://bartek.lol/lab/tokenizer/index.md)
 - [CoCzyDziennik Markdown archive](https://bartek.lol/przeglad/index.md) · each published issue also has `index.md`.
 - [TVPI](https://bartek.lol/tv/) · [Markdown](https://bartek.lol/tv/index.md) · [M3U](https://bartek.lol/tv/playlist.m3u) · [channels JSON](https://bartek.lol/tv/api/channels) · [manifest status JSON](https://bartek.lol/tv/api/status)
 - [TRAVNY Radio](https://bartek.lol/radio/) · [Markdown](https://bartek.lol/radio/index.md) · [MP3](https://radio.bartek.lol/radio.mp3) · [now-playing JSON](https://bartek.lol/api/radio-station?station=travny)
@@ -42,7 +42,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 
 - TVPI upstream HLS signatures are short-lived. Prefer stable `bartek.lol/tv/*.m3u8` aliases; `get_travny_tv_channels` and `get_travny_tv_stream` are read-only WebMCP tools. Fresh pushed manifests do not guarantee playback.
 - Weather is a multi-source local ensemble for Kościelec in Chrzanów with air quality, pollen and IMGW warnings.
-- Streambench, Code Bench and Doc Bench are local-first browser tools. [About the Lab, source and privacy policy](https://bartek.lol/lab/about/#privacy); individual LLM guides document service-specific boundaries.
+- Streambench, Code Bench and Doc Bench are local-first browser tools. [About TRAVNY, source and privacy policy](https://bartek.lol/about/#privacy); individual LLM guides document service-specific boundaries.
 - Tokenowy Mundial AI is maintained as Quarto source in `trvny/trvny` and proxied by TRAVNY from its verified generated HTML.
 
 ## Discovery

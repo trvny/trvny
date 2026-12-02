@@ -143,7 +143,18 @@ test("the old Lab privacy URL still links directly to the policy", async () => {
     next: () => { throw new Error("privacy alias must redirect"); },
   });
   assert.equal(response.status, 301);
-  assert.equal(response.headers.get("location"), "https://bartek.lol/lab/about/?from=tool#privacy");
+  assert.equal(response.headers.get("location"), "https://bartek.lol/about/?from=tool#privacy");
+});
+
+test("retired About routes redirect to canonical equivalents", async () => {
+  for (const [path, target] of [["/lab/about", "/about/"], ["/lab/about/", "/about/"], ["/lab/about/index.html", "/about/"], ["/lab/about/index.md", "/about/index.md"]]) {
+    const response = await onRequest({
+      request: new Request("https://bartek.lol" + path + "?from=old"),
+      next: () => { throw new Error("About alias must redirect"); },
+    });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get("location"), "https://bartek.lol" + target + "?from=old");
+  }
 });
 
 test("hub catalog matches visible shortcuts and creator identity", async () => {
@@ -160,7 +171,7 @@ test("hub catalog matches visible shortcuts and creator identity", async () => {
   const badgeSource = await readFile(new URL("../" + badgePage.source, import.meta.url), "utf8");
   const rendered = renderStaticShell(badgeSource, badgePage);
   const menuLinks = [...rendered.matchAll(/<a class="trvny-nav-link" href="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(menuLinks.at(-1), "/lab/about/");
+  assert.equal(menuLinks.at(-1), "/about/");
   assert.ok(menuLinks.includes("/papagenerator/"));
   assert.equal(site.mainEntity["@id"], list["@id"]);
   const creator = graph.find(node => node["@type"] === "Person" && node["@id"] === site.creator["@id"]);

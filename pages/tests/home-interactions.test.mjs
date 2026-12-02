@@ -213,7 +213,7 @@ test("Lab rail initializes and advances through all three benches", () => {
 });
 
 test("documentation links live together on Lab About, not in the home tiles", async () => {
-  const about = await readFile(new URL("../astro/dist/lab/about/index.html", import.meta.url), "utf8");
+  const about = await readFile(new URL("../astro/dist/about/index.html", import.meta.url), "utf8");
   const graph = JSON.parse(home.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])["@graph"];
   const items = graph.find(node => node["@type"] === "ItemList").itemListElement;
   assert.doesNotMatch(home, /<a\b[^>]*\bhref\s*=\s*["']https:\/\/ai\.bartek\.lol\/?["']/i);

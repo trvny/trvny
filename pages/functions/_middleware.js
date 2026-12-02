@@ -189,8 +189,14 @@ export async function onRequest(context) {
 
   if ((context.request.method === "GET" || context.request.method === "HEAD")
     && ["/lab/privacy", "/lab/privacy/", "/lab/privacy/index.html"].includes(url.pathname)) {
-    url.pathname = "/lab/about/";
+    url.pathname = "/about/";
     url.hash = "privacy";
+    return Response.redirect(url.toString(), 301);
+  }
+
+  if ((context.request.method === "GET" || context.request.method === "HEAD")
+    && ["/lab/about", "/lab/about/", "/lab/about/index.html", "/lab/about/index.md"].includes(url.pathname)) {
+    url.pathname = url.pathname.endsWith(".md") ? "/about/index.md" : "/about/";
     return Response.redirect(url.toString(), 301);
   }
 
@@ -241,7 +247,8 @@ export async function onRequest(context) {
 
   const page = identifyPage(url.pathname);
   const isEnglishPage = page === "grass-mud-horse" || page === "papagenerator"
-    || url.pathname === "/lab" || url.pathname.startsWith("/lab/");
+    || url.pathname === "/lab" || url.pathname.startsWith("/lab/")
+    || ["/about", "/about/", "/about/index.html"].includes(url.pathname);
   const pageLanguage = page === "grass-mud-horse" && url.searchParams.get("lang") === "pl"
     ? "pl" : (isEnglishPage ? "en" : "pl");
   const [assetResponse, { channels, weatherState }] = await Promise.all([

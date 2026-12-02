@@ -1,6 +1,5 @@
 import Graph from 'graphology';
-import Sigma from 'sigma';
-import { drawDiscNodeHover } from 'sigma/rendering';
+import Sigma, { DEFAULT_STYLES } from 'sigma';
 import { edgeColors, nodeKinds } from '../../../site/assets/universe-data.js';
 
 export function mountWebGL(container, data, { select, reset, unavailable }) {
@@ -20,42 +19,44 @@ export function mountWebGL(container, data, { select, reset, unavailable }) {
   let selected = null;
   let relation = '';
   let neighborhood = new Set();
+  // sigma 4: `styles` replace the defaults, so layer ours on top of DEFAULT_STYLES (positions,
+  // colors, sizes from attributes; hovered nodes get a white backdrop and a forced label).
   const canvas = new Sigma(graph, container, {
-    labelFont: 'system-ui, sans-serif',
-    labelSize: 13,
-    labelColor: { color: '#eef2f7' },
-    labelRenderedSizeThreshold: 6,
-    defaultDrawNodeHover(context, node, settings) {
-      drawDiscNodeHover(context, node, {
-        ...settings, labelColor: { color: '#0d1118' },
-      });
+    settings: {
+      itemSizesReference: 'screen', // node/edge sizes in px, as in sigma 3
+      labelRenderedSizeThreshold: 6,
+      minCameraRatio: 0.10,
+      maxCameraRatio: 2.5,
     },
-    minCameraRatio: 0.10,
-    maxCameraRatio: 2.5,
-    nodeReducer(id, attributes) {
-      if (visible && !visible.has(id)) return { ...attributes, hidden: true };
-      if (id === selected) return { ...attributes, size: attributes.size + 3, forceLabel: true, zIndex: 3 };
-      if (selected && !neighborhood.has(id)) return { ...attributes, color: '#3a485a' };
-      return attributes;
+    styles: {
+      nodes: [
+        DEFAULT_STYLES.nodes,
+        { labelFont: 'system-ui, sans-serif', labelSize: 13, labelColor: '#eef2f7', cursor: 'pointer' },
+        // dark text on the white hover backdrop; labelVisibility is also in DEFAULT_STYLES, kept explicit
+        // because size-5 nodes sit under labelRenderedSizeThreshold and must still show a label on hover
+        { whenState: 'isHovered', then: { labelColor: '#0d1118', labelVisibility: 'visible' } },
+      ],
+      edges: DEFAULT_STYLES.edges,
     },
-    edgeReducer(id, attributes) {
+    // Reducers return only what changes; sigma merges it into the computed display data.
+    nodeReducer(id, display) {
+      if (visible && !visible.has(id)) return { visibility: 'hidden' };
+      if (id === selected) return { size: display.size + 3, labelVisibility: 'visible', depth: 'topNodes' };
+      if (selected && !neighborhood.has(id)) return { color: '#3a485a' };
+      return {};
+    },
+    edgeReducer(id, _display, attributes) {
       const [source, target] = graph.extremities(id);
-      if (visible && (!visible.has(source) || !visible.has(target))) return { ...attributes, hidden: true };
-      if (relation && attributes.kind !== relation) return { ...attributes, hidden: true };
-      if (selected && source !== selected && target !== selected) return { ...attributes, color: '#354154' };
-      if (selected) return { ...attributes, size: 2.5, zIndex: 2 };
-      return attributes;
+      if (visible && (!visible.has(source) || !visible.has(target))) return { visibility: 'hidden' };
+      if (relation && attributes.kind !== relation) return { visibility: 'hidden' };
+      if (selected && source !== selected && target !== selected) return { color: '#354154' };
+      if (selected) return { size: 2.5, depth: 'topEdges' };
+      return {};
     },
-    zIndex: true,
   });
   canvas.on('clickNode', ({ node }) => select(node));
   canvas.on('clickStage', reset);
-  function lost(event) {
-    event.preventDefault();
-    unavailable();
-  }
-  const layers = Object.values(canvas.getCanvases());
-  for (const layer of layers) layer.addEventListener('webglcontextlost', lost, { once: true });
+  canvas.on('webglContextLost', unavailable);
 
   const camera = canvas.getCamera();
   return {
@@ -81,7 +82,6 @@ export function mountWebGL(container, data, { select, reset, unavailable }) {
       canvas.refresh();
     },
     destroy() {
-      for (const layer of layers) layer.removeEventListener('webglcontextlost', lost);
       canvas.kill();
     },
   };

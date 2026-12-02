@@ -17,7 +17,7 @@
     "wrangler": "4.166.0"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "kanarek-companion": "file:../kanarek-companion"
   }
 }

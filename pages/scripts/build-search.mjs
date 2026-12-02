@@ -8,7 +8,7 @@ import { argv } from 'node:process';
 const ORIGIN = 'https://bartek.lol';
 const SITE = fileURLToPath(new URL('../site/', import.meta.url));
 
-function attribute(tag, name) {
+export function attribute(tag, name) {
   const match = [...tag.matchAll(/\s+([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
     .find(parts => parts[1].toLowerCase() === name);
   return match?.slice(2).find(value => value !== undefined);

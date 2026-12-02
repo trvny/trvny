@@ -177,7 +177,7 @@
   const tvList = {
     name: "get_travny_tv_channels",
     title: "List TRAVNY TV channels",
-    description: "Read the public TVPI channel catalog and stable bartek.lol stream links.",
+    description: "Read the public TVPI channel catalog and stable serving-hub stream links.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     async execute(input = {}) {

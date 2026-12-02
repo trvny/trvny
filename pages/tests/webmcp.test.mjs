@@ -3,21 +3,22 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 
-test("hub exposes navigation and read-only discovery tools", async () => {
+for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]) {
+  test(`hub exposes navigation and read-only discovery tools: ${origin}`, async () => {
   const source = await readFile(new URL("../site/assets/webmcp.js", import.meta.url), "utf8");
   const tools = new Map();
   const window = new EventTarget();
   const assigned = [];
   const link = { textContent: "Feedseek", href: "https://trvny.github.io/feedseek/" };
   const links = [link];
-  window.location = { assign: url => assigned.push(url) };
+  window.location = { origin, assign: url => assigned.push(url) };
   const radioCalls = [];
   runInNewContext(source, {
     fetch: async (url, options) => {
       if (url === "/tv/api/channels") return Response.json({
-        version: 1, playlistUrl: "https://bartek.lol/tv/playlist.m3u",
+        version: 1, playlistUrl: origin + "/tv/playlist.m3u",
         channels: [{ number: "101", slug: "tvp1", name: "TVP 1 HD",
-          streamUrl: "https://bartek.lol/tv/tvp1.m3u8" }],
+          streamUrl: origin + "/tv/tvp1.m3u8" }],
       });
       if (url === "/teksty/githubowa-kraina/atlas.json") return Response.json({
         regions: [{ id: "workshop", name: "Workshop", description: "Tools", url: "https://github.com/travnie/twojstar",
@@ -47,17 +48,17 @@ test("hub exposes navigation and read-only discovery tools", async () => {
   assert.equal(list.tool.execute({ query: "feedy" }).destinations[0].label, "Feedy");
   assert.equal(assigned.length, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(tools.get("get_travny_agent_resources").tool.execute().resources)), [
-    { name: "Concise guide", url: "https://bartek.lol/llms.txt" },
-    { name: "Full guide", url: "https://bartek.lol/llms-full.txt" },
-    { name: "TVPI catalog", url: "https://bartek.lol/tv/api/channels" },
-    { name: "TVPI playlist", url: "https://bartek.lol/tv/playlist.m3u" },
-    { name: "TRAVNY Radio guide", url: "https://bartek.lol/radio/index.md" },
-    { name: "TRAVNY Radio now playing", url: "https://bartek.lol/api/radio-station?station=travny" },
-    { name: "Publications", url: "https://bartek.lol/teksty/feed.xml" },
-    { name: "Project atlas", url: "https://bartek.lol/teksty/githubowa-kraina/atlas.json" },
-    { name: "Infrastructure snapshot", url: "https://bartek.lol/teksty/githubowa-kraina/infrastructure.json" },
-    { name: "Sitemap", url: "https://bartek.lol/sitemap.xml" },
-    { name: "Search page catalog", url: "https://bartek.lol/pagefind/pages.json" },
+    { name: "Concise guide", url: origin + "/llms.txt" },
+    { name: "Full guide", url: origin + "/llms-full.txt" },
+    { name: "TVPI catalog", url: origin + "/tv/api/channels" },
+    { name: "TVPI playlist", url: origin + "/tv/playlist.m3u" },
+    { name: "TRAVNY Radio guide", url: origin + "/radio/index.md" },
+    { name: "TRAVNY Radio now playing", url: origin + "/api/radio-station?station=travny" },
+    { name: "Publications", url: origin + "/teksty/feed.xml" },
+    { name: "Project atlas", url: origin + "/teksty/githubowa-kraina/atlas.json" },
+    { name: "Infrastructure snapshot", url: origin + "/teksty/githubowa-kraina/infrastructure.json" },
+    { name: "Sitemap", url: origin + "/sitemap.xml" },
+    { name: "Search page catalog", url: origin + "/pagefind/pages.json" },
   ]);
   const siteSearch = tools.get("search_travny_pages").tool;
   assert.equal(siteSearch.annotations.readOnlyHint, true);
@@ -76,13 +77,13 @@ test("hub exposes navigation and read-only discovery tools", async () => {
   assert.equal(tvList.annotations.readOnlyHint, true);
   const tvResult = await tvList.execute();
   assert.equal(tvResult.ok, true);
-  assert.equal(tvResult.channels[0].streamUrl, "https://bartek.lol/tv/tvp1.m3u8");
+  assert.equal(tvResult.channels[0].streamUrl, origin + "/tv/tvp1.m3u8");
   assert.equal((await tvList.execute({ slug: "tvp1" })).ok, false);
   const tvTool = tools.get("get_travny_tv_stream").tool;
   assert.equal(tvTool.annotations.readOnlyHint, true);
   const individual = await tvTool.execute({ slug: "tvp1" });
   assert.equal(individual.name, "TVP 1 HD");
-  assert.equal(individual.playlistUrl, "https://bartek.lol/tv/tvp1.m3u");
+  assert.equal(individual.playlistUrl, origin + "/tv/tvp1.m3u");
   assert.equal((await tvTool.execute({ slug: "missing" })).ok, false);
   assert.equal((await tvTool.execute({ slug: "../push" })).ok, false);
   const nowTool = tools.get("get_travny_radio_now").tool;
@@ -93,7 +94,10 @@ test("hub exposes navigation and read-only discovery tools", async () => {
   assert.equal(track.now.artist, "DJ");
   assert.equal(track.now.album, "Album");
   assert.equal(track.now.cover, "https://travny-radio.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg");
-  assert.equal(track.streamUrl, "https://radio.bartek.lol/radio.mp3");
+  assert.equal(track.streamUrl, origin === "https://bartek.lol" ? "https://radio.bartek.lol/radio.mp3" : "https://travny-radio.taild44c6c.ts.net/radio.mp3");
+  assert.equal(track.playerUrl, origin + "/#radio");
+  assert.equal(track.infoUrl, origin + "/radio/");
+  assert.equal(tvResult.playlistUrl, origin + "/tv/playlist.m3u");
   assert.equal(radioCalls.length, 1);
   assert.equal(radioCalls[0].url, "/api/radio-station?station=travny");
   assert.equal(radioCalls[0].options.cache, "no-store");
@@ -119,6 +123,7 @@ test("hub exposes navigation and read-only discovery tools", async () => {
   window.dispatchEvent(new Event("pagehide"));
   assert.equal(list.options.signal.aborted, true);
 });
+}
 
 test("atlas search finds advertised multi-word queries against the real catalog", async () => {
   const source = await readFile(new URL("../site/assets/webmcp.js", import.meta.url), "utf8");

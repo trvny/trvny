@@ -156,3 +156,8 @@ cutover. The `travny.pages.dev` hostname cannot become a Worker custom domain.
 Free hostname remains a real serving endpoint, not a redirect to the paid domain.
 Service-link portability and canonical-origin switch still need completion
 before retiring Pages. Verify public APIs and all sitemap pages first.
+
+Rollback before cutover: keep Pages serving existing domains; disable the Worker
+trigger or roll back its deployment to the previous version. For later routing
+changes, restore the saved Pages domain/DNS configuration before retiring Worker
+routes. Do not remove the Pages project until the rollback window closes.

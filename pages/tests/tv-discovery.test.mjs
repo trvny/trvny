@@ -16,40 +16,44 @@ test("TV page scripts parse and use same-origin catalog and freshness endpoints"
   assert.doesNotMatch(html, /data-copy="https:\/\/tvpi\.travny\.workers\.dev\/tvp1\.m3u8"/);
 });
 
-test("TV page hydrates channels without AbortSignal.timeout", async () => {
-  const { runInNewContext } = await import("node:vm");
-  const nodes = new Map();
-  const getNode = id => {
-    if (!nodes.has(id)) nodes.set(id, { textContent: "", innerHTML: "", className: "", isConnected: true, closest: () => ({ addEventListener() {} }) });
-    return nodes.get(id);
-  };
-  const called = [];
-  runInNewContext(tvScript, {
-    document: { getElementById: getNode, addEventListener() {} },
-    navigator: { clipboard: { writeText: async () => {} } },
-    Date, Response, AbortController,
-    setTimeout: () => 1, clearTimeout() {}, setInterval() {},
-    fetch: async url => {
-      called.push(url);
-      return Response.json(url === "/tv/api/channels"
-        ? { channels: [{ slug: "tvp1", number: "101", name: "TVP 1 HD" },
-          { slug: "tvp2", number: "102", name: "TVP 2 HD" }] }
-        : { channels: [{ slug: "tvp1", manifest: "fresh" }] });
-    },
+for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]) {
+  test("TV page hydrates channels on " + origin, async () => {
+    const { runInNewContext } = await import("node:vm");
+    const nodes = new Map();
+    const getNode = id => {
+      if (!nodes.has(id)) nodes.set(id, { textContent: "", innerHTML: "", className: "", isConnected: true, closest: () => ({ addEventListener() {} }) });
+      return nodes.get(id);
+    };
+    const called = [];
+    const button = { dataset: { copy: "https://bartek.lol/tv/playlist.m3u" } };
+    runInNewContext(tvScript, {
+      document: { getElementById: getNode, addEventListener() {}, querySelectorAll: () => [button] },
+      location: { origin },
+      navigator: { clipboard: { writeText: async () => {} } },
+      Date, Response, AbortController,
+      setTimeout: () => 1, clearTimeout() {}, setInterval() {},
+      fetch: async url => {
+        called.push(url);
+        return Response.json(url === "/tv/api/channels"
+          ? { channels: [{ slug: "tvp1", number: "101", name: "TVP 1 HD" },
+            { slug: "tvp2", number: "102", name: "TVP 2 HD" }] }
+          : { channels: [{ slug: "tvp1", manifest: "fresh" }] });
+      },
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(called, ["/tv/api/channels", "/tv/api/status"]);
+    const rows = getNode("rows").innerHTML;
+    for (const slug of ["tvp1", "tvp2"]) {
+      assert.ok(rows.includes(`data-copy="${origin}/tv/${slug}.m3u8"`));
+    }
+    const playLinks = [...rows.matchAll(/<a class="play" href="([^"]+)"[^>]*>▶<\/a>/g)].map(([, url]) => url);
+    const bench = origin.endsWith(".workers.dev") ? "https://streambench.travny.workers.dev/" : "https://streambench.bartek.lol/";
+    assert.deepEqual(playLinks, [bench + "#tvpi=tvp1", bench + "#tvpi=tvp2"]);
+    assert.equal(button.dataset.copy, origin + "/tv/playlist.m3u");
+    if (origin.endsWith(".workers.dev")) assert.equal(getNode("tvPlaylistUrl").textContent, origin + "/tv/playlist.m3u");
+    assert.match(rows, /aria-label="Play TVP 1 HD in Streambench"/);
   });
-  await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(called, ["/tv/api/channels", "/tv/api/status"]);
-  const rows = getNode("rows").innerHTML;
-  for (const slug of ["tvp1", "tvp2"]) {
-    assert.ok(rows.includes(`data-copy="https://bartek.lol/tv/${slug}.m3u8"`));
-  }
-  const playLinks = [...rows.matchAll(/<a class="play" href="([^"]+)"[^>]*>▶<\/a>/g)].map(([, url]) => url);
-  assert.deepEqual(playLinks, [
-    "https://streambench.bartek.lol/#tvpi=tvp1",
-    "https://streambench.bartek.lol/#tvpi=tvp2",
-  ]);
-  assert.match(rows, /aria-label="Play TVP 1 HD in Streambench"/);
-});
+}
 
 test("TV discovery documents the public API and read-only WebMCP", async () => {
   const files = await Promise.all(["tv/index.md", "llms.txt", "llms-full.txt"].map(path =>

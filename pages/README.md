@@ -15,7 +15,7 @@
 | Astro lab + digests | [`astro/`](astro/README.md); additive `/lab/`, `/przeglad/`; published digests stay in `/przeglad/` and the shared `/teksty/feed.xml` Atom feed |
 | Token Worldcup | [`token-worldcup/*.qmd`](token-worldcup/README.md); Quarto HTML copied into `site/teksty/token-worldcup/` |
 | Papagenerator | `astro/src/pages/papagenerator/index.astro`, `astro/public/papagenerator/brainrot.js`; static output, [demos](papagenerator/README.md) |
-| Hub backend | `worker/`; private Worker `travny-hub-backend`, Pages service binding `HUB_BACKEND`; radio API logic in `functions/api/radio-*.js` |
+| Hub Worker | `worker/`; `bartek`, Static Assets + shared API handlers; radio API logic in `functions/api/radio-*.js` |
 | Badges | `astro/src/pages/badges/index.astro`, `functions/badge/[[path]].js`; public [/badges/](https://bartek.lol/badges/) catalog, `/badge/<slug>.svg`, `/badge/o/<octicon>.svg`, `/badge/model/<model-id>.svg`, live status badges |
 
 ## Edit / validate
@@ -80,10 +80,10 @@ The shared browser WebMCP provides read-only `get_travny_tv_channels` and
 
 ## Hub backend
 
-Pages owns public URLs, static assets, HTML middleware, SEO and redirects.
-Private Worker owns radio metadata, badge rendering, weather JSON, TV
-API/playlist routes, the combined live home data read and Reactor normalization; Pages delegates GET/HEAD endpoints via `HUB_BACKEND`. No public Worker hostname. Missing binding or
-binding fetch exception falls back to the same shared implementation.
+Unified Worker `bartek`: static assets, compiled Pages router and shared API
+handlers. During migration, Pages still serves its existing public domains
+using local handlers. `HUB_BACKEND` is an in-process adapter in the Worker.
+No external hub-to-hub service binding required.
 Worker HTTP responses (including upstream errors) pass through unchanged.
 Badge, weather and TV routes also fall back on an unmarked 404 from an older
 Worker bundle. TV route implementation: `worker/tv-api.js`; both runtimes reuse
@@ -112,27 +112,7 @@ adds read-only `get_travny_radio_now` using this same endpoint.
 not a second Cloudflare streaming proxy. Radio audio remains direct to
 station providers.
 
-Cloudflare Builds settings for `travny-hub-backend`:
-
-- Git: `trvny/trvny`, branch `main`, root `pages/worker`; previews disabled.
-- Build: `sh check.sh`; Node 24.
-- Deploy: `npx --yes wrangler@4.160.0 deploy`.
-- Watch: `pages/worker/**`, `pages/functions/api/**`, `pages/functions/_shared/hub-backend.js`,
-  `pages/tests/radio*.test.mjs`, `pages/tests/hub-worker.test.mjs`,
-  `pages/eslint.config.mjs`, `pages/functions/badge/**`,
-  `pages/functions/_shared/badge.js`, `pages/functions/_shared/eco.js`,
-  `pages/functions/_shared/model-icons.js`,
-  `pages/tests/badge.test.mjs`, `pages/functions/weather.js`,
-  `pages/functions/_shared/service-fetch.js`, `pages/functions/_shared/shitpost.js`,
-  `pages/tests/service-fetch.test.mjs`, `pages/tests/tv-api.test.mjs`,
-  `pages/functions/_shared/digests.js`, `pages/functions/_shared/publication-lang.js`,
-  `pages/tests/teksty-feed.test.mjs`.
-
-Pages keeps its existing Git build. After first successful Worker build, add
-production service binding `HUB_BACKEND` → `travny-hub-backend` and redeploy
-Pages via Cloudflare. Verify `/api/radio-station?station=invalid`: HTTP 400 and
-`x-travny-backend: worker` (no upstream request).
-Rollback: remove binding and rebuild Pages. Local handlers remain available.
+Deployment and rollback: see [Workers Static Assets migration](#workers-static-assets-migration).
 
 ### Upstream service bindings
 
@@ -145,7 +125,7 @@ Configure in Cloudflare Pages settings; activate with a native Pages build.
 
 ### Workers Static Assets migration
 
-Target: rename the existing Worker to `bartek` (same Worker ID and Git trigger).
+Existing Worker renamed from `travny-hub-backend` to `bartek`; same ID and Git trigger.
 Serve frontend + backend from `https://bartek.travny.workers.dev/`.
 Keep the existing Pages project and canonical `https://bartek.lol/` until
 live parity checks pass. No second permanent backend or new workflow.
@@ -153,7 +133,7 @@ live parity checks pass. No second permanent backend or new workflow.
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
 `npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json`.
-Watch `pages/**`; main only, previews disabled.
+Watch `pages/**`; main only, Node 24, previews disabled.
 Do not deploy the base config directly; the generated config adds assets and
 the compiled Pages router.
 
@@ -166,7 +146,8 @@ node --test tests/production/worker-assets.test.mjs
 ```
 
 Generated config derives bindings from `worker/wrangler.jsonc`; route
-precedence from `site/_routes.json`. Wrangler compiles existing Pages Functions.
+precedence from `site/_routes.json`. Preserve Pages compatibility floor
+(2026-11-18, `nodejs_compat`). Wrangler compiles existing Pages Functions.
 `worker/site.js` dispatches `HUB_BACKEND` locally; no binding back to itself.
 Same site build, Atom IDs, Markdown variants, redirects and 404 document.
 Keep Pages local handlers available during rename; remove stale backend binding

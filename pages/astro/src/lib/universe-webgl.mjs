@@ -32,7 +32,9 @@ export function mountWebGL(container, data, { select, reset, unavailable }) {
       nodes: [
         DEFAULT_STYLES.nodes,
         { labelFont: 'system-ui, sans-serif', labelSize: 13, labelColor: '#eef2f7' },
-        { whenState: 'isHovered', then: { labelColor: '#0d1118' } }, // dark text on the white hover backdrop
+        // dark text on the white hover backdrop; labelVisibility is also in DEFAULT_STYLES, kept explicit
+        // because size-5 nodes sit under labelRenderedSizeThreshold and must still show a label on hover
+        { whenState: 'isHovered', then: { labelColor: '#0d1118', labelVisibility: 'visible' } },
       ],
       edges: DEFAULT_STYLES.edges,
     },

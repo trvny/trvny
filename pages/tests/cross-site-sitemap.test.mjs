@@ -48,3 +48,14 @@ test("Pages alias sitemap redirects to canonical XML for GET and HEAD", async ()
   const url = new URL("https://bartek.lol/sitemap.xml");
   assert.equal(await crossSiteSitemap({ request: new Request(url) }, url), null);
 });
+
+
+test("free Worker sitemap aliases stay on the serving host", async () => {
+  const origin = "https://bartek.travny.workers.dev";
+  const request = new Request(`${origin}/sitemap-index.xml?q=1`);
+  const result = await crossSiteSitemap({ request }, new URL(request.url));
+  assert.equal(result.status, 301);
+  assert.equal(result.headers.get("location"), `${origin}/sitemap.xml?q=1`);
+  const sitemap = new Request(`${origin}/sitemap.xml`);
+  assert.equal(await crossSiteSitemap({ request: sitemap }, new URL(sitemap.url)), null);
+});

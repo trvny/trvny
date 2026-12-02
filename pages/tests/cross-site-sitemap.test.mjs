@@ -52,10 +52,20 @@ test("Pages alias sitemap redirects to canonical XML for GET and HEAD", async ()
 
 test("free Worker sitemap aliases stay on the serving host", async () => {
   const origin = "https://bartek.travny.workers.dev";
-  const request = new Request(`${origin}/sitemap-index.xml?q=1`);
-  const result = await crossSiteSitemap({ request }, new URL(request.url));
-  assert.equal(result.status, 301);
-  assert.equal(result.headers.get("location"), `${origin}/sitemap.xml?q=1`);
-  const sitemap = new Request(`${origin}/sitemap.xml`);
-  assert.equal(await crossSiteSitemap({ request: sitemap }, new URL(sitemap.url)), null);
+  for (const method of ["GET", "HEAD"]) {
+    const result = await onRequest({
+      request: new Request(`${origin}/sitemap-index.xml?q=1`, { method }),
+      next: () => { throw new Error("Unexpected middleware fallback"); },
+    });
+    assert.equal(result.status, 301);
+    assert.equal(result.headers.get("location"), `${origin}/sitemap.xml?q=1`);
+    const sitemap = await onRequest({
+      request: new Request(`${origin}/sitemap.xml`, { method }),
+      next: () => Promise.resolve(new Response(method === "HEAD" ? null : "<urlset/>", {
+        headers: { "content-type": "application/xml" },
+      })),
+    });
+    assert.equal(sitemap.status, 200);
+    assert.equal(sitemap.headers.get("location"), null);
+  }
 });

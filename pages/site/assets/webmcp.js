@@ -334,7 +334,7 @@
         return { ok: false, error: "Valid query and optional limit (1–12) required." };
       }
       try {
-        const { searchHub } = await import("/assets/site-search.mjs?v=1");
+        const { searchHub } = await import("/assets/site-search.mjs?v=2");
         return { ok: true, results: await searchHub(input.query, input.limit) };
       } catch {
         return { ok: false, error: "Page search temporarily unavailable." };

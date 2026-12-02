@@ -18,7 +18,7 @@ test("published Astro documents have one shell and clean Markdown counterparts",
     assert.match(md, /^# .+/m, path);
     assert.doesNotMatch(md, /<script\b|trvny-nav-drawer|\/lab\/field-notes\//i, path);
   }
-  const about = await readFile(new URL("lab/about/index.md", site), "utf8");
+  const about = await readFile(new URL("about/index.md", site), "utf8");
   assert.match(about, /Privacy and data handling/);
   assert.match(about, /processes local documents and PDFs in the browser/);
   await assert.rejects(readFile(new URL("lab/field-notes/index.md", site)), { code: "ENOENT" });

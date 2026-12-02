@@ -9,7 +9,7 @@ function doc(path, robots = 'index,follow') {
 }
 
 test('search selects only canonical public final HTML', () => {
-  assert.equal(canonicalSearchPath(doc('/lab/about/'), 'lab/about/index.html'), '/lab/about/');
+  assert.equal(canonicalSearchPath(doc('/about/'), 'about/index.html'), '/about/');
   assert.equal(canonicalSearchPath(doc('/'), 'index.html'), '/');
   assert.equal(canonicalSearchPath(doc('/teksty/universe'), 'teksty/universe.html'), '/teksty/universe');
   assert.equal(canonicalSearchPath(doc('/lab/field-notes/', 'noindex,follow'), 'lab/field-notes/index.html'), null);

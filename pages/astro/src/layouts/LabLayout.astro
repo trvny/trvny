@@ -9,9 +9,10 @@ const { title = 'Laboratory', description = 'Experiments from the TRAVNY worksho
 const canonicalPath = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const canonicalUrl = new URL(canonicalPath, 'https://bartek.lol').toString();
 const isLabHome = canonicalPath === '/lab/';
+const isAbout = canonicalPath === '/about/';
 const crumbs = [
   { name: 'TRAVNY', item: 'https://bartek.lol/' },
-  { name: 'LAB', item: 'https://bartek.lol/lab/' },
+  ...(!isAbout ? [{ name: 'LAB', item: 'https://bartek.lol/lab/' }] : []),
   ...(!isLabHome ? [{ name: title, item: canonicalUrl }] : []),
 ];
 const breadcrumbs = breadcrumbJson(crumbs);
@@ -19,17 +20,18 @@ const breadcrumbs = breadcrumbJson(crumbs);
 <!doctype html>
 <html lang="en">
   <head>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex,follow' : 'index,follow'} />
     {!noindex && <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={`${title} · TRAVNY Lab`} />
+    <meta property="og:title" content={isAbout ? title : title + " · TRAVNY Lab"} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content="https://bartek.lol/assets/og.png" />
-    <title>{title} · TRAVNY Lab</title>
+    <title>{isAbout ? title : title + " · TRAVNY Lab"}</title>
     <script type="application/ld+json" set:html={breadcrumbs} />
     <RadioRouter />
     <Fragment set:html={pageShellHead(Astro.url.pathname)} />

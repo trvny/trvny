@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 
 test("Lab provides visible tool descriptions and a discoverable About page with its privacy policy", async () => {
   const [lab, about, sitemap, brief, full] = await Promise.all([
-    "../astro/dist/lab/index.html", "../astro/dist/lab/about/index.html",
+    "../astro/dist/lab/index.html", "../astro/dist/about/index.html",
     "../site/sitemap.xml", "../site/llms.txt", "../site/llms-full.txt",
   ].map(path => readFile(new URL(path, import.meta.url), "utf8")));
-  const url = "https://bartek.lol/lab/about/";
+  const url = "https://bartek.lol/about/";
   for (const [id, tool] of [["streambench", "Streambench"], ["codebench", "Codebench"], ["docbench", "Docbench"]]) {
     assert.ok(lab.includes('id="' + id + '"'));
     assert.ok(lab.includes(tool));
@@ -16,10 +16,11 @@ test("Lab provides visible tool descriptions and a discoverable About page with 
   assert.match(lab, /Open local M3U\/M3U8 playlists/);
   assert.match(lab, /Scan images from local files or a supported camera/);
   assert.match(lab, /Preview and merge PDFs/);
-  assert.ok(lab.includes('href="/lab/about/"'));
+  assert.ok(lab.includes('href="/about/"'));
   assert.match(about, /<html lang="en">/);
+  assert.match(about, /rel="icon"[^>]*href="\/favicon.svg"/);
   assert.ok(about.includes('rel="canonical" href="' + url + '"'));
-  assert.match(about, /<h1>About the Lab<\/h1>/);
+  assert.match(about, /<h1>About TRAVNY<\/h1>/);
   assert.match(about, /Source and feedback/);
   assert.match(about, /id="privacy">Privacy and data handling/);
   assert.match(about, /Local tools and inputs/);

@@ -21,6 +21,7 @@ test("each real static HTML source receives one shared shell and preserves its c
     const html = await source(page);
     const rendered = renderStaticShell(html, page);
     assert.equal(renderStaticShell(rendered, page), rendered, page.file);
+    assert.match(rendered, /<link\b[^>]*\brel=["'](?:shortcut )?icon["']/, page.file);
     assert.equal(rendered.match(/id="trvny-nav-toggle"/g)?.length, 1, page.file);
     const navScripts = [...rendered.matchAll(/src="\/assets\/nav\.js(?:\?v=(\d+))?"/g)];
     const navStyles = [...rendered.matchAll(/href="\/assets\/nav\.css(?:\?v=(\d+))?"/g)];

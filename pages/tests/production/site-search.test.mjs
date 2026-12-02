@@ -12,7 +12,7 @@ test('published Pagefind index matches canonical HTML and omits noindex pages', 
   assert.deepEqual(catalog.pages, expected.map(({ path }) => 'https://bartek.lol' + path));
   const indexed = new Set(catalog.pages);
   assert.ok(indexed.has('https://bartek.lol/'));
-  assert.ok(indexed.has('https://bartek.lol/lab/about/'));
+  assert.ok(indexed.has('https://bartek.lol/about/'));
   assert.ok(catalog.pages.some(url => /\/przeglad\/\d{4}-\d{2}-\d{2}\/$/.test(url)));
   assert.ok(!catalog.pages.some(url => /field-notes|effort-matrix|radio-shell/.test(url)));
   assert.equal(Object.keys(entry.languages).length, 1);

@@ -66,7 +66,7 @@ availability. Geo-blocked upstream refresh still requires a suitable Polish IP.
 
 The Astro Lab is an English-language section of the existing Hub with the Bench Lab carousel, tool descriptions, news, experiments and a notebook of planned follow-ups. It shares the Hub deployment and is not a separate service.
 
-About the Lab, source and feedback: https://bartek.lol/lab/about/. Privacy policy: https://bartek.lol/lab/about/#privacy. Service-specific guides document exceptions and agent-access boundaries.
+About TRAVNY, source and feedback: https://bartek.lol/about/. Privacy policy: https://bartek.lol/about/#privacy. Service-specific guides document exceptions and agent-access boundaries.
 
 - Tokenizer playground: https://bartek.lol/lab/tokenizer/ · local text counts and IDs for `o200k_base` and `cl100k_base`.
 
@@ -260,7 +260,7 @@ Doc Bench edits text and structured documents and performs PDF maintenance local
 - Web manifest: https://bartek.lol/site.webmanifest
 - Hub Markdown: https://bartek.lol/index.md
 - Lab Markdown: https://bartek.lol/lab/index.md
-- About and privacy Markdown: https://bartek.lol/lab/about/index.md
+- About and privacy Markdown: https://bartek.lol/about/index.md
 - Tokenizer Markdown: https://bartek.lol/lab/tokenizer/index.md
 - CoCzyDziennik Markdown archive: https://bartek.lol/przeglad/index.md (each published dated issue also has `index.md`)
 - TVPI Markdown: https://bartek.lol/tv/index.md

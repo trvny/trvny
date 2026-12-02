@@ -29,7 +29,7 @@ Creator: Bartek (TRAVNY / trvny); the `travnie` GitHub organization hosts compan
 
 ## Discovery
 
-- [Lab About](https://bartek.lol/lab/about/): source, privacy and project documentation.
+- [About TRAVNY](https://bartek.lol/about/): source, privacy and project documentation.
 - [.ai Wiki](https://ai.bartek.lol/): portable AI instructions, profiles, overlays, templates and skills.
 - [Docs7](https://travnie.docs7.io/): project guides and technical references.
 - [Unified publications · Atom](https://bartek.lol/teksty/feed.xml): articles, CoCzyDziennik and editorial commentary

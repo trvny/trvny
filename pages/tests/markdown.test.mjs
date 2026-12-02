@@ -107,7 +107,7 @@ test("TV aliases retain Markdown negotiation and do not rewrite the pre-rendered
 
 
 test("Lab and digest variants keep the Astro shell and negotiate explicit Markdown", async () => {
-  for (const route of ["/lab", "/lab/about", "/lab/tokenizer", "/przeglad", "/przeglad/2026-11-23"]) {
+  for (const route of ["/lab", "/about", "/lab/tokenizer", "/przeglad", "/przeglad/2026-11-23"]) {
     for (const suffix of ["", "/", "/index.html"]) {
       const url = "https://bartek.lol" + route + suffix;
       const response = await onRequest({

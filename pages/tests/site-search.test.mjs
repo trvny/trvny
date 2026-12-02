@@ -42,3 +42,9 @@ test('one lazy search client returns bounded plain canonical results', async () 
   await assert.rejects(search('radio', 13), /Invalid/);
   assert.equal(normalizeSearchResult({ url: '//evil.test/' }), null);
 });
+
+
+test('free hub search stays on the free origin', () => {
+  const result = normalizeSearchResult({ url: '/lab/' }, 'https://bartek.travny.workers.dev');
+  assert.equal(result.url, 'https://bartek.travny.workers.dev/lab/');
+});

@@ -1,8 +1,8 @@
 {
-  "name": "travny-hub-backend",
-  "main": "index.js",
+  "name": "bartek",
+  "main": "site.js",
   "compatibility_date": "2026-11-16",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "observability": {
     "logs": {

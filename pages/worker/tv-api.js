@@ -1,6 +1,13 @@
 // Fixed-origin TVPI adapter. Stream bytes and signed HLS stay on TVPI.
 export const TVPI_ORIGIN = "https://tvpi.travny.workers.dev";
 export const HUB_TV_ORIGIN = "https://bartek.lol/tv";
+const FREE_TV_ORIGIN = "https://bartek.travny.workers.dev/tv";
+
+function hubTvOrigin(context) {
+  return context?.request && new URL(context.request.url).origin === new URL(FREE_TV_ORIGIN).origin
+    ? FREE_TV_ORIGIN : HUB_TV_ORIGIN;
+}
+
 const SLUG = /^[a-z0-9-]{1,32}$/;
 const REMOTE_TIMEOUT_MS = 5000;
 
@@ -43,6 +50,7 @@ export async function tvCatalog(context, fetchImpl = fetch) {
   const raw = await readJson(context, "/api/channels", fetchImpl);
   if (!Array.isArray(raw.channels) || raw.channels.length < 1 || raw.channels.length > 32
     || raw.channels.some(ch => !validChannel(ch))) throw new Error("Invalid TVPI catalog");
+  const hub = hubTvOrigin(context);
   const seen = new Set();
   const channels = raw.channels.map(ch => {
     if (seen.has(ch.slug)) throw new Error("Duplicate channel slug");
@@ -50,10 +58,10 @@ export async function tvCatalog(context, fetchImpl = fetch) {
     return {
       id: ch.id, number: ch.number, slug: ch.slug,
       name: ch.name, group: ch.group, logo: ch.logo,
-      streamUrl: HUB_TV_ORIGIN + "/" + ch.slug + ".m3u8",
+      streamUrl: hub + "/" + ch.slug + ".m3u8",
     };
   });
-  return { version: 1, playlistUrl: HUB_TV_ORIGIN + "/playlist.m3u", channels };
+  return { version: 1, playlistUrl: hub + "/playlist.m3u", channels };
 }
 
 export async function tvStatus(context, fetchImpl = fetch) {
@@ -77,7 +85,7 @@ function safeM3uValue(value) {
   return String(value).replace(/[\r\n"\\]/g, " ").slice(0, 300);
 }
 
-export function buildHubPlaylist(channels) {
+export function buildHubPlaylist(channels, hub = HUB_TV_ORIGIN) {
   const lines = ["#EXTM3U"];
   for (const ch of channels) {
     lines.push(
@@ -86,7 +94,7 @@ export function buildHubPlaylist(channels) {
         + '" tvg-logo="' + safeM3uValue(ch.logo)
         + '" group-title="' + safeM3uValue(ch.group)
         + '",' + safeM3uValue(ch.name),
-      HUB_TV_ORIGIN + "/" + ch.slug + ".m3u8",
+      hub + "/" + ch.slug + ".m3u8",
     );
   }
   return lines.join("\n") + "\n";
@@ -145,7 +153,7 @@ export async function tvRoute(context, url, fetchImpl = fetch) {
       ? catalog.channels.filter(ch => ch.slug === isOneM3u[1])
       : catalog.channels;
     if (!channels.length) return reply(context.request, "Not found\n", "text/plain; charset=utf-8", 404);
-    return reply(context.request, buildHubPlaylist(channels), "application/x-mpegurl; charset=utf-8");
+    return reply(context.request, buildHubPlaylist(channels, hubTvOrigin(context)), "application/x-mpegurl; charset=utf-8");
   } catch {
     return reply(context.request, "TVPI metadata temporarily unavailable\n",
       "text/plain; charset=utf-8", 503);

@@ -136,3 +136,18 @@ test("only TV endpoints reach the private Worker", async () => {
   assert.equal(response.status, 405);
   assert.equal(await response.text(), "");
 });
+
+
+test("free hub URL publishes independent TV links", async () => {
+  const origin = "https://bartek.travny.workers.dev";
+  const ctx = context("/tv/api/channels");
+  ctx.request = new Request(origin + "/tv/api/channels");
+  const res = await onRequest(ctx);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.playlistUrl, origin + "/tv/playlist.m3u");
+  assert.equal(data.channels[0].streamUrl, origin + "/tv/tvp1.m3u8");
+  ctx.request = new Request(origin + "/tv/playlist.m3u");
+  const playlist = await onRequest(ctx);
+  assert.ok((await playlist.text()).includes(origin + "/tv/tvp1.m3u8"));
+});

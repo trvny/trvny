@@ -94,7 +94,6 @@ jobs:
       - run: npx --yes eslint@10.12.0 .
       - run: node --test tests/*.test.mjs
       - run: node --test ../.github/scripts/indexnow.test.cjs
-      - run: npx --yes wrangler@4.160.0 deploy --config worker/wrangler.jsonc --dry-run --outdir "$RUNNER_TEMP/hub-worker"
 
       - name: Verify published radio shell and sitemap
         run: |
@@ -103,7 +102,7 @@ jobs:
           HUB_REUSE_ASTRO_BUILD=1 sh build.sh
           node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs tests/production/site-search.test.mjs tests/production/markdown-variants.test.mjs tests/production/site-head.test.mjs
 
-      - name: Validate Workers Static Assets candidate
+      - name: Validate Workers Static Assets
         run: |
           sh worker/build-assets.sh
           npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json --dry-run --outdir "$RUNNER_TEMP/hub-assets"

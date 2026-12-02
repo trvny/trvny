@@ -12,7 +12,7 @@ export function assetsConfig(base, routes) {
   return {
     ...base,
     main: '../site.js',
-    // Live Pages production uses this date and Node compatibility.
+    // Preserve Pages production compatibility during the hosting migration.
     compatibility_date: base.compatibility_date > '2026-11-18' ? base.compatibility_date : '2026-11-18',
     compatibility_flags: [...new Set([...(base.compatibility_flags ?? []), 'nodejs_compat'])],
     services,

@@ -143,12 +143,19 @@ bound responses. Missing/throwing bindings retain public HTTP reads and
 original cache options. No retry for upstream HTTP errors or aborted reads.
 Configure in Cloudflare Pages settings; activate with a native Pages build.
 
-### Workers Static Assets candidate
+### Workers Static Assets migration
 
-Hosting migration paused. Pages remains the public frontend at both
-`bartek.lol` and `travny.pages.dev`; move independent dynamic reads to the
-private `travny-hub-backend` Worker. Keep the existing Git builds.
-Candidate below is optional, dry-run only. No new script or public hostname.
+Target: rename the existing Worker to `bartek` (same Worker ID and Git trigger).
+Serve frontend + backend from `https://bartek.travny.workers.dev/`.
+Keep the existing Pages project and canonical `https://bartek.lol/` until
+live parity checks pass. No second permanent backend or new workflow.
+
+Cloudflare Builds: same trigger, root `pages`, build
+`sh build.sh && sh worker/build-assets.sh`, deploy
+`npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json`.
+Watch `pages/**`; main only, previews disabled.
+Do not deploy the base config directly; the generated config adds assets and
+the compiled Pages router.
 
 ```sh
 cd pages
@@ -159,12 +166,12 @@ node --test tests/production/worker-assets.test.mjs
 ```
 
 Generated config derives bindings from `worker/wrangler.jsonc`; route
-precedence from `site/_routes.json`. Preserve live Pages compatibility
-(2026-11-18, `nodejs_compat`) or newer backend date.
-Wrangler compiles existing Pages Functions. `worker/site.js` dispatches
-`HUB_BACKEND` locally; no service binding back to itself.
+precedence from `site/_routes.json`. Wrangler compiles existing Pages Functions.
+`worker/site.js` dispatches `HUB_BACKEND` locally; no binding back to itself.
 Same site build, Atom IDs, Markdown variants, redirects and 404 document.
-Do not deploy the candidate config until Workers Builds settings and
-domain/alias rollback are ready. Verify the old `travny.pages.dev` URLs
-before removing Pages hosting; that hostname cannot become a Worker
-custom domain. Keep alias redirects and IndexNow post-deploy verification.
+Keep Pages local handlers available during rename; remove stale backend binding
+before the next Pages build. Preserve existing Pages domains and redirects until
+cutover. The `travny.pages.dev` hostname cannot become a Worker custom domain.
+Free hostname remains a real serving endpoint, not a redirect to the paid domain.
+Service-link portability and canonical-origin switch still need completion
+before retiring Pages. Verify public APIs and all sitemap pages first.

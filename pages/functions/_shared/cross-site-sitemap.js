@@ -1,7 +1,8 @@
 // Redirect retired sitemap aliases to canonical XML.
 import { ORIGIN } from "./page-seo.js";
 
-const HUB_ORIGINS = new Set([ORIGIN, "https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com"]);
+const FREE_ORIGIN = "https://bartek.travny.workers.dev";
+const HUB_ORIGINS = new Set([ORIGIN, FREE_ORIGIN, "https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com"]);
 const FEEDSEEK_MAP = "/sitemaps/feedseek.xml";
 const RETIRED_MAPS = new Set([
   "/sitemap-cross-site.xml",
@@ -22,8 +23,8 @@ export async function crossSiteSitemap(context, url) {
     return Response.redirect("https://rss.bartek.lol/sitemap.xml" + url.search, 301);
   }
   if (RETIRED_MAPS.has(url.pathname)
-    || (url.origin !== ORIGIN && url.pathname === "/sitemap.xml")) {
-    return Response.redirect(ORIGIN + "/sitemap.xml" + url.search, 301);
+    || (url.origin !== ORIGIN && url.origin !== FREE_ORIGIN && url.pathname === "/sitemap.xml")) {
+    return Response.redirect((url.origin === FREE_ORIGIN ? FREE_ORIGIN : ORIGIN) + "/sitemap.xml" + url.search, 301);
   }
   return null;
 }

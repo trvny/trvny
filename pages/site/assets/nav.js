@@ -48,7 +48,7 @@
     pageStatus.textContent = "Searching pages…";
     searchTimer = setTimeout(async () => {
       try {
-        const { searchHub } = await import("/assets/site-search.mjs?v=1");
+        const { searchHub } = await import("/assets/site-search.mjs?v=2");
         const matches = await searchHub(query);
         if (generation !== searchGeneration) return;
         for (const result of matches) {

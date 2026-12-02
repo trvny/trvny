@@ -9,13 +9,13 @@ function plainExcerpt(value) {
     (match, entity) => entity === '#x27' ? "'" : ENTITIES[entity] ?? match);
 }
 
-export function normalizeSearchResult(data, origin = currentOrigin()) {
+export function normalizeSearchResult(data) {
   if (!data || typeof data.url !== 'string') return null;
   try {
     const url = new URL(data.url, ORIGIN);
     if (url.origin !== ORIGIN || url.username || url.password) return null;
     url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
-    if (origin === FREE_ORIGIN) url.hostname = new URL(FREE_ORIGIN).hostname;
+    if (currentOrigin() === FREE_ORIGIN) url.hostname = new URL(FREE_ORIGIN).hostname;
     return {
       url: url.href,
       title: String(data.meta?.title || url.pathname).slice(0, 180),

@@ -183,7 +183,7 @@
     <div class="sech"><span class="blk">M3U</span> PEŁNA PLAYLISTA</div>
     <div class="feedbox">
       <span class="tag pri">GŁÓWNA</span>
-      <span class="u"><span class="ar">&gt;&nbsp;</span>https://bartek.lol/tv/playlist.m3u</span>
+      <span class="u"><span class="ar">&gt;&nbsp;</span><span id="tvPlaylistUrl">https://bartek.lol/tv/playlist.m3u</span></span>
       <button class="keybtn red" data-copy="https://bartek.lol/tv/playlist.m3u">KOPIUJ M3U</button>
     </div>
     <div class="feedbox alt" style="margin-top:8px">
@@ -210,7 +210,7 @@
   </div>
   <footer>
     <span><a href="/">‹&nbsp;TRAVNY&nbsp;HUB</a> · TELEGAZETA <span class="pg">P101/109</span></span>
-    <span><a href="https://bartek.lol/tv/playlist.m3u">tvpi.travny.workers.dev</a></span>
+    <span><a href="/tv/playlist.m3u">tvpi.travny.workers.dev</a></span>
   </footer>
 </div></div>
 <script is:inline data-astro-rerun>
@@ -225,7 +225,15 @@ const pad = n => String(n).padStart(2,"0");
     `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   setTimeout(tick, 1000);
 })();
-const TV_BASE = "https://bartek.lol/tv";
+const freeHub = globalThis.location?.origin === "https://bartek.travny.workers.dev";
+const TV_BASE = (freeHub ? "https://bartek.travny.workers.dev" : "https://bartek.lol") + "/tv";
+if (freeHub) {
+  const playlist = TV_BASE + "/playlist.m3u";
+  document.getElementById("tvPlaylistUrl").textContent = playlist;
+  for (const button of document.querySelectorAll('[data-copy="https://bartek.lol/tv/playlist.m3u"]')) {
+    button.dataset.copy = playlist;
+  }
+}
 const m3u8 = slug => TV_BASE + "/" + slug + ".m3u8";
 function escapeTv(value) {
   return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")
@@ -233,7 +241,7 @@ function escapeTv(value) {
 }
 function tvRow(c) {
   const name = escapeTv(c.name);
-  const playUrl = "https://streambench.bartek.lol/#tvpi=" + encodeURIComponent(c.slug);
+  const playUrl = (freeHub ? "https://streambench.travny.workers.dev/" : "https://streambench.bartek.lol/") + "#tvpi=" + encodeURIComponent(c.slug);
   return '<div class="row" data-copy="' + escapeTv(m3u8(c.slug)) + '">'
     + '<span class="no">' + escapeTv(c.number) + '</span>'
     + '<span class="nm">' + name + '</span>'

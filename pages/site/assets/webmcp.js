@@ -4,6 +4,9 @@
   const context = document.modelContext ?? globalThis.navigator?.modelContext;
   if (!context?.registerTool) return;
 
+  const freeHub = window.location?.origin === "https://bartek.travny.workers.dev";
+  const hubOrigin = freeHub ? "https://bartek.travny.workers.dev" : "https://bartek.lol";
+
   function currentDestinations() {
     const links = [...document.querySelectorAll(".trvny-nav-link[href]")].slice(0, 32);
     const seen = new Set();
@@ -94,7 +97,7 @@
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: false },
     execute() {
-      const base = "https://bartek.lol";
+      const base = hubOrigin;
       return { resources: [
         { name: "Concise guide", url: base + "/llms.txt" },
         { name: "Full guide", url: base + "/llms-full.txt" },
@@ -144,9 +147,9 @@
             album: str(current.album),
             cover: /^https:\/\/travny-radio\.taild44c6c\.ts\.net\/artwork\/[a-f0-9]{20}\.(?:jpg|png)$/.test(cover) ? cover : "",
           },
-          streamUrl: "https://radio.bartek.lol/radio.mp3",
-          playerUrl: "https://bartek.lol/#radio",
-          infoUrl: "https://bartek.lol/radio/",
+          streamUrl: freeHub ? "https://travny-radio.taild44c6c.ts.net/radio.mp3" : "https://radio.bartek.lol/radio.mp3",
+          playerUrl: hubOrigin + "/#radio",
+          infoUrl: hubOrigin + "/radio/",
         };
       } catch {
         return { ok: false, error: "Radio metadata temporarily unavailable." };
@@ -166,9 +169,9 @@
         number: String(ch.number).slice(0, 3),
         slug: ch.slug,
         name: typeof ch.name === "string" ? ch.name.slice(0, 100) : ch.slug,
-        streamUrl: "https://bartek.lol/tv/" + ch.slug + ".m3u8",
+        streamUrl: hubOrigin + "/tv/" + ch.slug + ".m3u8",
       }));
-    return { channels, playlistUrl: "https://bartek.lol/tv/playlist.m3u" };
+    return { channels, playlistUrl: hubOrigin + "/tv/playlist.m3u" };
   }
 
   const tvList = {
@@ -209,7 +212,7 @@
         const { channels } = await tvRead();
         const channel = channels.find(ch => ch.slug === input.slug);
         return channel
-          ? { ok: true, ...channel, playlistUrl: 'https://bartek.lol/tv/' + channel.slug + '.m3u' }
+          ? { ok: true, ...channel, playlistUrl: hubOrigin + '/tv/' + channel.slug + '.m3u' }
           : { ok: false, error: "Unknown channel." };
       } catch {
         return { ok: false, error: "TVPI metadata temporarily unavailable." };
@@ -252,7 +255,7 @@
           }));
         return {
           ok: true, snapshot, node: summary(node), connections,
-          mapUrl: "https://bartek.lol/teksty/githubowa-kraina/universe#" + node.id,
+          mapUrl: hubOrigin + "/teksty/githubowa-kraina/universe#" + node.id,
         };
       } catch {
         return { ok: false, error: "Infrastructure snapshot temporarily unavailable." };

@@ -101,7 +101,7 @@ jobs:
           sed -i '/^<\/urlset>$/i\  <url><loc>https://bartek.lol/przeglad/2000-01-01/</loc></url>' site/sitemap.xml
           grep -qF 'https://bartek.lol/przeglad/2000-01-01/' site/sitemap.xml
           HUB_REUSE_ASTRO_BUILD=1 sh build.sh
-          node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs tests/production/site-search.test.mjs tests/production/markdown-variants.test.mjs
+          node --test tests/digest.test.mjs tests/production/radio-navigation.test.mjs tests/production/site-search.test.mjs tests/production/markdown-variants.test.mjs tests/production/site-head.test.mjs
 
       - name: Validate Workers Static Assets candidate
         run: |

@@ -15,8 +15,9 @@ export function normalizeSearchResult(data, origin = currentOrigin()) {
     const url = new URL(data.url, ORIGIN);
     if (url.origin !== ORIGIN || url.username || url.password) return null;
     url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
+    if (origin === FREE_ORIGIN) url.hostname = new URL(FREE_ORIGIN).hostname;
     return {
-      url: new URL(url.pathname + url.search + url.hash, origin === FREE_ORIGIN ? FREE_ORIGIN : ORIGIN).href,
+      url: url.href,
       title: String(data.meta?.title || url.pathname).slice(0, 180),
       excerpt: plainExcerpt(data.plain_excerpt).slice(0, 300),
     };

@@ -47,4 +47,6 @@ test('one lazy search client returns bounded plain canonical results', async () 
 test('free hub search stays on the free origin', () => {
   const result = normalizeSearchResult({ url: '/lab/' }, 'https://bartek.travny.workers.dev');
   assert.equal(result.url, 'https://bartek.travny.workers.dev/lab/');
+  const nested = normalizeSearchResult({ url: 'https://bartek.lol//evil.test/' }, 'https://bartek.travny.workers.dev');
+  assert.equal(new URL(nested.url).origin, 'https://bartek.travny.workers.dev');
 });

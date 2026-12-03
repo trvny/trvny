@@ -1,6 +1,6 @@
 # TRAVNY Hub
 
-[![Pages CI](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml) [![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-F38020?style=flat-square&logo=cloudflarepages&logoColor=white)](https://developers.cloudflare.com/pages/) [![Astro](https://img.shields.io/badge/Astro-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build/)
+[![Hub CI](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://developers.cloudflare.com/workers/) [![Astro](https://img.shields.io/badge/Astro-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build/)
 
 **Canonical hub:** [bartek.lol](https://bartek.lol). Worker `bartek`;
 [free endpoint](https://bartek.travny.workers.dev/). Root `pages/`, build
@@ -27,7 +27,7 @@ bash build.sh
 node --test tests/*.test.mjs
 ```
 
-[Pages CI](../.github/workflows/travny-pages.yml) runs lint. PR checks do not change Cloudflare settings; main pushes and manual `assert` runs can PATCH project settings, including setting `preview_deployment_setting` to `none`. Do not change project, move Astro's output into `site/` directly, duplicate the publication feed, or alter legacy Atom IDs/URLs. Design tokens are opt-in `--tr-*`; existing pages keep their palette.
+[Hub CI](../.github/workflows/travny-pages.yml) runs lint. Native Workers Builds deploys main. CI validates and notifies IndexNow after the matching Worker build succeeds; no Cloudflare settings mutation. Do not move Astro's output into `site/` directly, duplicate the publication feed, or alter legacy Atom IDs/URLs. Design tokens are opt-in `--tr-*`; existing pages keep their palette.
 
 ## Static routing
 
@@ -48,13 +48,13 @@ Keep dynamic HTML, discovery, feeds, redirects and APIs in middleware. Avoid bro
 extension globs: dynamic SVG badges and JSON routes share those extensions.
 `bartek.lol` and `bartek.travny.workers.dev` serve the hub directly. Cloudflare
 redirects `travny.pages.dev` (all paths), `www.bartek.lol`, `trfny.com` and
-`www.trfny.com` to the canonical hub; preserve path and query.
+`www.trfny.com` to the canonical hub; preserve path and query except Feedseek
+short links and retired sitemap aliases.
 Feedseek lives at `rss.bartek.lol`. Legacy `trfny.com/f/*` keeps its feed routing.
 Retired cross-site sitemap paths redirect to canonical hub or Feedseek XML.
 
 Keep this rule while static paths bypass middleware. `tvpi.pages.dev` uses
-its own Pages project. Cloudflare Pages defaults to `X-Robots-Tag: noindex`
-for preview deployments, independent of middleware.
+its own Pages project. Worker previews disabled.
 
 Submit `https://bartek.lol/sitemap.xml` for the domain property, alongside each
 service's own canonical-host sitemap. Pages alias and retired hub maps redirect
@@ -71,7 +71,7 @@ All public channel metadata comes from the canonical catalog in `trvny/tvpi`.
 The hub rewrites stable endpoints to `bartek.lol/tv`; HLS data stays on TVPI.
 Fresh R2 manifests are **not** proof of playback availability.
 
-Optional Pages service binding: `TVPI_SERVICE` → Worker `tvpi`.
+Worker service binding: `TVPI_SERVICE` → Worker `tvpi`.
 If absent or throwing a transport error, the adapter reads the fixed public
 TVPI API URL. Bound HTTP error responses remain upstream errors. The read adapter uses a
 single 5-second deadline across both transports, so a binding timeout ends the
@@ -83,22 +83,21 @@ The shared browser WebMCP provides read-only `get_travny_tv_channels` and
 ## Hub backend
 
 Unified Worker `bartek`: static assets, compiled Pages router and shared API
-handlers. Legacy Pages retained for rollback; public apex moved to Worker. `HUB_BACKEND` is an in-process adapter in the Worker.
+handlers. `HUB_BACKEND` is an in-process adapter; no external service hop.
 No external hub-to-hub service binding required.
 Worker HTTP responses (including upstream errors) pass through unchanged.
 Badge, weather and TV routes also fall back on an unmarked 404 from an older
-Worker bundle. TV route implementation: `worker/tv-api.js`; both runtimes reuse
-it. `TVPI_SERVICE` binds the backend to `tvpi`; the Pages binding remains for
-rollback. Stream bytes never pass through the hub.
+Worker bundle. TV route implementation: `worker/tv-api.js`; shared router reuses
+it. `TVPI_SERVICE` binds the backend to `tvpi`. Stream bytes never pass through the hub.
 `/weather` delegates to `worker/weather-api.js`; `WEATHER_SERVICE` binds the
-backend to `weather`. Pages keeps its binding for rollback.
+backend to `weather`.
 Home weather and TV catalog: one private `/__hub/home-data` request.
-Pages renders HTML; the Worker reads both upstream services in parallel.
-No public route for internal data. Local readers retained for rollback.
+Worker renders HTML and reads both upstream services in parallel.
+No public route for internal data. Local readers retained for upstream fallback.
 Reactor: private `/__hub/reactor?view=home|latest|feed`; one shared normalizer,
-fixed limits and ordering, stable IDs. `REACTOR_SERVICE` on both runtimes.
+fixed limits and ordering, stable IDs. `REACTOR_SERVICE` on the Worker.
 Bound reads share one deadline with local fallback. Atom rendering stays
-beside Pages assets; no duplicate indexes or public-origin asset fetches.
+beside static assets; no duplicate indexes or public-origin asset fetches.
 GET/HEAD only; existing JSON and cache headers preserved.
 The home radio defaults to TRAVNY Radio (direct MP3 from Tailscale Funnel).
 Its live-track link and the shared menu open the standalone player at
@@ -128,7 +127,7 @@ Configure in `worker/wrangler.jsonc`; deploy with native Workers Builds.
 
 Existing Worker renamed from `travny-hub-backend` to `bartek`; same ID and Git trigger.
 Frontend + backend: Worker custom domain `bartek.lol` and
-`https://bartek.travny.workers.dev/`. Legacy Pages retained for rollback.
+`https://bartek.travny.workers.dev/`. Pages hosting retired.
 Account Bulk Redirect `travny_pages_to_bartek_lol`: 301 all old public paths.
 
 Cloudflare Builds: same trigger, root `pages`, build
@@ -152,12 +151,8 @@ precedence from `site/_routes.json`. Preserve Pages compatibility floor
 `worker/site.js` dispatches `HUB_BACKEND` locally; no binding back to itself.
 Same site build, Atom IDs, Markdown variants, redirects and 404 document.
 Free hostname remains a real serving endpoint, not a redirect to the paid domain.
-Legacy Pages domain redirects preserve old links; Atom IDs stay unchanged.
+Legacy Pages redirect retained where Cloudflare can still resolve the retired
+host; Atom IDs stay unchanged.
 All custom domains detached from Pages; alias DNS points to bartek.lol.
-Pending: retire old Pages deployment control.
-Do not delete the Pages project before that work and rollback verification.
-
-Rollback: disable the bulk redirect if needed, restore the Pages custom domain
-and its proxied CNAME to travny.pages.dev after removing the Worker custom
-domain. A disabled build trigger alone does not roll back a deployed version.
-For a Worker-only regression, roll back to the last verified Worker version.
+No Pages build or deployment control remains. Rollback: redeploy the last
+verified Worker version; do not recreate a parallel Pages project.

@@ -37,11 +37,11 @@ test('choose PR number from review; ignore untrusted dispatch input', () => {
   assert.equal(resolveNumber({ payload: { workflow_run: {} } }), null);
 });
 
-test('one six-minute publication window, no follow-up workflow trigger', () => {
-  const workflow = fs.readFileSync(path.resolve(__dirname, '../workflows/coczydziennik-publish.yml'), 'utf8');
-  assert.match(workflow, /run: sleep 360/);
-  assert.doesNotMatch(workflow, /^\s+workflow_run:/m);
-  assert.match(workflow, /cancel-in-progress: true/);
+test('hub CI grants read-only check access and has no Pages deployment control', () => {
+  const workflow = fs.readFileSync(path.resolve(__dirname, '../workflows/travny-pages.yml'), 'utf8');
+  assert.match(workflow, /^  checks: read$/m);
+  assert.doesNotMatch(workflow, /pages\/projects\//);
+  assert.doesNotMatch(workflow, /disable-git-auto-deploy/);
 });
 
 
@@ -54,5 +54,5 @@ test('Worker build gate requires latest Cloudflare check on exact commit', () =>
   assert.equal(workerBuildGate([{ ...check, name: 'Workers Builds: other' }], 'abc').pending, true);
   assert.equal(workerBuildGate([check, { ...check, id: 2, status: 'in_progress' }], 'abc').pending, true);
   assert.deepEqual(workerBuildGate([check, { ...check, id: 2, conclusion: 'failure' }], 'abc'),
-    { ready: false, pending: false, reason: 'failure' });
+    { ready: false, pending: false, reason: 'failure', id: 'build-id' });
 });

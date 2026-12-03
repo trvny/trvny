@@ -130,7 +130,7 @@ function workerBuildGate(runs, sha) {
   const current = matches[0];
   if (!current) return { ready: false, pending: true, reason: 'Worker build not found' };
   if (current.status !== 'completed') return { ready: false, pending: true, reason: current.status };
-  if (current.conclusion !== 'success') return { ready: false, pending: false, reason: current.conclusion };
+  if (current.conclusion !== 'success') return { ready: false, pending: false, reason: current.conclusion, id: current.external_id || current.id };
   return { ready: true, id: current.external_id || current.id };
 }
 
@@ -146,7 +146,7 @@ async function confirmPublication(github, core, date, commit, updated, maxMs = 9
       });
       const deployment = workerBuildGate(data.check_runs || [], commit);
       if (!deployment.ready && !deployment.pending) {
-        throw Error(`Production deployment failed (${deployment.reason})`);
+        throw Error(`Production deployment failed (${deployment.id}: ${deployment.reason})`);
       }
       if (deployment.ready) {
         const pages = [url, 'https://bartek.lol/teksty/', 'https://bartek.lol/teksty/feed.xml'];

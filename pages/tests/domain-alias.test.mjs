@@ -11,7 +11,8 @@ test("custom domain aliases redirect to the durable hub", async () => {
       ["/sitemap.xml", "https://bartek.lol/sitemap.xml"],
       ["/tv/?channel=tvp1", "https://bartek.lol/tv/?channel=tvp1"],
       ["/llms.txt", "https://bartek.lol/llms.txt"],
-      ["/api/radio-now?station=travny", "https://bartek.lol/api/radio-now?station=travny"],
+      ["/api/radio-station?station=travny", "https://bartek.lol/api/radio-station?station=travny"],
+      ["/api/radio-now", "https://bartek.lol/api/radio-now"],
       ["//example.com/path", "https://bartek.lol//example.com/path"],
     ]) {
       for (const method of ["GET", "HEAD"]) {

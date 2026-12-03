@@ -1,4 +1,4 @@
-import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, varyAccept, withMarkdownVary } from "./_shared/markdown.js";
+import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
 import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { loadHomeData } from "../worker/home-data.js";
 import { ORIGIN } from "./_shared/page-seo.js";
@@ -241,7 +241,7 @@ export async function onRequest(context) {
   if (context.request.method !== "GET") {
     const result = withPreviewNoindex(await context.next(), url.hostname);
     return context.request.method === "HEAD"
-      ? withMarkdownVary(result, url.pathname)
+      ? withMarkdownCanonical(withMarkdownVary(result, url.pathname), url.pathname)
       : result;
   }
 
@@ -258,7 +258,8 @@ export async function onRequest(context) {
 
   const contentType = assetResponse.headers.get("content-type") || "";
   if (!assetResponse.ok || !contentType.includes("text/html")) {
-    return withPreviewNoindex(withMarkdownVary(assetResponse, url.pathname), url.hostname);
+    const response = withMarkdownCanonical(withMarkdownVary(assetResponse, url.pathname), url.pathname);
+    return withPreviewNoindex(response, url.hostname);
   }
 
   const online = channels.filter((channel) => channel.status === true).length;

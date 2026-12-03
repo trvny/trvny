@@ -52,6 +52,15 @@ test('compiled router retains Atom, Markdown, legacy redirects and missing paths
   assert.equal(markdown.status, 200);
   assert.match(markdown.headers.get('content-type'), /text\/markdown/);
   assert.match(markdown.headers.get('vary'), /Accept/i);
+  for (const origin of ['https://bartek.lol', 'https://bartek.travny.workers.dev']) {
+    const canonical = '<https://bartek.lol/>; rel="canonical"';
+    const direct = await request('/index.md', { method: 'HEAD' }, origin);
+    const negotiated = await request('/', { headers: { accept: 'text/markdown' } }, origin);
+    assert.equal(direct.status, 200);
+    assert.equal(await direct.text(), '');
+    assert.ok(direct.headers.get('link')?.includes(canonical));
+    assert.ok(negotiated.headers.get('link')?.includes(canonical));
+  }
   const redirect = await request('/sitemap.xml?q=1', {}, 'https://travny.pages.dev');
   assert.equal(redirect.status, 301);
   assert.equal(redirect.headers.get('location'), 'https://bartek.lol/sitemap.xml?q=1');

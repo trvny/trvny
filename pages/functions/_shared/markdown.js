@@ -1,3 +1,5 @@
+import { ORIGIN } from "./page-seo.js";
+
 // Explicit Markdown variants only; never guess a filesystem path from Accept.
 const ATLAS = "/teksty/githubowa-kraina";
 const ATLAS_PATHS = new Set([ATLAS, ATLAS + "/", ATLAS + "/index.html"]);
@@ -62,6 +64,22 @@ export function withMarkdownVary(response, pathname) {
   });
 }
 
+function markdownLinks(path) {
+  const canonical = ORIGIN + path.slice(0, -"index.md".length);
+  return `<${canonical}>; rel="canonical", </llms.txt>; rel="describedby"`;
+}
+
+export function withMarkdownCanonical(response, pathname) {
+  if ((!response.ok && response.status !== 304) || !pathname.endsWith("/index.md")) return response;
+  const page = pathname.slice(0, -"index.md".length);
+  if (markdownPath(page) !== pathname) return response;
+  const headers = new Headers(response.headers);
+  headers.append("link", markdownLinks(pathname));
+  return new Response(response.body, {
+    status: response.status, statusText: response.statusText, headers,
+  });
+}
+
 export async function negotiateMarkdown(context, url) {
   const path = markdownPath(url.pathname);
   if (!path || !["GET", "HEAD"].includes(context.request.method)
@@ -80,6 +98,6 @@ export async function negotiateMarkdown(context, url) {
   headers.set("content-type", "text/markdown; charset=utf-8");
   headers.set("cache-control", "private, no-store");
   varyAccept(headers);
-  headers.set("link", '<' + path + '>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"');
+  headers.set("link", markdownLinks(path) + `, <${path}>; rel="alternate"; type="text/markdown"`);
   return new Response(context.request.method === "HEAD" ? null : asset.body, { headers });
 }

@@ -8,7 +8,7 @@ import { forwardHubRequest } from "./_shared/hub-backend.js";
 
 // Edge rules also cover static paths that bypass Functions.
 const CANONICAL_HOST = new URL(ORIGIN).hostname;
-const REDIRECT_HOSTS = new Set(["tvpi.pages.dev", "trfny.com", "www.trfny.com", "www.bartek.lol"]);
+const REDIRECT_HOSTS = new Set(["tvpi.pages.dev", "travny.pages.dev", "trfny.com", "www.trfny.com", "www.bartek.lol"]);
 const FEED_ALIAS_HOSTS = new Set(["trfny.com", "www.trfny.com"]);
 const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([

@@ -1,9 +1,10 @@
-# TRAVNY Pages
+# TRAVNY Hub
 
 [![Pages CI](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml) [![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-F38020?style=flat-square&logo=cloudflarepages&logoColor=white)](https://developers.cloudflare.com/pages/) [![Astro](https://img.shields.io/badge/Astro-BC52EE?style=flat-square&logo=astro&logoColor=white)](https://astro.build/)
 
-**Canonical hub:** [bartek.lol](https://bartek.lol). Cloudflare Pages project
-`travny`, root `pages/`, build `build.sh`, output `site/`, Functions `functions/`.
+**Canonical hub:** [bartek.lol](https://bartek.lol). Worker `bartek`;
+[free endpoint](https://bartek.travny.workers.dev/). Root `pages/`, build
+`build.sh`, output `site/`, shared Functions `functions/`.
 
 ## Source map
 
@@ -45,8 +46,9 @@ published dated issues. Turndown + GFM convert the published main content;
 no second maintained text, draft or Field Notes variant.
 Keep dynamic HTML, discovery, feeds, redirects and APIs in middleware. Avoid broad
 extension globs: dynamic SVG badges and JSON routes share those extensions.
-`bartek.lol` and `travny.pages.dev` serve the hub directly. Cloudflare redirects
-`www.bartek.lol`, `trfny.com` and `www.trfny.com` to the canonical hub.
+`bartek.lol` and `bartek.travny.workers.dev` serve the hub directly. Cloudflare
+redirects `travny.pages.dev` (all paths), `www.bartek.lol`, `trfny.com` and
+`www.trfny.com` to the canonical hub; preserve path and query.
 Feedseek lives at `rss.bartek.lol`. Legacy `trfny.com/f/*` keeps its feed routing.
 Retired cross-site sitemap paths redirect to canonical hub or Feedseek XML.
 
@@ -81,8 +83,7 @@ The shared browser WebMCP provides read-only `get_travny_tv_channels` and
 ## Hub backend
 
 Unified Worker `bartek`: static assets, compiled Pages router and shared API
-handlers. During migration, Pages still serves its existing public domains
-using local handlers. `HUB_BACKEND` is an in-process adapter in the Worker.
+handlers. Legacy Pages retained for rollback; public apex moved to Worker. `HUB_BACKEND` is an in-process adapter in the Worker.
 No external hub-to-hub service binding required.
 Worker HTTP responses (including upstream errors) pass through unchanged.
 Badge, weather and TV routes also fall back on an unmarked 404 from an older
@@ -116,19 +117,19 @@ Deployment and rollback: see [Workers Static Assets migration](#workers-static-a
 
 ### Upstream service bindings
 
-Production Pages bindings: `WEATHER_SERVICE` → `weather`,
+Production Worker bindings: `WEATHER_SERVICE` → `weather`,
 `REACTOR_SERVICE` → `shitpost-reactor` (production environment).
 GET only to fixed public JSON endpoints; 5m named edge cache for successful
 bound responses. Missing/throwing bindings retain public HTTP reads and
 original cache options. No retry for upstream HTTP errors or aborted reads.
-Configure in Cloudflare Pages settings; activate with a native Pages build.
+Configure in `worker/wrangler.jsonc`; deploy with native Workers Builds.
 
 ### Workers Static Assets migration
 
 Existing Worker renamed from `travny-hub-backend` to `bartek`; same ID and Git trigger.
-Serve frontend + backend from `https://bartek.travny.workers.dev/`.
-Keep the existing Pages project and canonical `https://bartek.lol/` until
-live parity checks pass. No second permanent backend or new workflow.
+Frontend + backend: Worker custom domain `bartek.lol` and
+`https://bartek.travny.workers.dev/`. Legacy Pages retained for rollback.
+Account Bulk Redirect `travny_pages_to_bartek_lol`: 301 all old public paths.
 
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
@@ -150,14 +151,12 @@ precedence from `site/_routes.json`. Preserve Pages compatibility floor
 (2026-11-18, `nodejs_compat`). Wrangler compiles existing Pages Functions.
 `worker/site.js` dispatches `HUB_BACKEND` locally; no binding back to itself.
 Same site build, Atom IDs, Markdown variants, redirects and 404 document.
-Keep Pages local handlers available during rename; remove stale backend binding
-before the next Pages build. Preserve existing Pages domains and redirects until
-cutover. The `travny.pages.dev` hostname cannot become a Worker custom domain.
 Free hostname remains a real serving endpoint, not a redirect to the paid domain.
-Service-link portability and canonical-origin switch still need completion
-before retiring Pages. Verify public APIs and all sitemap pages first.
+Legacy Pages domain redirects preserve old links; Atom IDs stay unchanged.
+Pending: retire old Pages deployment control and remaining alias DNS associations.
+Do not delete the Pages project before that work and rollback verification.
 
-Rollback before cutover: keep Pages serving existing domains; disable the Worker
-trigger or roll back its deployment to the previous version. For later routing
-changes, restore the saved Pages domain/DNS configuration before retiring Worker
-routes. Do not remove the Pages project until the rollback window closes.
+Rollback: disable the bulk redirect if needed, restore the Pages custom domain
+and its proxied CNAME to travny.pages.dev after removing the Worker custom
+domain. A disabled build trigger alone does not roll back a deployed version.
+For a Worker-only regression, roll back to the last verified Worker version.

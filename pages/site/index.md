@@ -2,7 +2,7 @@
 
 > Public hub for TVP IPTV, local weather, enhanced feeds, browser workbenches and small technical publications.
 
-Canonical site: https://bartek.lol/. The hub also opens directly at https://travny.pages.dev/.
+Canonical site: https://bartek.lol/. The hub also opens directly at https://bartek.travny.workers.dev/.
 
 Creator: Bartek (TRAVNY / trvny); the `travnie` GitHub organization hosts companion projects. [GitHub profile](https://github.com/trvny) · [Organization](https://github.com/travnie).
 

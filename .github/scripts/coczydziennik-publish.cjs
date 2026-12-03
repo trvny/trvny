@@ -128,7 +128,7 @@ async function confirmPublication(core, date, commit, updated, maxMs = 9 * 60_00
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!account || !token) throw Error('Cloudflare deployment verification secrets unavailable');
   const deploymentUrl = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/travny/deployments?per_page=25`;
-  const url = `https://travny.pages.dev/przeglad/${date}/`;
+  const url = `https://bartek.lol/przeglad/${date}/`;
   const until = Date.now() + maxMs;
   let reason = 'deployment not found';
   while (Date.now() < until) {
@@ -143,7 +143,7 @@ async function confirmPublication(core, date, commit, updated, maxMs = 9 * 60_00
         throw Error(`Production deployment failed (${deployment.id})`);
       }
       if (deployment?.latest_stage?.status === 'success') {
-        const pages = [url, 'https://travny.pages.dev/teksty/', 'https://travny.pages.dev/teksty/feed.xml'];
+        const pages = [url, 'https://bartek.lol/teksty/', 'https://bartek.lol/teksty/feed.xml'];
         const freshness = `?publish_commit=${commit.slice(0, 12)}`;
         const response = await Promise.all(pages.map(async (page) => {
           const r = await fetch(page + freshness, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(Math.max(1, Math.min(30_000, until - Date.now()))) });

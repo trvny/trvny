@@ -4,7 +4,7 @@ import { serviceFetch } from "../functions/_shared/service-fetch.js";
 
 const weather = "https://weather.travny.workers.dev/state.json";
 const reactor = "https://shitpost-reactor.travny.workers.dev/feed.json";
-const context = env => ({ request: new Request("https://travny.pages.dev/"), env });
+const context = env => ({ request: new Request("https://bartek.lol/"), env });
 
 test("direct bindings receive only their configured public endpoint", async () => {
   const calls = [];
@@ -51,8 +51,8 @@ test("public successful reads share a 5-minute cache across hub pages", async t 
   assert.equal(cached.size, 0);
   env.WEATHER_SERVICE.fetch = async () => { calls++; return Response.json({ state: "ok" }); };
   assert.deepEqual(await (await fetchWeather(weather)).json(), { state: "ok" });
-  ctx.request = new Request("https://preview.travny.pages.dev/weather?utm_source=test");
-  assert.deepEqual([...cached.keys()], ["https://travny.pages.dev/__hub-cache/WEATHER_SERVICE"]);
+  ctx.request = new Request("https://bartek.travny.workers.dev/weather?utm_source=test");
+  assert.deepEqual([...cached.keys()], ["https://bartek.lol/__hub-cache/WEATHER_SERVICE"]);
   const hit = await fetchWeather(weather);
   assert.equal(hit.headers.get("cache-control"), "public, max-age=300");
   assert.deepEqual(await hit.json(), { state: "ok" });

@@ -7,7 +7,7 @@ Source: https://bartek.lol/
 ## Identity and hosts
 
 - Canonical hub: https://bartek.lol/
-- Alternate hub address: https://travny.pages.dev/ serves the same site directly.
+- Alternate hub address: https://bartek.travny.workers.dev/ serves the same site directly.
 - Repository: https://github.com/trvny/trvny/tree/main/pages
 - TVPI Worker repository: https://github.com/trvny/tvpi
 - Creator: Bartek (TRAVNY / trvny).

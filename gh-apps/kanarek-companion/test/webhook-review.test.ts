@@ -452,6 +452,35 @@ test('shared publication plan preserves markers, findings and partial-clean esca
   });
 });
 
+test('publication summary reflects filtered findings and labels Gemini Standard', () => {
+  const target = {
+    action: 'synchronize', baseSha: base, delivery: 'delivery-1', headSha: headA,
+    installationId: 123, number: 21, repository: 'travnie/llmbench',
+  };
+  const finding = {
+    path: 'src/a.ts', line: 2, severity: 'high' as const, existingCode: 'x',
+    title: '问题', body: '描述',
+  };
+  const raw = { ...finding, existing_code: finding.existingCode };
+  const generated = {
+    provider: 'gemini-standard', model: 'gemini-test',
+    parsed: { summary: '原始摘要', findings: [raw, { ...raw, line: 3 }] },
+  };
+  const filtered = planReviewPublication(target, generated, [finding], false, null, null);
+  assert.equal(filtered.kind, 'comment');
+  if (filtered.kind !== 'comment') throw new Error('expected comment');
+  assert.equal(filtered.payload.comments.length, 1);
+  assert.ok(filtered.payload.body.includes('发现了 1 个需要处理的问题'));
+  assert.ok(!filtered.payload.body.includes(generated.parsed.summary));
+  assert.ok(filtered.payload.body.includes('Gemini Standard'));
+  const complete = planReviewPublication(target, {
+    ...generated, parsed: { ...generated.parsed, findings: [raw] },
+  }, [finding], false, null, null);
+  assert.equal(complete.kind, 'comment');
+  if (complete.kind !== 'comment') throw new Error('expected comment');
+  assert.ok(complete.payload.body.includes(generated.parsed.summary));
+});
+
 test('review submission marker is target-specific and bot-authenticated', () => {
   const target = {
     action: 'synchronize',

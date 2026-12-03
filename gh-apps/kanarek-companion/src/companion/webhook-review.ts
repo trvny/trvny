@@ -714,6 +714,7 @@ const REVIEW_PROVIDER_DISPLAY: Record<string, { domain: string; label: string }>
   'huggingface-publicai': { domain: 'huggingface.co', label: 'Hugging Face PublicAI' },
   deepseek: { domain: 'deepseek.com', label: 'DeepSeek' },
   mistral: { domain: 'mistral.ai', label: 'Mistral' },
+  'gemini-standard': { domain: 'gemini.google.com', label: 'Gemini Standard' },
   'gemini-flex': { domain: 'gemini.google.com', label: 'Gemini Flex' },
   xai: { domain: 'x.ai', label: 'Grok' },
   'workers-ai': { domain: 'cloudflare.com', label: 'Workers AI' },
@@ -776,7 +777,10 @@ export function planReviewPublication(
       : { reviewed: true, provider, findingCount: 0, skipped: judged ? 'no_findings_judged' : 'no_findings' };
     return { kind: 'settled', result } as const;
   }
-  const summary = generated.parsed.summary || '发现了需要处理的问题。🐤';
+  // Verification and L2 can remove findings after the model wrote its summary.
+  const summary = publishFindings.length === generated.parsed.findings.length && generated.parsed.summary
+    ? generated.parsed.summary
+    : '发现了 ' + publishFindings.length + ' 个需要处理的问题。🐤';
   const severity = { high: '高', medium: '中', low: '低' } as const;
   const payload = {
     commit_id: target.headSha,

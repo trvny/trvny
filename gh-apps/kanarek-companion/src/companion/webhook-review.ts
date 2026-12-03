@@ -780,7 +780,7 @@ export function planReviewPublication(
   // Verification and L2 can remove findings after the model wrote its summary.
   const summary = publishFindings.length === generated.parsed.findings.length && generated.parsed.summary
     ? generated.parsed.summary
-    : '发现了 ' + publishFindings.length + ' 个需要处理的问题。🐤';
+    : `发现了 ${publishFindings.length} 个需要处理的问题。🐤`;
   const severity = { high: '高', medium: '中', low: '低' } as const;
   const payload = {
     commit_id: target.headSha,

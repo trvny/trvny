@@ -153,7 +153,8 @@ precedence from `site/_routes.json`. Preserve Pages compatibility floor
 Same site build, Atom IDs, Markdown variants, redirects and 404 document.
 Free hostname remains a real serving endpoint, not a redirect to the paid domain.
 Legacy Pages domain redirects preserve old links; Atom IDs stay unchanged.
-Pending: retire old Pages deployment control and remaining alias DNS associations.
+All custom domains detached from Pages; alias DNS points to bartek.lol.
+Pending: retire old Pages deployment control.
 Do not delete the Pages project before that work and rollback verification.
 
 Rollback: disable the bulk redirect if needed, restore the Pages custom domain

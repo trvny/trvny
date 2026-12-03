@@ -47,19 +47,20 @@ no second maintained text, draft or Field Notes variant.
 Keep dynamic HTML, discovery, feeds, redirects and APIs in middleware. Avoid broad
 extension globs: dynamic SVG badges and JSON routes share those extensions.
 `bartek.lol` and `bartek.travny.workers.dev` serve the hub directly. Cloudflare
-redirects `travny.pages.dev` (all paths), `www.bartek.lol`, `trfny.com` and
-`www.trfny.com` to the canonical hub; preserve path and query except Feedseek
-short links and retired sitemap aliases.
+redirects `www.bartek.lol`, `trfny.com` and `www.trfny.com` to the canonical
+hub; preserve path and query except Feedseek short links and retired sitemap
+aliases.
 Feedseek lives at `rss.bartek.lol`. Legacy `trfny.com/f/*` keeps its feed routing.
 Retired cross-site sitemap paths redirect to canonical hub or Feedseek XML.
 
 Keep this rule while static paths bypass middleware. `tvpi.pages.dev` uses
 its own Pages project. Worker previews disabled.
 
-Submit `https://bartek.lol/sitemap.xml` for the domain property, alongside each
-service's own canonical-host sitemap. Pages alias and retired hub maps redirect
-directly to that XML. Hub sitemap: canonical hub URLs only; digest archive, not
-individual editions. Build removes stale digest rows and foreign origins.
+Submit `https://bartek.lol/sitemap.xml` in Google Search Console and Bing
+Webmaster Tools. Google domain property: DNS verification. Google HTTPS prefix
+and Bing: homepage HTML verification tags in `astro/src/legacy/home.html`.
+Each service owns its canonical-host sitemap. Hub sitemap: canonical hub URLs
+only; digest archive only. Retired hub maps redirect to the canonical XML.
 
 ## TVPI public routes
 
@@ -127,8 +128,8 @@ Configure in `worker/wrangler.jsonc`; deploy with native Workers Builds.
 
 Existing Worker renamed from `travny-hub-backend` to `bartek`; same ID and Git trigger.
 Frontend + backend: Worker custom domain `bartek.lol` and
-`https://bartek.travny.workers.dev/`. Pages hosting retired.
-Account Bulk Redirect `travny_pages_to_bartek_lol`: 301 all old public paths.
+`https://bartek.travny.workers.dev/`. Pages project `travny` and its account
+Bulk Redirect retired. `travny.pages.dev` no longer serves the hub.
 
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
@@ -151,8 +152,7 @@ precedence from `site/_routes.json`. Preserve Pages compatibility floor
 `worker/site.js` dispatches `HUB_BACKEND` locally; no binding back to itself.
 Same site build, Atom IDs, Markdown variants, redirects and 404 document.
 Free hostname remains a real serving endpoint, not a redirect to the paid domain.
-Legacy Pages redirect retained where Cloudflare can still resolve the retired
-host; Atom IDs stay unchanged.
+Legacy Atom IDs stay unchanged. Public hub links use `https://bartek.lol/`.
 All custom domains detached from Pages; alias DNS points to bartek.lol.
 No Pages build or deployment control remains. Rollback: redeploy the last
 verified Worker version; do not recreate a parallel Pages project.

@@ -1,6 +1,6 @@
 'use strict';
 
-// PR gate + existing Pages deployment. Run trusted code from main only.
+// PR gate + native Workers Builds. Run trusted code from main only; checks: read required.
 const { notify, digestUrls } = require('./indexnow.cjs');
 const OWNER = 'trvny';
 const REPO = 'trvny';
@@ -123,26 +123,32 @@ async function waitForReady(github, pr, core) {
   }
   return true;
 }
-async function confirmPublication(core, date, commit, updated, maxMs = 9 * 60_000) {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (!account || !token) throw Error('Cloudflare deployment verification secrets unavailable');
-  const deploymentUrl = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/travny/deployments?per_page=25`;
+function workerBuildGate(runs, sha) {
+  const matches = runs.filter((run) => run.name === 'Workers Builds: bartek' &&
+    run.app?.slug === 'cloudflare-workers-and-pages' && run.head_sha === sha);
+  matches.sort((a, b) => b.id - a.id);
+  const current = matches[0];
+  if (!current) return { ready: false, pending: true, reason: 'Worker build not found' };
+  if (current.status !== 'completed') return { ready: false, pending: true, reason: current.status };
+  if (current.conclusion !== 'success') return { ready: false, pending: false, reason: current.conclusion };
+  return { ready: true, id: current.external_id || current.id };
+}
+
+async function confirmPublication(github, core, date, commit, updated, maxMs = 9 * 60_000) {
   const url = `https://bartek.lol/przeglad/${date}/`;
   const until = Date.now() + maxMs;
   let reason = 'deployment not found';
   while (Date.now() < until) {
     try {
-      const r = await fetch(deploymentUrl, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(Math.max(1, Math.min(30_000, until - Date.now()))) });
-      if (!r.ok) throw Error(`Cloudflare API HTTP ${r.status}`);
-      const x = await r.json();
-      if (!x.success) throw Error(`Cloudflare API: ${JSON.stringify(x.errors)}`);
-      const deployment = (x.result || []).find((d) => d.environment === 'production' &&
-        d.deployment_trigger?.metadata?.commit_hash === commit);
-      if (deployment?.latest_stage?.status === 'failure' || deployment?.latest_stage?.status === 'canceled') {
-        throw Error(`Production deployment failed (${deployment.id})`);
+      const { data } = await github.rest.checks.listForRef({
+        owner: OWNER, repo: REPO, ref: commit,
+        check_name: 'Workers Builds: bartek', filter: 'latest', per_page: 100,
+      });
+      const deployment = workerBuildGate(data.check_runs || [], commit);
+      if (!deployment.ready && !deployment.pending) {
+        throw Error(`Production deployment failed (${deployment.reason})`);
       }
-      if (deployment?.latest_stage?.status === 'success') {
+      if (deployment.ready) {
         const pages = [url, 'https://bartek.lol/teksty/', 'https://bartek.lol/teksty/feed.xml'];
         const freshness = `?publish_commit=${commit.slice(0, 12)}`;
         const response = await Promise.all(pages.map(async (page) => {
@@ -161,7 +167,7 @@ async function confirmPublication(core, date, commit, updated, maxMs = 9 * 60_00
           return url;
         }
         reason = 'deployment succeeded, permalink/directory/Atom not visible yet';
-      } else reason = `deployment ${deployment?.latest_stage?.status || 'pending'}`;
+      } else reason = deployment.reason;
     } catch (error) {
       if (/Production deployment failed/.test(String(error))) throw error;
       reason = String(error);
@@ -182,7 +188,7 @@ async function run({ github, context, core }) {
         context.payload.label?.name === 'digest-publish-retry') {
       const source = { date, path: `pages/astro/src/content/digests/${date}.md` };
       const updated = await checkSource(github, { head: { sha: pr.merge_commit_sha } }, source);
-      const url = await confirmPublication(core, date, pr.merge_commit_sha, updated);
+      const url = await confirmPublication(github, core, date, pr.merge_commit_sha, updated);
       await notify('hub', digestUrls(date), { log: core.info, warn: core.warning });
       return core.info(`Publication reverified: ${url}`);
     }
@@ -217,26 +223,24 @@ async function run({ github, context, core }) {
     throw Error('External status is not green');
   }
 
-  if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
-    throw Error('Cloudflare verification credentials unavailable');
-  }
+  await github.rest.checks.listForRef({ owner: OWNER, repo: REPO, ref: pr.head.sha, per_page: 1 });
   const { data: merged } = await github.rest.pulls.merge({
     owner: OWNER, repo: REPO, pull_number: number, sha: pr.head.sha, merge_method: 'rebase',
   });
   if (!merged.merged || !merged.sha) throw Error('GitHub did not confirm rebase merge');
   core.info(`Merged PR #${number} as ${merged.sha}`);
-  const url = await confirmPublication(core, target.date, merged.sha, effectiveUpdated);
+  const url = await confirmPublication(github, core, target.date, merged.sha, effectiveUpdated);
   const marker = `<!-- coczydziennik-published:${target.date} -->`;
   const comments = await github.paginate(github.rest.issues.listComments, {
     owner: OWNER, repo: REPO, issue_number: number, per_page: 100,
   });
   if (!comments.some((comment) => comment.body?.includes(marker))) {
     await github.rest.issues.createComment({ owner: OWNER, repo: REPO, issue_number: number,
-      body: `Published and verified: ${url}\n\nChecks, review threads, Cloudflare Pages production deployment, /teksty/ and Atom confirmed.\n${marker}` });
+      body: `Published and verified: ${url}\n\nChecks, review threads, Cloudflare Workers production deployment, /teksty/ and Atom confirmed.\n${marker}` });
   }
   await core.summary.addHeading('CoCzyDziennik published').addLink(url, url).write();
   // GITHUB_TOKEN merges do not trigger push workflows. Notify after public verification.
   await notify('hub', digestUrls(target.date), { log: core.info, warn: core.warning });
 }
 
-module.exports = { run, digestTarget, workflowGate, resolveNumber };
+module.exports = { run, digestTarget, workflowGate, workerBuildGate, resolveNumber };

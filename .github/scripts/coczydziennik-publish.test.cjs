@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { digestTarget, workflowGate, resolveNumber } = require('./coczydziennik-publish.cjs');
+const { digestTarget, workflowGate, workerBuildGate, resolveNumber } = require('./coczydziennik-publish.cjs');
 const pr = {
   state: 'open', draft: false, base: { ref: 'main' }, user: { login: 'trvny' },
   head: { ref: 'content/coczydziennik-2026-11-08', repo: { full_name: 'trvny/trvny' } },
@@ -42,4 +42,17 @@ test('one six-minute publication window, no follow-up workflow trigger', () => {
   assert.match(workflow, /run: sleep 360/);
   assert.doesNotMatch(workflow, /^\s+workflow_run:/m);
   assert.match(workflow, /cancel-in-progress: true/);
+});
+
+
+test('Worker build gate requires latest Cloudflare check on exact commit', () => {
+  const check = { id: 1, name: 'Workers Builds: bartek', app: { slug: 'cloudflare-workers-and-pages' },
+    head_sha: 'abc', status: 'completed', conclusion: 'success', external_id: 'build-id' };
+  assert.deepEqual(workerBuildGate([check], 'abc'), { ready: true, id: 'build-id' });
+  assert.equal(workerBuildGate([check], 'other').pending, true);
+  assert.equal(workerBuildGate([{ ...check, app: { slug: 'other' } }], 'abc').pending, true);
+  assert.equal(workerBuildGate([{ ...check, name: 'Workers Builds: other' }], 'abc').pending, true);
+  assert.equal(workerBuildGate([check, { ...check, id: 2, status: 'in_progress' }], 'abc').pending, true);
+  assert.deepEqual(workerBuildGate([check, { ...check, id: 2, conclusion: 'failure' }], 'abc'),
+    { ready: false, pending: false, reason: 'failure' });
 });

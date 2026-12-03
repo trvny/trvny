@@ -4,9 +4,9 @@
 
 > **Agent entry:** `src/content/digests/YYYY-MM-DD.md` is the only maintained source for each digest; `src/pages/` renders Astro routes.
 > **Validate:** `cd pages/astro && npm ci && npm run build` (or `npm run check` for Astro types).
-> **Boundary:** additive output to the existing Pages hub, **one** shared `/teksty/feed.xml`; content-only digest commits can go directly to `main` when permitted.
+> **Boundary:** additive output to the existing Worker hub, **one** shared `/teksty/feed.xml`; content-only digest commits can go directly to `main` when permitted.
 
-Incremental Astro 7 + MDX lab pages under **/lab/** and Markdown CoCzyDziennik issues under **/przeglad/**, both on the existing Cloudflare Pages project. Quarto renders remain on the existing pipeline. Existing Pages Functions inject shared navigation and preserve English `lang` and `Content-Language` for Lab routes.
+Incremental Astro 7 + MDX lab pages under **/lab/** and Markdown CoCzyDziennik issues under **/przeglad/**, both served by Worker `bartek`. Quarto renders remain on the existing pipeline. The shared compiled Functions router injects shared navigation and preserve English `lang` and `Content-Language` for Lab routes.
 
 Run from `pages/astro`:
 
@@ -16,18 +16,18 @@ npm run dev
 npm run build
 ```
 
-Home and Teksty HTML sources live in `src/legacy/`. Papagenerator, TV and the badge catalogue: native static Astro routes in `src/pages/`; browser runtime stays local. Pages copies rendered entries and the Lab, digest and `_astro/` assets into `site/`. Keep Astro output in `astro/dist/`. The radio player persists across those routes.
+Home and Teksty HTML sources live in `src/legacy/`. Papagenerator, TV and the badge catalogue: native static Astro routes in `src/pages/`; browser runtime stays local. The hub build copies rendered entries and the Lab, digest and `_astro/` assets into `site/`. Keep Astro output in `astro/dist/`. The radio player persists across those routes.
 
 ## Roadmap
 
 One maintained backlog: [Lab field notes](src/pages/lab/field-notes.mdx)
 ([live notebook](https://bartek.lol/lab/field-notes/)). Ideas, not shipped features.
 
-No new Cloudflare Pages project, Worker, feed pipeline or duplicated source of truth.
+No new Worker, feed pipeline or duplicated source of truth.
 
 ## CoCzyDziennik publishing
 
-This is the maintained publishing contract. Each issue has **one source file** in Astro's `digests` content collection. Astro renders the issue permalink `/przeglad/YYYY-MM-DD/` and the historical `/przeglad/` archive. The published issues remain in the `/przeglad/` archive with dated permalinks. Pages Functions include digest issues in the shared `/teksty/feed.xml` Atom feed alongside articles and Reactor entries, subject to its 100 most recently updated entries. On the hub home, only the newest digest and newest Shitpost appear: the CoCzyDziennik label links to `/przeglad/`, the issue title to its dated permalink, and the P500 header to `/teksty/`. The `/teksty/` directory pre-renders the latest published digest from the same collection, with separate archive and title links; no repeated issue list. Featured articles remain pinned separately.
+This is the maintained publishing contract. Each issue has **one source file** in Astro's `digests` content collection. Astro renders the issue permalink `/przeglad/YYYY-MM-DD/` and the historical `/przeglad/` archive. The published issues remain in the `/przeglad/` archive with dated permalinks. The shared Functions router includes digest issues in the shared `/teksty/feed.xml` Atom feed alongside articles and Reactor entries, subject to its 100 most recently updated entries. On the hub home, only the newest digest and newest Shitpost appear: the CoCzyDziennik label links to `/przeglad/`, the issue title to its dated permalink, and the P500 header to `/teksty/`. The `/teksty/` directory pre-renders the latest published digest from the same collection, with separate archive and title links; no repeated issue list. Featured articles remain pinned separately.
 
 The primary digest reader is `/przeglad/`, and the shared subscription surface remains `/teksty/feed.xml`. The archive is not a parallel feed. Never duplicate issues in `posts.json`, build a second digest syndication feed, or add a separate publishing pipeline.
 
@@ -50,7 +50,7 @@ Use real, stable HTTP(S) source links, not ChatGPT citation tokens, chat UI comp
 
 Required frontmatter: `title`, `description`, `date`. `draft` is optional, defaults to `false`, and should be set explicitly for editorial clarity. Set `draft: true` to exclude an issue from the archive, generated routes, unified directory and Atom feed. On a substantive revision, set or advance optional `updated: 2026-01-01T12:00:00Z` (real ISO timestamp) so Atom subscribers detect the change; otherwise the original `date` supplies the update timestamp. Update the file for an existing date rather than creating a duplicate.
 
-After the digest reaches `main` and Cloudflare Pages deploys, verify its permalink and listing under `/przeglad/`; verify the `/teksty/feed.xml` entry only when the issue falls within the feed's 100 newest items by update time. Verify the homepage displays only the latest issue and Shitpost, with separate archive and title links. `/teksty/` retains its articles and latest Reactor entry; verify exactly one latest digest card with separate archive and title links. The Pages build copies `dist/przeglad/` additively; old article URLs and Atom IDs remain unchanged.
+After the digest reaches `main` and Workers Builds deploys, verify its permalink and listing under `/przeglad/`; verify the `/teksty/feed.xml` entry only when the issue falls within the feed's 100 newest items by update time. Verify the homepage displays only the latest issue and Shitpost, with separate archive and title links. `/teksty/` retains its articles and latest Reactor entry; verify exactly one latest digest card with separate archive and title links. The hub build copies `dist/przeglad/` additively; old article URLs and Atom IDs remain unchanged.
 
 Featured articles are selected with `featured: true` in `site/teksty/posts.json`. That JSON is the legacy-article catalog, **not** the complete list of publications. Do not maintain duplicate indexes of digest issues by hand.
 
@@ -58,14 +58,14 @@ Featured articles are selected with `featured: true` in `site/teksty/posts.json`
 
 Content-only additions or revisions: GPTomek `commit_files` directly to
 `main`, one digest Markdown file, guarded by the live main SHA. Use the
-existing Cloudflare Pages Git build. Verify the public permalink and shared
+existing native Workers Builds trigger. Verify the public permalink and shared
 directory/feed after deployment; an accepted commit is not publication proof.
 
 No PR, external code review or pre-merge CI for ordinary digest content when
 branch protection permits. Existing CI on main stays enabled. Site code,
 schema, workflow and infrastructure changes retain normal PR checks/reviews.
-If branch protection requires a PR, use the existing digest PR gate; never
-weaken protection to force content through.
+If branch protection requires a PR, follow the normal PR gate; never
+weaken protection. Roll back via the last verified Worker version if needed.
 
 ### Visual magazine (optional frontmatter)
 

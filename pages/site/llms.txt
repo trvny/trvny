@@ -19,7 +19,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - [Teksty](https://bartek.lol/teksty/) · [Markdown guide](https://bartek.lol/teksty/index.md): articles, Reactor and latest CoCzyDziennik issue with archive link
 - [CoCzyDziennik archive](https://bartek.lol/przeglad/): dated issue permalinks; publication feed remains under Teksty
 - [Tokenowy Mundial AI](https://bartek.lol/teksty/token-worldcup/): six tokenizer configurations on equivalent text in 27 languages · [English report](https://bartek.lol/teksty/token-worldcup/en/) · [dataset](https://bartek.lol/teksty/token-worldcup/dataset.json)
-- [GitHubowa Kraina](https://bartek.lol/teksty/githubowa-kraina/) · interactive atlas in PL, EN, RU or ZH · [English Markdown guide](https://bartek.lol/teksty/githubowa-kraina/index.md); [structured data](https://bartek.lol/teksty/githubowa-kraina/atlas.json) · [English infrastructure map](https://bartek.lol/teksty/githubowa-kraina/universe.html)
+- [GitHubowa Kraina](https://bartek.lol/teksty/githubowa-kraina/) · interactive atlas in PL, EN, RU or ZH · [English Markdown guide](https://bartek.lol/teksty/githubowa-kraina/index.md); [structured data](https://bartek.lol/teksty/githubowa-kraina/atlas.json) · [English infrastructure map](https://bartek.lol/teksty/githubowa-kraina/universe)
 - [Grass Mud Horse (English / Polish)](https://bartek.lol/teksty/grass-mud-horse/): one bilingual article about Chinese internet slang and censorship; switch PL / EN in-page
 
 - [Main Atom feed](https://bartek.lol/teksty/feed.xml): articles, CoCzyDziennik issues and Reactor entries, live-aggregated
@@ -43,7 +43,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - TVPI upstream HLS signatures are short-lived. Prefer stable `bartek.lol/tv/*.m3u8` aliases; `get_travny_tv_channels` and `get_travny_tv_stream` are read-only WebMCP tools. Fresh pushed manifests do not guarantee playback.
 - Weather is a multi-source local ensemble for Kościelec in Chrzanów with air quality, pollen and IMGW warnings.
 - Streambench, Code Bench and Doc Bench are local-first browser tools. [About TRAVNY, source and privacy policy](https://bartek.lol/about/#privacy); individual LLM guides document service-specific boundaries.
-- Tokenowy Mundial AI is maintained as Quarto source in `trvny/trvny` and proxied by TRAVNY from its verified generated HTML.
+- Tokenowy Mundial AI is maintained as Quarto source in `trvny/trvny`; the hub build publishes its generated HTML.
 
 ## Discovery
 

@@ -3,12 +3,11 @@
 ## Repo map
 
 - `gh-apps/` - GitHub Apps, Kanarek Companion/Review, GPTomek, GPT Actions, Gremlin, Claudiusz, Reactor. Code shared between Workers lives in `gh-apps/core/` (see its README); never import another app's `src/`. Before touching GPTomek transport, read `gh-apps/gptomek/docs/REFERENCE.md` (the canonical manual); `gh-apps/gptomek/README.md` is the practical operator guide. Preserve command IDs, replay guards, checkpoints, result envelopes and failover semantics.
-- `pages/` - TRAVNY hub (bartek.lol). Worker `bartek`, root `pages`, output `site/`, shared router in `functions/`; native Workers Builds. Legacy Pages deployment control remains pending retirement.
+- `pages/` - TRAVNY hub (bartek.lol). Worker `bartek`, root `pages`, output `site/`, shared router in `functions/`; native Workers Builds. Existing `travny-pages.yml`: validation and IndexNow after Worker build; no Pages deployment control.
   `bartek.lol`: canonical Worker custom domain; `bartek.travny.workers.dev`: free serving endpoint. `travny.pages.dev`, `www.bartek.lol`, `trfny.com` and `www.trfny.com`: 301 to the hub, path/query kept (except legacy Feedseek short links).
   Submit `bartek.lol/sitemap.xml` for the domain property.
   Legacy sitemap paths redirect to canonical XML; mirror zone redirect rules.
   `tvpi.pages.dev` is a redirect-only project in trvny/tvpi.
-  Pages repo fixed at creation. Changing it requires a new Pages project.
   TV data stays in the tvpi Worker.
   Feedseek browser alias: `rss.bartek.lol`. Legacy `trfny.com/f/*` redirects to canonical GitHub Pages.
 - `.devcontainer/` - on-demand Codespaces AI Devbox; its README owns environment setup, browser/uBOL and security boundaries; operational skills live in `.devcontainer/skills/`. Actions stay the default for repeatable jobs; do not copy provider keys from the private Kanarek router.

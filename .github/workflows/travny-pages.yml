@@ -4,55 +4,23 @@ on: # yamllint disable-line rule:truthy
   push:
     branches: [main]
     paths:
-      - "pages/site/**"
-      - "pages/token-worldcup/**"
-      - "pages/papagenerator/**"
-      - "pages/astro/**"
-      - "pages/functions/**"
-      - "pages/worker/**"
-      - "pages/build.sh"
-      - "pages/tests/**"
-      - "pages/eslint.config.mjs"
-      - "pages/scripts/sitemap-variants.mjs"
-      - "pages/scripts/build-badge-previews.mjs"
-      - "pages/scripts/build-static-shell.mjs"
-      - "pages/scripts/worldcup-seo.mjs"
-      - "pages/scripts/build-search.mjs"
-      - "pages/scripts/build-markdown.mjs"
+      - "pages/**"
       - ".github/scripts/indexnow*.cjs"
+      - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
   pull_request:
     branches: [main]
     paths:
-      - "pages/site/**"
-      - "pages/token-worldcup/**"
-      - "pages/papagenerator/**"
-      - "pages/astro/**"
-      - "pages/functions/**"
-      - "pages/worker/**"
-      - "pages/build.sh"
-      - "pages/tests/**"
-      - "pages/eslint.config.mjs"
-      - "pages/scripts/sitemap-variants.mjs"
-      - "pages/scripts/build-badge-previews.mjs"
-      - "pages/scripts/build-static-shell.mjs"
-      - "pages/scripts/worldcup-seo.mjs"
-      - "pages/scripts/build-search.mjs"
-      - "pages/scripts/build-markdown.mjs"
+      - "pages/**"
       - ".github/scripts/indexnow*.cjs"
+      - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
   workflow_dispatch:
     inputs:
-      mode:
-        description: Pages Git deployment control
-        required: true
-        default: status
-        type: choice
-        options:
-          - status
-          - assert
-          - disable-git-auto-deploy
-          - enable-git-auto-deploy
+      commit:
+        description: Deployed Worker commit (defaults to main HEAD)
+        required: false
+        type: string
 
 concurrency:
   group: pages-${{ github.event_name }}-${{ github.ref }}
@@ -61,12 +29,13 @@ concurrency:
 permissions:
   contents: read
   actions: read
+  checks: read
 
 jobs:
   check:
     if: ${{ github.event_name != 'workflow_dispatch' }}
     outputs:
-      pages_deploy_expected: ${{ steps.deploy_scope.outputs.pages_deploy_expected }}
+      worker_deploy_expected: ${{ steps.deploy_scope.outputs.worker_deploy_expected }}
     runs-on: ubuntu-slim
     timeout-minutes: 15
     defaults:
@@ -93,7 +62,7 @@ jobs:
       - run: npm --prefix astro run build
       - run: npx --yes eslint@10.12.0 .
       - run: node --test tests/*.test.mjs
-      - run: node --test ../.github/scripts/indexnow.test.cjs
+      - run: node --test ../.github/scripts/indexnow.test.cjs ../.github/scripts/coczydziennik-publish.test.cjs
 
       - name: Verify published radio shell and sitemap
         run: |
@@ -108,7 +77,7 @@ jobs:
           npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json --dry-run --outdir "$RUNNER_TEMP/hub-assets"
           node --test tests/production/worker-assets.test.mjs
 
-      - name: Detect Pages deployment changes
+      - name: Detect Worker deployment changes
         if: ${{ github.event_name == 'push' }}
         id: deploy_scope
         shell: bash
@@ -118,228 +87,75 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-            echo "pages_deploy_expected=true" >> "$GITHUB_OUTPUT"
+            echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
           else
             changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
-            if grep -Eq '^pages/(astro/|site/|token-worldcup/|papagenerator/|functions/|scripts/(sitemap-variants|build-badge-previews|build-static-shell|worldcup-seo|build-search|build-markdown)\.mjs$|build\.sh$)' <<<"$changed"; then
-              echo "pages_deploy_expected=true" >> "$GITHUB_OUTPUT"
+            if grep -q '^pages/' <<<"$changed"; then
+              echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
             else
-              echo "pages_deploy_expected=false" >> "$GITHUB_OUTPUT"
+              echo "worker_deploy_expected=false" >> "$GITHUB_OUTPUT"
             fi
           fi
 
-  # Production-only control. No Cloudflare credentials in PR test steps.
+  # Native Workers Builds owns deployment. This job only verifies and notifies.
   control:
     needs: check
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.check.result == 'success')) }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.check.result == 'success' && needs.check.outputs.worker_deploy_expected == 'true')) }}
     runs-on: ubuntu-slim
-    timeout-minutes: 15
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      PROJECT_NAME: travny
-      DEPLOY_EXPECTED: ${{ needs.check.outputs.pages_deploy_expected }}
+    timeout-minutes: 12
     steps:
-      - name: Read current Pages settings
-        shell: bash
-        run: |
-          set -euo pipefail
-          : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN must be configured}"
-          : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID must be configured}"
-          endpoint="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PROJECT_NAME}"
-          current=$(curl --fail --silent --show-error --retry 3 --retry-max-time 30 --connect-timeout 10 --max-time 30 \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            "$endpoint")
-          jq -e '.success == true' <<<"$current" >/dev/null
-          jq '{
-            name: .result.name,
-            subdomain: .result.subdomain,
-            domains: .result.domains,
-            source: {
-              type: .result.source.type,
-              owner: .result.source.config.owner,
-              repo_name: .result.source.config.repo_name,
-              production_branch: .result.source.config.production_branch,
-              production_deployments_enabled: .result.source.config.production_deployments_enabled,
-              preview_deployment_setting: .result.source.config.preview_deployment_setting
-            }
-          }' <<<"$current"
-
-      # Source of truth for where the project builds from. Leaves
-      # production_deployments_enabled alone so the toggle modes stick.
-      - name: Assert Git source and build settings
-        id: pages_settings
-        env:
-          BEFORE_SHA: ${{ github.event.before }}
-        if: ${{ github.event_name == 'push' || inputs.mode == 'assert' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          endpoint="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PROJECT_NAME}"
-          payload='{"build_config":{"build_command":"if [ -f build.sh ]; then sh build.sh; fi","destination_dir":"site","root_dir":"pages"},"source":{"type":"github","config":{"owner":"trvny","owner_id":"120686325","repo_name":"trvny","repo_id":"926010685","production_branch":"main","preview_deployment_setting":"none","pr_comments_enabled":false,"path_includes":["pages/*"],"path_excludes":[]}}}'
-          updated=$(curl --fail-with-body --silent --show-error \
-            --retry 3 --retry-all-errors \
-            -X PATCH \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data "$payload" \
-            "$endpoint")
-          jq -e '
-            .success == true and
-            .result.source.config.repo_name == "trvny" and
-            .result.build_config.root_dir == "pages"
-          ' <<<"$updated" >/dev/null
-          # Build settings apply only to the next build. On push, wait until this
-          # commit's deployment is done or skipped; then, if live production was
-          # built with an older build command, redeploy. Retryable via mode=assert.
-          want=$(jq -r '.result.build_config.build_command' <<<"$updated")
-          auth=(-H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
-          # Retry transient API reads, not deployment creation.
-          get_pages() {
-            curl --fail --silent --show-error --retry 3 --retry-max-time 30 \
-              --connect-timeout 10 --max-time 30 "${auth[@]}" "$1"
-          }
-          indexnow_before=""
-          indexnow_head=""
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$DEPLOY_EXPECTED" == "true" ]]; then
-            settled=false
-            for _ in $(seq 1 30); do
-              deployments=$(get_pages "${endpoint}/deployments?per_page=10")
-              state=$(jq -er --arg sha "$GITHUB_SHA" '
-                  if .success != true or (.result | type) != "array" then error("Invalid Pages deployments response") else . end
-                  |
-                  [.result[] | select(.environment == "production" and .deployment_trigger.metadata.commit_hash == $sha)][0]
-                  | if . == null then "pending"
-                    elif .is_skipped then "skipped"
-                    elif .latest_stage.status == "success" then "done"
-                    elif (.latest_stage.status | IN("failure", "canceled")) then "failed"
-                    else "pending" end' <<<"$deployments")
-              if [[ "$state" == "done" || "$state" == "skipped" ]]; then settled=true; break; fi
-              if [[ "$state" == "failed" ]]; then
-                echo "::error::Cloudflare deployment for ${GITHUB_SHA} failed."
-                exit 1
-              fi
-              sleep 10
-            done
-            if [[ "$settled" != true ]]; then
-              echo "::error::Deployment for ${GITHUB_SHA} not finished after 5 min; rerun with mode=assert."
-              exit 1
-            fi
-            if [[ "$state" == "done" ]]; then
-              indexnow_before="$BEFORE_SHA"
-              indexnow_head="$GITHUB_SHA"
-            fi
-          fi
-          live=$(get_pages "$endpoint")
-          jq -e '.success == true and (.result | type) == "object"' <<<"$live" >/dev/null
-          live_command=$(jq -r '.result.canonical_deployment.build_config.build_command // ""' <<<"$live")
-          if [[ "$live_command" != "$want" ]]; then
-            previous=$(jq -r '.result.canonical_deployment.deployment_trigger.metadata.commit_hash // ""' <<<"$live")
-            id=$(curl --fail-with-body --silent --show-error -X POST "${auth[@]}" \
-              -F branch=main "${endpoint}/deployments" | jq -er '.result.id')
-            echo "Live deployment used an older build command; redeploy ${id} started."
-            for _ in $(seq 1 30); do
-              deployment=$(get_pages "${endpoint}/deployments/${id}")
-              status=$(jq -er 'if .success == true and (.result.latest_stage | type) == "object" then .result.latest_stage | "\(.name)/\(.status)" else error("Invalid Pages deployment response") end' <<<"$deployment")
-              case "$status" in
-                deploy/success) echo "Redeploy ${id} live."; break ;;
-                */failure|*/canceled) echo "::error::Redeploy ${id} ended ${status}."; exit 1 ;;
-              esac
-              sleep 10
-            done
-            [[ "$status" == "deploy/success" ]] || { echo "::error::Redeploy ${id} still ${status} after 5 min."; exit 1; }
-            deployment=$(get_pages "${endpoint}/deployments/${id}")
-            deployed=$(jq -r '.result.deployment_trigger.metadata.commit_hash // ""' <<<"$deployment")
-            if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]]; then
-              # Preserve a successfully published push diff; otherwise use the recovery diff.
-              if [[ -z "$indexnow_head" ]]; then indexnow_before="$previous"; fi
-              indexnow_head="$deployed"
-              # Same-commit rebuild changes the published output, not the Git tree.
-              if [[ "$indexnow_before" == "$indexnow_head" ]]; then indexnow_before=""; fi
-            fi
-          fi
-
-          # Explicit assert is also a manual notification retry for live production.
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -z "$indexnow_head" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            indexnow_head=$(jq -r 'if .result.canonical_deployment.latest_stage.status == "success" then .result.canonical_deployment.deployment_trigger.metadata.commit_hash // "" else "" end' <<<"$live")
-            indexnow_before=""
-          fi
-          # A queued push run may be superseded before it starts. If this push
-          # needed no new deployment, the current successful production revision
-          # can still contain unpublished notification scope from that run.
-          if [[ "$GITHUB_EVENT_NAME" == "push" && -z "$indexnow_head" ]]; then
-            indexnow_head=$(jq -r 'if .result.canonical_deployment.latest_stage.status == "success" then .result.canonical_deployment.deployment_trigger.metadata.commit_hash // "" else "" end' <<<"$live")
-            indexnow_before="$BEFORE_SHA"
-          fi
-          if [[ "$indexnow_head" =~ ^[0-9a-f]{40}$ ]]; then
-            {
-              echo "indexnow_ready=true"
-              echo "indexnow_before=$indexnow_before"
-              echo "indexnow_head=$indexnow_head"
-            } >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v7
-        if: ${{ steps.pages_settings.outputs.indexnow_ready == 'true' }}
         with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
           fetch-depth: 0
+          persist-credentials: false
           sparse-checkout: .github/scripts
-
+      - name: Confirm native Worker build
+        id: worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="${REQUESTED_COMMIT:-$GITHUB_SHA}"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+          for _ in $(seq 1 36); do
+            checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=Workers%20Builds%3A%20bartek&filter=latest&per_page=100")
+            state=$(jq -er --arg sha "$sha" '
+              [.check_runs[] | select(.name == "Workers Builds: bartek" and .app.slug == "cloudflare-workers-and-pages" and .head_sha == $sha)]
+              | sort_by(.id) | last
+              | if . == null or .status != "completed" then "pending" else .conclusion end' <<<"$checks")
+            case "$state" in
+              success) echo "sha=$sha" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              pending) sleep 10 ;;
+              *) echo "::error::Worker build $sha: $state"; exit 1 ;;
+            esac
+          done
+          echo "::error::Worker build $sha not confirmed; retry after deployment."
+          exit 1
       - name: Notify IndexNow of published changes
-        if: ${{ steps.pages_settings.outputs.indexnow_ready == 'true' }}
         continue-on-error: true
         env:
-          INDEXNOW_BEFORE: ${{ steps.pages_settings.outputs.indexnow_before }}
-          INDEXNOW_HEAD: ${{ steps.pages_settings.outputs.indexnow_head }}
+          INDEXNOW_BEFORE: ${{ github.event.before }}
+          INDEXNOW_HEAD: ${{ steps.worker.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Combine the immediate deployment diff with the catch-up diff.
-          # An older successful run alone can conceal a deployed rollback.
+          set -euo pipefail
           urls=$(node .github/scripts/indexnow.cjs hub-changes "$INDEXNOW_BEFORE" "$INDEXNOW_HEAD")
           if [[ "$GITHUB_EVENT_NAME" == "push" && -n "$INDEXNOW_BEFORE" ]]; then
             prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/travny-pages.yml/runs?branch=main&event=push&status=success&per_page=20" \
               --jq '.workflow_runs[].head_sha' || true)
-            INDEXNOW_BEFORE=""
+            previous=""
             while IFS= read -r sha; do
-              if [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$sha" "$INDEXNOW_HEAD" 2>/dev/null; then
-                INDEXNOW_BEFORE="$sha"
-                break
+              if [[ "$sha" =~ ^[0-9a-f]{40}$ && "$sha" != "$INDEXNOW_HEAD" ]] && git merge-base --is-ancestor "$sha" "$INDEXNOW_HEAD" 2>/dev/null; then
+                checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=Workers%20Builds%3A%20bartek&filter=latest&per_page=100" || true)
+                if jq -e '[.check_runs[] | select(.name == "Workers Builds: bartek" and .app.slug == "cloudflare-workers-and-pages")] | sort_by(.id) | last | .conclusion == "success"' <<<"$checks" >/dev/null 2>&1; then
+                  previous="$sha"
+                  break
+                fi
               fi
             done <<<"$prior"
-            catchup=$(node .github/scripts/indexnow.cjs hub-changes "$INDEXNOW_BEFORE" "$INDEXNOW_HEAD")
+            catchup=$(node .github/scripts/indexnow.cjs hub-changes "$previous" "$INDEXNOW_HEAD")
             urls=$(jq -cn --argjson immediate "$urls" --argjson catchup "$catchup" '$immediate + $catchup | unique')
           fi
           node .github/scripts/indexnow.cjs hub "$urls"
-
-      - name: Update Git auto-deploy control
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'disable-git-auto-deploy' || inputs.mode == 'enable-git-auto-deploy') }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          endpoint="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PROJECT_NAME}"
-          case "${{ inputs.mode }}" in
-            disable-git-auto-deploy) enabled=false ;;
-            enable-git-auto-deploy) enabled=true ;;
-            *) echo "Unsupported mode" >&2; exit 2 ;;
-          esac
-          payload=$(jq -nc --argjson enabled "$enabled" \
-            '{source:{config:{production_deployments_enabled:$enabled,preview_deployment_setting:"none"}}}')
-          updated=$(curl --fail-with-body --silent --show-error \
-            -X PATCH \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data "$payload" \
-            "$endpoint")
-          jq -e --argjson expected "$enabled" '
-            .success == true and
-            .result.source.config.production_deployments_enabled == $expected and
-            .result.source.config.preview_deployment_setting == "none"
-          ' <<<"$updated" >/dev/null
-          jq '{
-            name: .result.name,
-            production_deployments_enabled: .result.source.config.production_deployments_enabled,
-            preview_deployment_setting: .result.source.config.preview_deployment_setting
-          }' <<<"$updated"

@@ -98,6 +98,6 @@ export async function negotiateMarkdown(context, url) {
   headers.set("content-type", "text/markdown; charset=utf-8");
   headers.set("cache-control", "private, no-store");
   varyAccept(headers);
-  headers.set("link", markdownLinks(path) + `, <${path}>; rel="alternate"; type="text/markdown"`);
+  headers.set("link", `${markdownLinks(path)}, <${path}>; rel="alternate"; type="text/markdown"`);
   return new Response(context.request.method === "HEAD" ? null : asset.body, { headers });
 }

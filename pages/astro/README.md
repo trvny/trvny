@@ -6,7 +6,7 @@
 > **Validate:** `cd pages/astro && npm ci && npm run build` (or `npm run check` for Astro types).
 > **Boundary:** additive output to the existing Worker hub, **one** shared `/teksty/feed.xml`; content-only digest commits can go directly to `main` when permitted.
 
-Incremental Astro 7 + MDX lab pages under **/lab/** and Markdown CoCzyDziennik issues under **/przeglad/**, both served by Worker `bartek`. Quarto renders remain on the existing pipeline. The shared compiled Functions router injects shared navigation and preserve English `lang` and `Content-Language` for Lab routes.
+Incremental Astro 7 + MDX lab pages under **/lab/** and Markdown CoCzyDziennik issues under **/przeglad/**, both served by Worker `bartek`. Quarto renders remain on the existing pipeline. Astro renders Lab navigation and English `lang`; the compiled Functions router preserves `Content-Language`.
 
 Run from `pages/astro`:
 

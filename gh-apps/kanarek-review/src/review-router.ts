@@ -71,6 +71,7 @@ type FreeTaskProfileId = 'general' | 'quip' | 'review' | 'judge' | 'shitpost';
 
 const HIGH_REASONING_TASKS = new Set<FreeTaskProfileId>(['review', 'judge', 'shitpost']);
 const VERCEL_REASONING_MODELS = new Set<string>([
+  'recursive/flint-v1.1',
   'meta/muse-ember',
   'meituan/longcat-2.5',
   'inclusionai/ling-3.1-flash-1019',
@@ -88,6 +89,7 @@ const VERCEL_REASONING_MODELS = new Set<string>([
   'poolside/laguna-s-2.1-free',
 ]);
 const VERCEL_MODEL_MAX_OUTPUT_TOKENS = new Map<string, number>([
+  ['recursive/flint-v1.1', 262_144],
   ['tencent/hy4-flash', 64_000],
   ['meta/muse-ember', 1_048_576],
   ['meituan/longcat-2.5', 131_072],
@@ -110,6 +112,10 @@ const OPENROUTER_MODEL_PROFILES = new Map<string, ModelProfile>([
   ['thinkingmachines/inkling-2-small:free', { contextTokens: 1_048_576, maxOutputTokens: 131_072 }],
   ['particle-ai/particle-1:free', { contextTokens: 1_048_576, maxOutputTokens: 131_072 }],
   ['recursive/flint-v1.0:free', { contextTokens: 262_144, maxOutputTokens: 235_929 }],
+  ['recursive/flint-v1.1:free', { contextTokens: 262_144, maxOutputTokens: 235_929 }],
+  ['google/gemma-4-31b-it:free', { contextTokens: 262_144, maxOutputTokens: 32_768 }],
+  ['google/gemma-4-26b-a4b-it:free', { contextTokens: 262_144, maxOutputTokens: 32_768 }],
+  ['nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', { contextTokens: 256_000, maxOutputTokens: 65_536 }],
   ['nvidia/nemotron-3.5-super-vl:free', { contextTokens: 1_000_000, maxOutputTokens: 131_072 }],
   ['dots-studio/dots-3-note-preview:free', { contextTokens: 512_000, maxOutputTokens: 460_800 }],
   ['nvidia/nemotron-3.5-lightning:free', { contextTokens: 1_000_000, maxOutputTokens: 65_536 }],
@@ -151,6 +157,11 @@ const AIHUBMIX_MODEL_PROFILES = new Map<string, ModelProfile>([
   ['ernie-5.5-flash-preview-free', { contextTokens: 1_024_000, thinks: true }],
   ['particle-1-free', { contextTokens: 1_048_576, thinks: true }],
   ['flint-v1.0-free', { contextTokens: 262_144, thinks: true }],
+  ['flint-v1.1-free', { contextTokens: 262_144, maxOutputTokens: 235_929, thinks: true }],
+  ['coding-glm-5.4-free', { contextTokens: 1_048_576, thinks: true }],
+  ['gemma-4-26b-a4b-it-free', { contextTokens: 262_144, efforts: ['minimal', 'high'] }],
+  ['nemotron-3-nano-omni-30b-a3b-reasoning-free', { contextTokens: 262_144, thinks: true }],
+  ['intern-s2-free', { contextTokens: 262_144 }],
   ['nemotron-3.5-super-vl-free', { contextTokens: 1_000_000, thinks: true }],
   ['nemotron-3.5-lightning-free', { contextTokens: 1_048_576, thinks: true }],
   ['xiaomi-mimo-v2.6-flash-free', { contextTokens: 1_048_576, maxOutputTokens: 131_072, thinks: true }],

@@ -3089,6 +3089,63 @@ test('Vercel reasoning-capable fallbacks get high reasoning and the shared floor
   }
 });
 
+test('Vercel skips undersized context before dispatch without poisoning compact requests', async () => {
+  const calls: string[] = [];
+  const env = {
+    ...auth,
+    AI_GATEWAY_API_KEY: 'vercel-key',
+    KANAREK_REVIEW_VERCEL_MODELS: 'recursive/flint-v1.1,meta/muse-ember',
+    KANAREK_REVIEW_COOLDOWNS: cooldownNamespace(),
+  };
+  const fetcher = ((_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    calls.push(body.model);
+    return Promise.resolve(Response.json({
+      choices: [{ message: { role: 'assistant', content: 'ok' } }],
+    }));
+  }) as typeof fetch;
+  const body = {
+    model: 'kanarek-code-review-free', stream: false, max_tokens: 65_536,
+    messages: [{ role: 'user', content: 'x'.repeat(300_000) }],
+  };
+  assert.equal((await handleReviewRouterRequest(request(routerToken, body), env, fetcher))?.status, 200);
+  assert.equal((await handleReviewRouterRequest(request(routerToken, {
+    ...body, messages: [{ role: 'user', content: 'small review' }],
+  }), env, fetcher))?.status, 200);
+  assert.deepEqual(calls, ['meta/muse-ember', 'recursive/flint-v1.1']);
+});
+
+test('Vercel 402 stops model sweep and cools the whole gateway', async () => {
+  const calls: string[] = [];
+  const env = {
+    ...auth,
+    AI_GATEWAY_API_KEY: 'vercel-key',
+    KANAREK_REVIEW_VERCEL_MODELS: 'recursive/flint-v1.1,meta/muse-ember',
+    GROQ_API_KEY: 'groq-key',
+    KANAREK_REVIEW_ROUTING: { providerOrders: { review: ['vercel', 'groq'] } },
+    KANAREK_REVIEW_COOLDOWNS: cooldownNamespace(),
+  };
+  const fetcher = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    calls.push(body.model);
+    if (String(input).includes('vercel.sh')) {
+      return Promise.resolve(Response.json({
+        error: { type: 'quota_for_entity_exceeded', message: 'Project budget exceeded' },
+      }, { status: 402 }));
+    }
+    return Promise.resolve(Response.json({
+      choices: [{ message: { role: 'assistant', content: 'ok' } }],
+    }));
+  }) as typeof fetch;
+  const body = {
+    model: 'kanarek-code-review-free', stream: false,
+    messages: [{ role: 'user', content: 'review' }],
+  };
+  assert.equal((await handleReviewRouterRequest(request(routerToken, body), env, fetcher))?.status, 200);
+  assert.equal((await handleReviewRouterRequest(request(routerToken, body), env, fetcher))?.status, 200);
+  assert.deepEqual(calls, ['recursive/flint-v1.1', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+});
+
 test('Vercel caps HY4 Flash at its documented decimal output limit', async () => {
   let body: Record<string, unknown> = {};
   const response = await handleReviewRouterRequest(request(routerToken, {

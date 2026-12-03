@@ -220,6 +220,15 @@ Vercel AI Gateway is intentionally classified as `monthly-free-credit`. The
 account-level $5/month spend cap is the guardrail, so both zero-price models and
 models consuming that included monthly allowance are part of the free budget.
 The cap stays enforced at Vercel instead of being duplicated here.
+A Gateway HTTP 402 stops the gateway sweep and activates provider cooldown;
+other models cannot restore the exhausted scope. Context/output limits are
+checked before dispatch, and a model-specific context rejection can fall
+through without cooling that model for smaller requests.
+
+Hugging Face PublicAI is omitted from production queues: the Hub provider
+catalog returned no PublicAI models and the former Bielik model has no
+inference-provider mapping (2026-12-03). Keep the adapter for a verified
+future route; do not silently select a different, potentially billed provider.
 
 Reasoning is capability-aware rather than provider-wide. Review, judge, and
 shitpost lanes give known reasoning-capable Vercel and OpenRouter models high

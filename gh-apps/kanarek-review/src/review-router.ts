@@ -88,23 +88,26 @@ const VERCEL_REASONING_MODELS = new Set<string>([
   'inclusionai/ling-3.1-flash-free',
   'poolside/laguna-s-2.1-free',
 ]);
-const VERCEL_MODEL_MAX_OUTPUT_TOKENS = new Map<string, number>([
-  ['recursive/flint-v1.1', 262_144],
-  ['tencent/hy4-flash', 64_000],
-  ['meta/muse-ember', 1_048_576],
-  ['meituan/longcat-2.5', 131_072],
-  ['inclusionai/ling-3.1-flash-1019', 262_144],
-  ['minimax/minimax-m3.1-flash', 524_288],
-  ['inception/mercury-3', 131_072],
-  ['nvidia/nemotron-3.5-super-vl', 262_144],
-  ['inclusionai/ling-3.1-flash', 32_768],
-  ['xiaomi/mimo-v2.6-flash', 131_072],
-  ['paperinstruments/ultramarine-1-flash', 131_000],
-  ['thinkingmachines/inkling-2-small', 262_144],
-  ['alibaba/qwen3.8-omni-flash', 131_072],
-  ['alibaba/qwen3-coder-30b-a3b', 8_192],
-  ['inclusionai/ling-3.1-flash-free', 32_768],
-  ['poolside/laguna-s-2.1-free', 32_768],
+// Context/output limits from ai-gateway.vercel.sh/v1/models.
+// Keep conservative output ceilings where a route has historically advertised less.
+const VERCEL_MODEL_PROFILES = new Map<string, ModelProfile>([
+  ['recursive/flint-v1.1', { contextTokens: 262_144, maxOutputTokens: 262_144 }],
+  ['tencent/hy4-flash', { contextTokens: 1_024_000, maxOutputTokens: 64_000 }],
+  ['meta/muse-ember', { contextTokens: 1_048_576, maxOutputTokens: 1_048_576 }],
+  ['meituan/longcat-2.5', { contextTokens: 1_048_576, maxOutputTokens: 131_072 }],
+  ['inclusionai/ling-3.1-flash-1019', { contextTokens: 1_000_000, maxOutputTokens: 262_144 }],
+  ['minimax/minimax-m3.1-flash', { contextTokens: 1_000_000, maxOutputTokens: 524_288 }],
+  ['inception/mercury-3', { contextTokens: 1_000_000, maxOutputTokens: 131_072 }],
+  ['nvidia/nemotron-3.5-super-vl', { contextTokens: 1_048_576, maxOutputTokens: 262_144 }],
+  ['inclusionai/ling-3.1-flash', { contextTokens: 262_144, maxOutputTokens: 32_768 }],
+  ['xiaomi/mimo-v2.6-flash', { contextTokens: 1_048_576, maxOutputTokens: 131_072 }],
+  ['paperinstruments/ultramarine-1-flash', { contextTokens: 1_048_576, maxOutputTokens: 131_000 }],
+  ['thinkingmachines/inkling-2-small', { contextTokens: 1_048_576, maxOutputTokens: 262_144 }],
+  ['tencent/hy3', { contextTokens: 262_144, maxOutputTokens: 262_144 }],
+  ['alibaba/qwen3.8-omni-flash', { contextTokens: 1_000_000, maxOutputTokens: 131_072 }],
+  ['alibaba/qwen3-coder-30b-a3b', { contextTokens: 262_144, maxOutputTokens: 8_192 }],
+  ['inclusionai/ling-3.1-flash-free', { maxOutputTokens: 32_768 }],
+  ['poolside/laguna-s-2.1-free', { maxOutputTokens: 32_768 }],
 ]);
 // openrouter.ai/api/v1/models: all pinned :free models accept `reasoning`.
 const OPENROUTER_MODEL_PROFILES = new Map<string, ModelProfile>([
@@ -2077,11 +2080,12 @@ function providerAttempts(
   if (provider.id === 'vercel') {
     return [provider.model, ...(provider.fallbackModels ?? [])].map((model, index) => {
       const useReasoning = taskUsesHighReasoning(task) && VERCEL_REASONING_MODELS.has(model);
-      const maximumMaxTokens = VERCEL_MODEL_MAX_OUTPUT_TOKENS.get(model);
+      const profile = VERCEL_MODEL_PROFILES.get(model);
       return {
         model,
         label: index === 0 ? 'default' : 'model_fallback',
-        ...(maximumMaxTokens ? { maximumMaxTokens } : {}),
+        ...(profile?.contextTokens ? { maximumContextTokens: profile.contextTokens } : {}),
+        ...(profile?.maxOutputTokens ? { maximumMaxTokens: profile.maxOutputTokens } : {}),
         ...(useReasoning
           ? {
               minimumMaxTokens: configuredReasoningMinimumMaxTokens(env),
@@ -2208,11 +2212,14 @@ function shouldTryNextAttempt(
       status === 409 || status === 425 || status === 429 || status >= 500;
   }
   if (provider.id === 'vercel') {
+    // A Gateway budget rejection applies to the key/project/team, not one model.
+    if (status === 402) return false;
     if (status === 400) {
       return category === 'http_400_invalid_model' ||
+        category === 'http_400_context_length' ||
         category === 'http_400_unsupported_parameter';
     }
-    return status === 402 || status === 404 || status === 408 || status === 409 ||
+    return status === 404 || status === 408 || status === 409 ||
       status === 425 || status === 429 || status >= 500;
   }
   return false;

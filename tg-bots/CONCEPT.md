@@ -179,7 +179,7 @@ Codebench remains link-only; Streambench radio and Docbench Draft Studio are now
 
 ### Public TRAVNY ↔ Botek inbox
 
-**Desired flow:** a visitor opens `travny.pages.dev` and uses "Send a message" without logging into Telegram, exposing a phone number or opening a Botek chat. The owner receives a private Botek notification that somebody actually sent something.
+**Desired flow:** a visitor opens `bartek.lol` and uses "Send a message" without logging into Telegram, exposing a phone number or opening a Botek chat. The owner receives a private Botek notification that somebody actually sent something.
 
 - Build a small public form/guest messaging endpoint in the **existing Pages Functions**. Only deliberate Send/Request actions create owner alerts; don't silently report ordinary visits or track everyone who clicks around.
 - Server-to-server handoff to the existing `tg-assistant` delivery path using a scoped secret/service authorization; never expose the bot token, owner chat ID, or direct Telegram send method in browser code.

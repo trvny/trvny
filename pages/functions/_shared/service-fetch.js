@@ -19,7 +19,7 @@ export function serviceFetch(context, name, fetchImpl = fetch) {
     try {
       cache = await globalThis.caches?.open("hub-public-json-v1");
       if (cache) {
-        key = new Request("https://travny.pages.dev/__hub-cache/" + name);
+        key = new Request("https://bartek.lol/__hub-cache/" + name);
         const hit = await cache.match(key);
         if (hit) {
           const stored = Number(hit.headers.get(CACHED_AT));

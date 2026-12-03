@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../functions/_middleware.js";
 
 test("custom domain aliases redirect to the durable hub", async () => {
-  for (const origin of ["https://trfny.com", "https://www.trfny.com", "http://trfny.com", "https://www.bartek.lol"]) {
+  for (const origin of ["https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com", "http://trfny.com", "https://www.bartek.lol"]) {
     for (const [path, target] of [
       ["/", "https://bartek.lol/"],
       ["/index.html", "https://bartek.lol/index.html"],
@@ -11,6 +11,7 @@ test("custom domain aliases redirect to the durable hub", async () => {
       ["/sitemap.xml", "https://bartek.lol/sitemap.xml"],
       ["/tv/?channel=tvp1", "https://bartek.lol/tv/?channel=tvp1"],
       ["/llms.txt", "https://bartek.lol/llms.txt"],
+      ["/api/radio-now?station=travny", "https://bartek.lol/api/radio-now?station=travny"],
       ["//example.com/path", "https://bartek.lol//example.com/path"],
     ]) {
       for (const method of ["GET", "HEAD"]) {
@@ -35,18 +36,6 @@ test("canonical hub and preview sitemaps stay outside alias routing", async () =
     assert.equal(result.headers.get("x-robots-tag"), host.startsWith("preview.") ? "noindex, follow" : null);
   }
 });
-
-test("legacy Pages API clients still receive the original response", async () => {
-  const original = Response.json({ title: "Example" }, {
-    headers: { "access-control-allow-origin": "https://tg-assistant.travny.workers.dev" },
-  });
-  const result = await onRequest({
-    request: new Request("https://travny.pages.dev/api/radio-now"),
-    next: async () => original,
-  });
-  assert.equal(result, original);
-});
-
 
 test("only the original trfny.com short links route to Feedseek", async () => {
   for (const host of ["trfny.com", "www.trfny.com"]) {

@@ -23,6 +23,7 @@ async function getPosts(context) {
 function renderEntry(post) {
   const path = publicationPath(post);
   const href = `https://bartek.lol${path}`;
+  // Stable Atom IDs, not navigation URLs. Preserve across host migrations.
   const id = post.digest === true ? `https://travny.pages.dev${path}` : `https://trfny.com/teksty/${encodeURIComponent(post.slug)}/`;
   const categories = (post.tags || [])
     .map((tag) => `    <category term="${escapeXml(tag)}"/>`)

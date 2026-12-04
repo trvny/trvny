@@ -133,16 +133,18 @@ Bulk Redirect retired. `travny.pages.dev` no longer serves the hub.
 
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
-`npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json`.
+`npm run deploy:worker`.
 Watch `pages/**`; main only, Node 24, previews disabled.
+Wrangler and ESLint versions: `package.json` + `package-lock.json`.
 Do not deploy the base config directly; the generated config adds assets and
 the compiled Pages router.
 
 ```sh
 cd pages
+npm ci
 sh build.sh
 sh worker/build-assets.sh
-npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json --dry-run
+npm run deploy:worker -- --dry-run
 node --test tests/production/worker-assets.test.mjs
 ```
 

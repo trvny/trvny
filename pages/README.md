@@ -23,6 +23,7 @@
 
 ```sh
 cd pages
+npm ci
 bash build.sh
 node --test tests/*.test.mjs
 ```
@@ -135,7 +136,7 @@ Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
 `npm run deploy:worker`.
 Watch `pages/**`; main only, Node 24, previews disabled.
-Wrangler and ESLint versions: `package.json` + `package-lock.json`.
+Wrangler, Pagefind and ESLint versions: `package.json` + `package-lock.json`.
 Do not deploy the base config directly; the generated config adds assets and
 the compiled Pages router.
 

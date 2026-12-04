@@ -58,10 +58,10 @@ async function build() {
     }
     await rm(output, { recursive: true, force: true });
     // One cross-language index; search from Polish and English pages alike.
-    execFileSync('npx', ['--yes', 'pagefind@1.6.0', '--site', stage,
+    execFileSync('npm', ['exec', '--no', '--', 'pagefind', '--site', stage,
       '--output-path', output, '--force-language', 'en',
       '--exclude-selectors', '#trvny-nav-drawer, #trvny-nav-toggle, #trvny-nav-backdrop, [data-astro-transition-persist], .crumb'],
-    { stdio: 'inherit' });
+    { cwd: fileURLToPath(new URL('../', import.meta.url)), stdio: 'inherit' });
     await writeFile(join(output, 'pages.json'), JSON.stringify({
       version: 1, pages: pages.map(({ path }) => ORIGIN + path),
     }, null, 2) + '\n');

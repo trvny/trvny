@@ -1,7 +1,7 @@
 // Flat config for Pages Functions and the hub Worker.
 //
 // Run by .github/workflows/travny-pages.yml (repo MegaLinter has no
-// JAVASCRIPT_ES). Dependency-free: no imports, no install step.
+// JAVASCRIPT_ES). No extra config dependencies.
 
 // The list is deliberately broader than what functions/ uses today. With
 // no-undef on and no `globals` package to import, a Function added later that

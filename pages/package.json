@@ -1,0 +1,13 @@
+{
+  "name": "travny-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint",
+    "deploy:worker": "wrangler deploy --config worker/dist/wrangler.json"
+  },
+  "devDependencies": {
+    "eslint": "10.12.0",
+    "wrangler": "4.160.0"
+  }
+}

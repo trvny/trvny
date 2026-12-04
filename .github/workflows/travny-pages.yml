@@ -58,9 +58,10 @@ jobs:
             exit 1
           fi
       - run: sh -n build.sh
+      - run: npm ci --no-audit --no-fund
       - run: npm --prefix astro ci --no-audit --no-fund
       - run: npm --prefix astro run build
-      - run: npx --yes eslint@10.12.0 .
+      - run: npm run lint -- .
       - run: node --test tests/*.test.mjs
       - run: node --test ../.github/scripts/indexnow.test.cjs ../.github/scripts/coczydziennik-publish.test.cjs
 
@@ -74,7 +75,7 @@ jobs:
       - name: Validate Workers Static Assets
         run: |
           sh worker/build-assets.sh
-          npx --yes wrangler@4.160.0 deploy --config worker/dist/wrangler.json --dry-run --outdir "$RUNNER_TEMP/hub-assets"
+          npm run deploy:worker -- --dry-run --outdir "$RUNNER_TEMP/hub-assets"
           node --test tests/production/worker-assets.test.mjs
 
       - name: Detect Worker deployment changes

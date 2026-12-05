@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { load, JSON_SCHEMA } from 'js-yaml';
 
@@ -16,14 +16,31 @@ function unsafeName(name) {
   return name.startsWith('.') || /^(?:credentials?|secrets?|id_rsa|id_ed25519)(?:\.|$)/i.test(name)
     || /\.(?:pem|key|p12|pfx|crt|cer|jks|keystore|pyc)$/i.test(name);
 }
-function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en')).flatMap(entry => {
+function* walk(dir) {
+  const children = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  for (const entry of children) {
     const path = join(dir, entry.name);
     if (unsafeName(entry.name)) throw new Error(`Unsafe skill entry: ${path}`);
-    if (entry.isDirectory()) return walk(path);
-    if (!entry.isFile() || !Object.hasOwn(mime, extname(path).toLowerCase())) throw new Error(`Unsupported skill entry: ${path}`);
-    return [path];
-  });
+    if (entry.isDirectory()) yield* walk(path);
+    else if (entry.isFile() && Object.hasOwn(mime, extname(path).toLowerCase())) yield path;
+    else throw new Error(`Unsupported skill entry: ${path}`);
+  }
+}
+function readBounded(path, remaining) {
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size > remaining) throw new Error(`Skill exceeds size limits or is non-regular: ${path}`);
+    const buffer = Buffer.alloc(info.size + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const count = readSync(fd, buffer, offset, buffer.length - offset, null);
+      if (count === 0) break;
+      offset += count;
+    }
+    if (offset !== info.size) throw new Error(`Skill file changed during read: ${path}`);
+    return buffer.subarray(0, offset);
+  } finally { closeSync(fd); }
 }
 const entries = [], files = [];
 for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
@@ -35,14 +52,7 @@ for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.na
   let frontmatter = null;
   for (const path of walk(base)) {
     if (resources.length >= 512) throw new Error(`Skill exceeds file count: ${base}`);
-    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-    let bytes;
-    try {
-      const info = fstatSync(fd);
-      if (!info.isFile() || size + info.size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits or is non-regular: ${base}`);
-      bytes = readFileSync(fd);
-    } finally { closeSync(fd); }
-    if (size + bytes.length > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${base}`);
+    const bytes = readBounded(path, 16 * 1024 * 1024 - size);
     const mimeType = mime[extname(path).toLowerCase()];
     const fileUri = `skill://${dir.name}/${relative(base, path).split(sep).map(encodeURIComponent).join('/')}`;
     const textual = mimeType.startsWith('text/') || ['application/json', 'application/yaml', 'image/svg+xml'].includes(mimeType);

@@ -117,7 +117,11 @@ export async function radioReply(
   replyToMessageId: number,
   readTrack: () => Promise<RadioTrack | null> = () => {
     const hub = env.HUB_SERVICE;
-    return hub ? readRadioTrack((input, init) => hub.fetch(String(input), init), 800) : Promise.resolve(null);
+    if (!hub) {
+      console.warn("Radio metadata: HUB_SERVICE binding missing");
+      return Promise.resolve(null);
+    }
+    return readRadioTrack((input, init) => hub.fetch(String(input), init), 800);
   },
   chatType = "private",
 ): Promise<TelegramReply> {

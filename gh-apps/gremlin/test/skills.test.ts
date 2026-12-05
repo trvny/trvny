@@ -8,9 +8,11 @@ import { entries, files } from '../.cache/mcp-skills.ts';
 test('native skill manifest matches every canonical resource byte', async () => {
   const surface = withMcpSkills({
     serverInfo: {}, instructions: '', tools: () => [], hasTool: () => false,
-    async callTool() { throw new Error('unexpected operation'); },
+    callTool() { return Promise.reject(new Error('unexpected operation')); },
   }, 'gremlin_skill', entries, files);
-  const rpc = (method: string, args?: unknown) => surface.skills!.rpc(method, args);
+  const skills = surface.skills;
+  assert.ok(skills);
+  const rpc = (method: string, args?: unknown) => skills.rpc(method, args);
   assert.deepEqual(rpc('skills/list')?.result, { resultType: 'complete', ttlMs: 300_000, cacheScope: 'private', skills: entries });
   assert.equal(entries.length, 1);
   const skill = entries[0];
@@ -20,15 +22,17 @@ test('native skill manifest matches every canonical resource byte', async () => 
   for (const r of skill.resources) {
     const file = (rpc('resources/read', { uri: r.uri })?.result as { contents: { text: string }[] }).contents[0];
     const bytes = Buffer.from(file.text);
-    assert.deepEqual(bytes, readFileSync(new URL('../plugin/skills/' + r.uri.slice(8), import.meta.url)));
+    assert.deepEqual(bytes, readFileSync(new URL(`../plugin/skills/${r.uri.slice(8)}`, import.meta.url)));
     assert.equal(bytes.length, r.size);
-    assert.equal('sha256:' + createHash('sha256').update(bytes).digest('hex'), r.digest);
+    assert.equal(`sha256:${createHash('sha256').update(bytes).digest('hex')}`, r.digest);
   }
   for (const bad of [null, [], 1, 'bad', { cursor: 'bad' }]) assert.equal((rpc('skills/list', bad)?.error as { code: number }).code, -32602);
   assert.equal((rpc('resources/read', { uri: 'skill://gremlin/../private' })?.error as { code: number }).code, -32602);
   const fallback = await surface.callTool('gremlin_skill', { uri: skill.uri });
-  assert.deepEqual(fallback.content, [{ type: 'text', text: files.find(file => file.uri === skill.uri)!.text }]);
-  assert.equal(fallback.structuredContent, undefined);
+  const primary = files.find(file => file.uri === skill.uri);
+  assert.ok(primary);
+  assert.deepEqual(fallback.content, [{ type: 'text', text: primary.text }]);
+  assert.ok(!Object.hasOwn(fallback, 'structuredContent'));
   const catalog = await surface.callTool('gremlin_skill', {});
   assert.ok(JSON.stringify(catalog).length < 512);
   await assert.rejects(surface.callTool('gremlin_skill', { uri: 'file:///etc/passwd' }));

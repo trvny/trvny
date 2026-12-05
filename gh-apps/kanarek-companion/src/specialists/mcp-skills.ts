@@ -20,7 +20,7 @@ export function withMcpSkills(surface: McpSurface, name: string, entries: SkillE
     tools: () => [...surface.tools(), descriptor],
     hasTool: tool => tool === name || surface.hasTool(tool),
     async callTool(tool, args) {
-      if (tool !== name) return surface.callTool(tool, args);
+      if (tool !== name) return await surface.callTool(tool, args);
       const params = args === undefined ? {} : args;
       if (!isObject(params) || Object.keys(params).some(key => key !== 'uri') || ('uri' in params && typeof params.uri !== 'string')) throw new InvalidToolArgumentsError('uri');
       if (params.uri === undefined) {

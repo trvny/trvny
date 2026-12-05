@@ -68,8 +68,8 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
   const skillUri = 'skill://gremlin/SKILL.md';
   const native = await rpc('skills/list');
   assert.ok(native.result);
-  assert.equal((await rpc('skills/get', { uri: skillUri })).error, undefined);
-  assert.equal((await rpc('resources/read', { uri: skillUri })).error, undefined);
+  assert.ok(!(await rpc('skills/get', { uri: skillUri })).error);
+  assert.ok(!(await rpc('resources/read', { uri: skillUri })).error);
   assert.equal((await rpc('tools/call', { name: 'gremlin_skill', arguments: { uri: skillUri } })).result?.isError, false);
   assert.equal((await rpc('resources/read', { uri: 'file:///etc/passwd' })).error?.code, -32602);
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { feedseekBinding, noPublicFetch } from './support/feedseek-binding.ts';
 
 import {
   handleSpecialistMcp as handleSpecialistMcpGw,
@@ -184,9 +185,9 @@ test('MCP Feedseek call stays a fixed read-only remote MCP bridge', async () => 
   };
   const response = await handleSpecialistMcp(
     rpcRequest(body, 'tools/call', 'feedseek_recent'),
-    { FEEDSEEK_SERVICE: { fetch: fetcher } },
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    () => { throw new Error('Public fetch forbidden'); },
+    noPublicFetch,
   );
   assert.ok(response);
   const payload = await response.json() as {
@@ -297,7 +298,7 @@ test('scoped MCP dispatches selected Feedseek and rejects unselected tools', asy
     params: { name: 'feedseek_recent', arguments: { limit: 1 } },
   }, 'tools/call', 'feedseek_recent');
   const permitted = await handleMcp(
-    selected, loopbackGateway(selected, invoke), selectedSpecialistSurface({ FEEDSEEK_SERVICE: { fetch: fetcher } }, fetcher, ['feedseek_recent']),
+    selected, loopbackGateway(selected, invoke), selectedSpecialistSurface(feedseekBinding(fetcher), noPublicFetch, ['feedseek_recent']),
   );
   assert.ok(permitted);
   const result = await permitted.json() as {
@@ -313,7 +314,7 @@ test('scoped MCP dispatches selected Feedseek and rejects unselected tools', asy
     params: { name: 'feedseek_search', arguments: { query: 'test' } },
   }, 'tools/call', 'feedseek_search');
   const denied = await handleMcp(
-    unselected, loopbackGateway(unselected, invoke), selectedSpecialistSurface({ FEEDSEEK_SERVICE: { fetch: fetcher } }, fetcher, ['feedseek_recent']),
+    unselected, loopbackGateway(unselected, invoke), selectedSpecialistSurface(feedseekBinding(fetcher), noPublicFetch, ['feedseek_recent']),
   );
   assert.ok(denied);
   const failure = await denied.json() as { error: { code: number; message: string } };

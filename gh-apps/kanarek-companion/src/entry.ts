@@ -36,6 +36,7 @@ import {
 } from './operator/gremlin-router.ts';
 import type { Route } from './route.ts';
 import { isObject, type JsonObject } from './tools/common.ts';
+import type { SpecialistToolEnv } from './tools/registry.ts';
 import { GithubActionError, githubGateway } from './gptomek/github-gateway.ts';
 import { authorizeOperator } from './action-auth.ts';
 import { json } from './json-response.ts';
@@ -57,11 +58,8 @@ interface WorkerVersionMetadataLike {
   timestamp?: string;
 }
 
-export type GatewayEnv = OperatorEnv & ReviewServiceEnv & AnchorStorageEnv & {
+export type GatewayEnv = OperatorEnv & ReviewServiceEnv & AnchorStorageEnv & SpecialistToolEnv & {
   CF_VERSION_METADATA?: WorkerVersionMetadataLike;
-  CONTEXT7_API_KEY?: string;
-  ENGRAM_API_KEY?: string;
-  FEEDSEEK_SERVICE?: { fetch: typeof fetch };
 };
 
 const RUNTIME_ROLE = 'shared-automation-worker';

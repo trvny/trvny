@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { feedseekBinding, noPublicFetch } from './support/feedseek-binding.ts';
 
 import { addFeedseekOpenApi, handleFeedseekAction as handleFeedseekActionGw } from '../src/specialists/feedseek-actions.ts';
 import { loopbackGateway } from './support/loopback-gateway.ts';
@@ -88,9 +89,9 @@ test('Feedseek recent delegates only to the fixed remote MCP endpoint', async ()
       limit: 10,
       since: '2026-09-06T00:00:00Z',
     }),
-    { FEEDSEEK_SERVICE: { fetch: fetcher } },
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    () => { throw new Error('Public fetch forbidden'); },
+    noPublicFetch,
   );
   assert.ok(response);
   assert.equal(response.status, 200);
@@ -117,9 +118,9 @@ test('Feedseek fetch keeps opaque ids and external text bounded behind the provi
 
   const response = await handleFeedseekAction(
     request('/gpt-actions/feedseek/fetch', { id: 'opaque:feed:entry' }),
-    { FEEDSEEK_SERVICE: { fetch: fetcher } },
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    () => { throw new Error('Public fetch forbidden'); },
+    noPublicFetch,
   );
   assert.ok(response);
   assert.deepEqual(await response.json(), {
@@ -143,9 +144,9 @@ test('Feedseek reads a streamed result with an unrelated event before it', async
   ].join('\r\n'), { headers: { 'content-type': 'text/event-stream' } });
   const response = await handleFeedseekAction(
     request('/gpt-actions/feedseek/recent', {}),
-    { FEEDSEEK_SERVICE: { fetch: fetcher } },
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    () => { throw new Error('Public fetch forbidden'); },
+    noPublicFetch,
   );
   assert.ok(response);
   assert.deepEqual(await response.json(), { ok: true, count: 0, entries: [] });
@@ -172,7 +173,7 @@ test('Feedseek fails closed without a service binding', async () => {
     request('/gpt-actions/feedseek/recent', {}),
     {},
     authorizedInvoke(),
-    () => { throw new Error('Public fetch forbidden'); },
+    noPublicFetch,
   );
   assert.ok(response);
   assert.equal(response.status, 503);

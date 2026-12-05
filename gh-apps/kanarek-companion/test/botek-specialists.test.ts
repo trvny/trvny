@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { feedseekBinding, noPublicFetch } from './support/feedseek-binding.ts';
 
 import {
   botekEngramSearch,
@@ -120,14 +121,14 @@ test('Botek Feedseek recent reuses the canonical bounded feed adapter', async ()
   };
 
   const result = await botekFeedseekRecent(
-    { FEEDSEEK_SERVICE: { fetch: fetcher } },
+    feedseekBinding(fetcher),
     {
       query: 'OpenAI',
       sources: ['tech'],
       limit: 7,
       since: '2026-09-18T18:00:00Z',
     },
-    () => { throw new Error('Public fetch forbidden'); },
+    noPublicFetch,
   );
 
   assert.equal(result.ok, true);

@@ -17,7 +17,7 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
     if (request.url === 'https://api.github.com/user/installations?per_page=100') {
       return Response.json({ total_count: 1, installations: [{ id: 1, app_id: 4524407 }] });
     }
-    assert.equal(request.url, 'https://rss.bartek.lol/mcp');
+    assert.equal(request.url, 'https://feedseek.internal/mcp');
     feedseekCalls += 1;
     const body = await request.json() as { params: { name: string; arguments: { limit: number } } };
     assert.equal(body.params.name, 'recent');
@@ -44,7 +44,7 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
         'mcp-protocol-version': '2026-07-28',
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    }), {} as never, invoke, fetcher);
+    }), { FEEDSEEK_SERVICE: { fetch: fetcher } } as never, invoke, fetcher);
     assert.ok(response);
     assert.equal(response.status, 200);
     return await response.json() as {

@@ -61,6 +61,7 @@ export type GatewayEnv = OperatorEnv & ReviewServiceEnv & AnchorStorageEnv & {
   CF_VERSION_METADATA?: WorkerVersionMetadataLike;
   CONTEXT7_API_KEY?: string;
   ENGRAM_API_KEY?: string;
+  FEEDSEEK_SERVICE?: { fetch: typeof fetch };
 };
 
 const RUNTIME_ROLE = 'shared-automation-worker';

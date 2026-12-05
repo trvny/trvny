@@ -17,6 +17,7 @@
     }
   ],
   "services": [
+    { "binding": "FEEDSEEK_SERVICE", "service": "feeds-proxy" },
     {
       "binding": "GPTOMEK_SIGNER",
       "service": "automation",

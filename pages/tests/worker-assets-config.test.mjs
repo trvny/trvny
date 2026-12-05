@@ -21,6 +21,8 @@ test('hub Worker preserves Pages route precedence', () => {
   assert.equal(config.observability.logs.enabled, true);
   assert.equal(config.observability.logs.invocation_logs, false);
   assert.equal(config.observability.logs.persist, true);
+  assert.equal(config.observability.traces.enabled, false);
+  assert.equal(config.observability.traces.persist, false);
   assert.deepEqual(config.assets.run_worker_first, [...routes.include, ...routes.exclude.map(path => '!' + path)]);
   assert.equal(config.assets.binding, 'ASSETS');
   assert.equal(config.assets.not_found_handling, '404-page');

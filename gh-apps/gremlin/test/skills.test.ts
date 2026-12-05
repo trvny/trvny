@@ -38,3 +38,16 @@ test('native skill manifest matches every canonical resource byte', async () => 
   assert.ok(JSON.stringify(catalog).length < 512);
   await assert.rejects(surface.callTool('gremlin_skill', { uri: 'file:///etc/passwd' }));
 });
+
+test('binary resource fallback preserves exact resource content', async () => {
+  const file = { uri: 'skill://test/asset.png', mimeType: 'image/png', blob: 'AP8B' };
+  const surface = withMcpSkills({
+    serverInfo: {}, instructions: '', tools: () => [], hasTool: () => false,
+    callTool() { return Promise.reject(new Error('unexpected operation')); },
+  }, 'gremlin_skill', [], [file]);
+  const result = await surface.callTool('gremlin_skill', { uri: file.uri });
+  assert.deepEqual(result.content, [{ type: 'resource', resource: file }]);
+  assert.deepEqual(surface.skills?.rpc('resources/read', { uri: file.uri })?.result, {
+    resultType: 'complete', ttlMs: 300_000, cacheScope: 'private', contents: [file],
+  });
+});

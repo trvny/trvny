@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { load, JSON_SCHEMA } from 'js-yaml';
 
@@ -34,7 +34,9 @@ for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.na
   let size = 0;
   let frontmatter = null;
   for (const path of walk(base)) {
+    if (resources.length >= 512 || size + statSync(path).size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${base}`);
     const bytes = readFileSync(path);
+    if (size + bytes.length > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${base}`);
     const mimeType = mime[extname(path).toLowerCase()];
     const fileUri = `skill://${dir.name}/${relative(base, path).split(sep).map(encodeURIComponent).join('/')}`;
     const textual = mimeType.startsWith('text/') || ['application/json', 'application/yaml', 'image/svg+xml'].includes(mimeType);
@@ -42,7 +44,11 @@ for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.na
     if (fileUri === uri) {
       const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
       if (!match || bytes.length > 4096) throw new Error(`Invalid or oversized skill: ${path}`);
-      frontmatter = load(match[1], { schema: JSON_SCHEMA });
+      try {
+        frontmatter = load(match[1], { schema: JSON_SCHEMA });
+      } catch (error) {
+        throw new Error(`Invalid skill frontmatter YAML: ${path}`, { cause: error });
+      }
       if (frontmatter?.name !== dir.name || typeof frontmatter.description !== 'string' || !frontmatter.description.trim() || frontmatter.description.length > 1024) throw new Error(`Invalid skill frontmatter: ${path}`);
     }
     resources.push({ uri: fileUri, digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`, size: bytes.length });

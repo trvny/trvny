@@ -95,7 +95,7 @@ Context7 aliases and four overlapping Feedseek Action aliases are no longer
 advertised. Context7 and routine GitHub/Cloudflare operations use their own
 connected apps. The legacy Action implementations remain untouched.
 
-Together with 18 guarded operators, the plugin advertises **21 MCP tools**.
+With 18 guarded operators and the read-only skill fallback, the MCP advertises **22 tools**.
 Engram's wrong-provider adapter remains excluded, and Anchor stays separate.
 
 ### Anchor storage
@@ -181,7 +181,7 @@ unchanged. Before removing backend adapters, verify remaining non-plugin clients
 
 ## Acceptance gates
 
-1. The standalone Gremlin MCP advertises exactly **21 names**: 18 guarded
+1. The standalone Gremlin MCP advertises exactly **22 names**: one skill fallback, 18 guarded
    operators and three Feedseek specialists. No removed GitHub, Cloudflare,
    Context7 or wrong-provider Engram wrapper is callable through its MCP.
 2. MCP authentication fails closed before tool execution.

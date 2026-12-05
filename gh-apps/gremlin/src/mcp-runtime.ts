@@ -59,9 +59,13 @@ function gremlinOperatorOpenApi(origin: string): JsonObject {
   );
 }
 
-export function gremlinMcpManifest(origin: string): JsonObject {
-  const manifest = scopedMcpManifest(operatorToolNames(gremlinOperatorOpenApi(origin)), GREMLIN_SPECIALIST_TOOL_NAMES);
+function manifestForOpenApi(openApi: JsonObject): JsonObject {
+  const manifest = scopedMcpManifest(operatorToolNames(openApi), GREMLIN_SPECIALIST_TOOL_NAMES);
   return { ...manifest, toolNames: [...manifest.toolNames as string[], SKILL_TOOL].sort(), skillToolNames: [SKILL_TOOL] };
+}
+
+export function gremlinMcpManifest(origin: string): JsonObject {
+  return manifestForOpenApi(gremlinOperatorOpenApi(origin));
 }
 
 export async function gremlinGatewayManifest(
@@ -72,7 +76,7 @@ export async function gremlinGatewayManifest(
   return {
     ...await gatewayManifest(openApi, metadata),
     service: 'gremlin',
-    mcp: gremlinMcpManifest(origin),
+    mcp: manifestForOpenApi(openApi),
   };
 }
 

@@ -199,6 +199,7 @@ export type Env = {
   AI?: AiBinding;
   CF_VERSION_METADATA?: { id?: string; tag?: string; timestamp?: string };
   KANAREK_COMPANION: FetcherBinding;
+  HUB_SERVICE?: FetcherBinding;
   BOTEK_SPECIALISTS?: BotekSpecialistBinding;
   PET_DISPATCHER?: PetDispatcherBinding;
   TELEGRAM_UPDATES: QueueBinding<TelegramUpdate>;

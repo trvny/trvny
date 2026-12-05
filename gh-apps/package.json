@@ -11,5 +11,8 @@
   "scripts": {
     "check": "npm run check --workspaces --if-present",
     "dedupe": "npm dedupe --package-lock-only --ignore-scripts --no-audit --no-fund"
+  },
+  "devDependencies": {
+    "js-yaml": "5.5.0"
   }
 }

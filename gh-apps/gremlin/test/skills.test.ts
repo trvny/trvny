@@ -34,7 +34,7 @@ test('native skill manifest matches every canonical resource byte', async () => 
   assert.deepEqual(fallback.content, [{ type: 'text', text: primary.text }]);
   assert.ok(!Object.hasOwn(fallback, 'structuredContent'));
   const catalog = await surface.callTool('gremlin_skill', {});
-  assert.deepEqual(catalog.content, [{ type: 'text', text: JSON.stringify([{ uri: skill.uri, ...skill.frontmatter }]) }]);
+  assert.deepEqual(catalog.content, [{ type: 'text', text: JSON.stringify([{ uri: skill.uri, name: skill.frontmatter.name, description: skill.frontmatter.description }]) }]);
   assert.ok(JSON.stringify(catalog).length < 512);
   await assert.rejects(surface.callTool('gremlin_skill', { uri: 'file:///etc/passwd' }));
 });

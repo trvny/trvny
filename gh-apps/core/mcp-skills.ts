@@ -12,8 +12,8 @@ export interface McpSurface {
 
 export class InvalidToolArgumentsError extends Error {}
 
-type SkillFile = { uri: string; mimeType: string; text: string };
-type SkillEntry = { uri: string; frontmatter: { name: string; description: string }; resources: { uri: string; digest: string; size: number }[] };
+type SkillFile = { uri: string; mimeType: string } & ({ text: string; blob?: never } | { text?: never; blob: string });
+type SkillEntry = { uri: string; frontmatter: { name: string; description: string; [key: string]: unknown }; resources: { uri: string; digest: string; size: number }[] };
 const cache = { resultType: 'complete', ttlMs: 300_000, cacheScope: 'private' };
 
 export function withMcpSkills(surface: McpSurface, name: string, entries: SkillEntry[], files: SkillFile[]): McpSurface {
@@ -35,12 +35,12 @@ export function withMcpSkills(surface: McpSurface, name: string, entries: SkillE
       const params = args === undefined ? {} : args;
       if (!isObject(params) || Object.keys(params).some(key => key !== 'uri') || ('uri' in params && typeof params.uri !== 'string')) throw new InvalidToolArgumentsError('uri');
       if (params.uri === undefined) {
-        const catalog = entries.map(({ uri, frontmatter }) => ({ uri, ...frontmatter }));
+        const catalog = entries.map(({ uri, frontmatter }) => ({ uri, name: frontmatter.name, description: frontmatter.description }));
         return { content: [{ type: 'text', text: JSON.stringify(catalog) }], isError: false };
       }
       const file = byUri.get(params.uri as string);
       if (!file) throw new InvalidToolArgumentsError('uri');
-      return { content: [{ type: 'text', text: file.text }], isError: false };
+      return { content: [file.text !== undefined ? { type: 'text', text: file.text } : { type: 'resource', resource: file }], isError: false };
     },
     skills: {
       rpc(method, args) {

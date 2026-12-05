@@ -2,7 +2,7 @@
 
 [![Consumer CI](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Dependency-free modules shared by **two or more** Workers under `gh-apps/`. Import relatively; no package, independent build or app-to-app `src/` imports. Each consumer runs its own `npm run check`.
+Dependency-free runtime modules shared by **two or more** Workers under `gh-apps/`. Import relatively; no package, independent build or app-to-app `src/` imports. Each consumer runs its own `npm run check`.
 
 | Module | Consumers / contract |
 | --- | --- |
@@ -13,7 +13,8 @@ Dependency-free modules shared by **two or more** Workers under `gh-apps/`. Impo
 | `review-cooldown-store.ts` | Companion Durable Object; Review tests |
 | `worker-deploy.mjs` | Companion and Reactor Workers Builds: newest-main fence, activation, verification, rollback |
 | `deploy-lock.mjs` | Shared D1 `deploy-locks` lease (15 min TTL), used by deploy and credential sync |
-| `mcp-skills.ts`, `build-mcp-skills.mjs` | Shared MCP surface contract; native skill delivery and build-time manifest generation. Canonical skills stay with consumer. |
+| `mcp-skills.ts` | Gremlin and Companion MCP surface contract; native skill delivery. |
+| `build-mcp-skills.mjs` | Gremlin; planned second consumer: Status MCP. Build-only YAML dependency; bounded scripts/assets; canonical files stay with consumer. |
 
 ## Change rules
 

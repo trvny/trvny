@@ -24,7 +24,7 @@ surface builders and guarded Action handlers.
 
 ### Skills over MCP
 
-Canonical source: `plugin/skills/gremlin/`. Build packages exact bytes and SHA-256 manifests; no runtime GitHub fetch. `skills/list`, `skills/get`, `resources/read` behind existing OAuth/operator authorization. Hosts without native support: `gremlin_skill` (omit URI for compact catalog; read `skill://gremlin/SKILL.md`). References on demand. Plugin remains an optional compatibility adapter.
+Canonical source: `plugin/skills/gremlin/`. `../core/build-mcp-skills.mjs`: exact bytes and SHA-256 manifests; no runtime GitHub fetch. `skills/list`, `skills/get`, `resources/read` behind existing OAuth/operator authorization. Hosts without native support: `gremlin_skill` (omit URI for compact catalog; read `skill://gremlin/SKILL.md`). References on demand. Plugin remains an optional compatibility adapter.
 
 ### MCP OAuth 2.1 cutover
 

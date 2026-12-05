@@ -1,22 +1,33 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, sep } from 'node:path';
+import { load, JSON_SCHEMA } from 'js-yaml';
 
 const [root, output] = process.argv.slice(2);
 if (!root || !output) throw new Error('Usage: build-mcp-skills <skills-root> <output>');
-const mime = { '.md': 'text/markdown', '.json': 'application/json', '.yaml': 'application/yaml', '.yml': 'application/yaml', '.txt': 'text/plain' };
+const mime = {
+  '.md': 'text/markdown', '.json': 'application/json', '.yaml': 'application/yaml', '.yml': 'application/yaml',
+  '.txt': 'text/plain', '.csv': 'text/csv', '.html': 'text/html', '.css': 'text/css',
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.ts': 'text/plain', '.py': 'text/x-python', '.sh': 'text/x-shellscript',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.pdf': 'application/pdf', '.woff2': 'font/woff2',
+};
+function unsafeName(name) {
+  return name.startsWith('.') || /^(?:credentials?|secrets?|id_rsa|id_ed25519)(?:\.|$)/i.test(name)
+    || /\.(?:pem|key|p12|pfx|crt|cer|jks|keystore|pyc)$/i.test(name);
+}
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en')).flatMap(entry => {
     const path = join(dir, entry.name);
-    if (entry.name.startsWith('.') || /^(?:credentials?|secrets?|id_rsa|id_ed25519)(?:\.|$)/i.test(entry.name)) throw new Error(`Unsafe skill entry: ${path}`);
+    if (unsafeName(entry.name)) throw new Error(`Unsafe skill entry: ${path}`);
     if (entry.isDirectory()) return walk(path);
-    if (!entry.isFile() || !Object.hasOwn(mime, extname(path))) throw new Error(`Unsupported skill entry: ${path}`);
+    if (!entry.isFile() || !Object.hasOwn(mime, extname(path).toLowerCase())) throw new Error(`Unsupported skill entry: ${path}`);
     return [path];
   });
 }
 const entries = [], files = [];
 for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
-  if (!dir.isDirectory() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dir.name)) throw new Error(`Invalid skill root: ${dir.name}`);
+  if (!dir.isDirectory() || unsafeName(dir.name) || dir.name.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dir.name)) throw new Error(`Invalid skill root: ${dir.name}`);
   const base = join(root, dir.name);
   const uri = `skill://${dir.name}/SKILL.md`;
   const resources = [];
@@ -24,21 +35,24 @@ for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.na
   let frontmatter = null;
   for (const path of walk(base)) {
     const bytes = readFileSync(path);
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    const mimeType = mime[extname(path).toLowerCase()];
     const fileUri = `skill://${dir.name}/${relative(base, path).split(sep).map(encodeURIComponent).join('/')}`;
+    const textual = mimeType.startsWith('text/') || ['application/json', 'application/yaml', 'image/svg+xml'].includes(mimeType);
+    const text = textual ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) : null;
     if (fileUri === uri) {
-      // Restricted flat YAML profile; fail closed on richer frontmatter.
-      const match = /^---\r?\nname: ([a-z0-9-]+)\r?\ndescription: ([A-Za-z0-9][^\r\n:#]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-      if (!match || match[1] !== dir.name || bytes.length > 4096) throw new Error(`Invalid or oversized skill frontmatter: ${path}`);
-      frontmatter = { name: match[1], description: match[2] };
+      const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+      if (!match || bytes.length > 4096) throw new Error(`Invalid or oversized skill: ${path}`);
+      frontmatter = load(match[1], { schema: JSON_SCHEMA });
+      if (frontmatter?.name !== dir.name || typeof frontmatter.description !== 'string' || !frontmatter.description.trim() || frontmatter.description.length > 1024) throw new Error(`Invalid skill frontmatter: ${path}`);
     }
     resources.push({ uri: fileUri, digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`, size: bytes.length });
-    files.push({ uri: fileUri, mimeType: mime[extname(path)], text });
+    files.push({ uri: fileUri, mimeType, ...(text !== null ? { text } : { blob: bytes.toString('base64') }) });
     size += bytes.length;
   }
   if (!frontmatter || resources.length > 512 || size > 16 * 1024 * 1024) throw new Error(`Invalid skill manifest: ${base}`);
   entries.push({ uri, frontmatter, resources });
 }
+if (!entries.length) throw new Error(`No skills found under: ${root}`);
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, `export const entries = ${JSON.stringify(entries)};\nexport const files = ${JSON.stringify(files)};\n`);
 process.stdout.write(`MCP skills: ${entries.length}, files: ${files.length}, manifest bytes: ${Buffer.byteLength(JSON.stringify(entries))}\n`);

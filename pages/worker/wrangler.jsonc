@@ -5,11 +5,13 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": {
+    "enabled": true,
+    "redact_query_string": true,
     "logs": {
-      "enabled": false,
-      "head_sampling_rate": 0.1,
+      "enabled": true,
+      "head_sampling_rate": 0.01,
       "invocation_logs": false,
-      "persist": false
+      "persist": true
     },
     "traces": {
       "enabled": false,

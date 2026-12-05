@@ -15,6 +15,12 @@ test('hub Worker preserves Pages route precedence', () => {
   assert.ok(config.compatibility_flags.includes('nodejs_compat'));
   assert.equal(config.workers_dev, true);
   assert.equal(config.preview_urls, false);
+  assert.equal(config.observability.enabled, true);
+  assert.equal(config.observability.redact_query_string, true);
+  assert.equal(config.observability.logs.head_sampling_rate, 0.01);
+  assert.equal(config.observability.logs.enabled, true);
+  assert.equal(config.observability.logs.invocation_logs, false);
+  assert.equal(config.observability.logs.persist, true);
   assert.deepEqual(config.assets.run_worker_first, [...routes.include, ...routes.exclude.map(path => '!' + path)]);
   assert.equal(config.assets.binding, 'ASSETS');
   assert.equal(config.assets.not_found_handling, '404-page');

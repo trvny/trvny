@@ -1,6 +1,8 @@
 import { authorizeOperator } from '../action-auth.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 import { isObject, type JsonObject } from '../tools/common.ts';
+import { InvalidToolArgumentsError, type McpSurface } from '../../../core/mcp-skills.ts';
+export { InvalidToolArgumentsError, type McpSurface } from '../../../core/mcp-skills.ts';
 
 export const MCP_PATH = '/mcp';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
@@ -15,18 +17,6 @@ interface RpcRequest {
   method?: unknown;
   params?: unknown;
 }
-
-export interface McpSurface {
-  serverInfo: JsonObject;
-  instructions: string;
-  serializeBatchToolCalls?: boolean;
-  skills?: { rpc(method: string, params: unknown): JsonObject | null };
-  tools(): JsonObject[];
-  hasTool(name: string): boolean;
-  callTool(name: string, args: unknown): Promise<JsonObject>;
-}
-
-export class InvalidToolArgumentsError extends Error {}
 
 function id(value: unknown): RpcId {
   return typeof value === 'string' || typeof value === 'number' || value === null ? value : null;

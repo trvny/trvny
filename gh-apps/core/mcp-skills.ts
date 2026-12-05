@@ -1,5 +1,16 @@
-import { isObject } from '../tools/common.ts';
-import { InvalidToolArgumentsError, type McpSurface } from './mcp-protocol.ts';
+import { isObject, type JsonObject } from './http-response.ts';
+
+export interface McpSurface {
+  serverInfo: JsonObject;
+  instructions: string;
+  serializeBatchToolCalls?: boolean;
+  skills?: { rpc(method: string, params: unknown): JsonObject | null };
+  tools(): JsonObject[];
+  hasTool(name: string): boolean;
+  callTool(name: string, args: unknown): Promise<JsonObject>;
+}
+
+export class InvalidToolArgumentsError extends Error {}
 
 type SkillFile = { uri: string; mimeType: string; text: string };
 type SkillEntry = { uri: string; frontmatter: { name: string; description: string }; resources: { uri: string; digest: string; size: number }[] };

@@ -13,6 +13,7 @@ Dependency-free modules shared by **two or more** Workers under `gh-apps/`. Impo
 | `review-cooldown-store.ts` | Companion Durable Object; Review tests |
 | `worker-deploy.mjs` | Companion and Reactor Workers Builds: newest-main fence, activation, verification, rollback |
 | `deploy-lock.mjs` | Shared D1 `deploy-locks` lease (15 min TTL), used by deploy and credential sync |
+| `mcp-skills.ts`, `build-mcp-skills.mjs` | Shared MCP surface contract; native skill delivery and build-time manifest generation. Canonical skills stay with consumer. |
 
 ## Change rules
 

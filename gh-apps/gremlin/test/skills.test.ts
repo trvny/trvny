@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { withMcpSkills } from 'kanarek-companion/runtime';
+import { withMcpSkills } from '../../core/mcp-skills.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
 
 test('native skill manifest matches every canonical resource byte', async () => {
@@ -34,6 +34,7 @@ test('native skill manifest matches every canonical resource byte', async () => 
   assert.deepEqual(fallback.content, [{ type: 'text', text: primary.text }]);
   assert.ok(!Object.hasOwn(fallback, 'structuredContent'));
   const catalog = await surface.callTool('gremlin_skill', {});
+  assert.deepEqual(catalog.content, [{ type: 'text', text: JSON.stringify([{ uri: skill.uri, ...skill.frontmatter }]) }]);
   assert.ok(JSON.stringify(catalog).length < 512);
   await assert.rejects(surface.callTool('gremlin_skill', { uri: 'file:///etc/passwd' }));
 });

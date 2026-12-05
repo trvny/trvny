@@ -4,7 +4,6 @@ import {
   gatewayManifest,
   githubGateway,
   handleMcp,
-  withMcpSkills,
   scopedMcpManifest,
   scopedRuntimeOpenApi,
   selectedSpecialistSurface,
@@ -15,6 +14,7 @@ import {
 } from 'kanarek-companion/runtime';
 import { operatorSurface, operatorToolNames } from './operator-mcp-surface.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
+import { withMcpSkills } from '../../core/mcp-skills.ts';
 
 const SKILL_TOOL = 'gremlin_skill';
 const INSTRUCTIONS = 'Guarded GPTomek workflows and Feedseek. Load gremlin skill; fallback: gremlin_skill. Use direct provider apps for ordinary calls.';

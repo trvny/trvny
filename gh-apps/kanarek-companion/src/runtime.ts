@@ -76,6 +76,7 @@ export {
   MCP_PROTOCOL_VERSION,
   type McpSurface,
 } from './specialists/mcp-protocol.ts';
+export { withMcpSkills } from './specialists/mcp-skills.ts';
 export { isObject };
 export type { ActionInvoke } from './action-auth.ts';
 export type { JsonObject } from './tools/common.ts';

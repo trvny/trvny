@@ -20,6 +20,7 @@ export interface McpSurface {
   serverInfo: JsonObject;
   instructions: string;
   serializeBatchToolCalls?: boolean;
+  skills?: { rpc(method: string, params: unknown): JsonObject | null };
   tools(): JsonObject[];
   hasTool(name: string): boolean;
   callTool(name: string, args: unknown): Promise<JsonObject>;
@@ -77,16 +78,21 @@ function complete(version: string, result: JsonObject): JsonObject {
   return isCurrent(version) ? { resultType: 'complete', ...result } : result;
 }
 
+function capabilities(surface: McpSurface): JsonObject {
+  return { tools: { listChanged: false }, ...(surface.skills ? { resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } } : {}) };
+}
+
 function discoverResult(surface: McpSurface): JsonObject {
   return {
     resultType: 'complete',
     supportedVersions: [MCP_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
-    capabilities: { tools: { listChanged: false } },
+    capabilities: capabilities(surface),
     _meta: {
       'io.modelcontextprotocol/serverInfo': surface.serverInfo,
     },
     ttlMs: 300_000,
     cacheScope: 'private',
+    ...(surface.skills ? { instructions: surface.instructions } : {}),
   };
 }
 
@@ -94,7 +100,7 @@ function initializeResult(version: string, surface: McpSurface): JsonObject {
   const negotiated = version === LEGACY_PROTOCOL_VERSION ? version : MCP_PROTOCOL_VERSION;
   return {
     protocolVersion: negotiated,
-    capabilities: { tools: { listChanged: false } },
+    capabilities: capabilities(surface),
     serverInfo: surface.serverInfo,
     instructions: surface.instructions,
   };
@@ -114,6 +120,10 @@ function mirroredHeaderMismatch(request: Request, rpc: RpcRequest): string | nul
   if (rpc.method === 'tools/call' && isObject(rpc.params) && typeof rpc.params.name === 'string') {
     const name = request.headers.get('mcp-name');
     if (name && name !== rpc.params.name) return 'mcp_name_header_mismatch';
+  }
+  if (rpc.method === 'resources/read' && isObject(rpc.params)) {
+    const name = request.headers.get('mcp-name');
+    if (name && name !== rpc.params.uri) return 'mcp_name_header_mismatch';
   }
   return null;
 }
@@ -162,8 +172,11 @@ async function handleRpc(
         return rpcError(requestId, -32603, 'Internal error');
       }
     }
-    default:
+    default: {
+      const skill = surface.skills?.rpc(rpc.method, rpc.params);
+      if (skill) return { jsonrpc: '2.0', id: requestId, ...skill };
       return rpcError(requestId, -32601, 'Method not found');
+    }
   }
 }
 

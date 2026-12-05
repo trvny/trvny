@@ -1,4 +1,4 @@
-import { isObject, type JsonObject } from '../tools/common.ts';
+import { isObject } from '../tools/common.ts';
 import { InvalidToolArgumentsError, type McpSurface } from './mcp-protocol.ts';
 
 type SkillFile = { uri: string; mimeType: string; text: string };

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { withMcpSkills } from 'kanarek-companion/runtime';
+import { entries, files } from '../.cache/mcp-skills.ts';
+
+test('native skill manifest matches every canonical resource byte', async () => {
+  const surface = withMcpSkills({
+    serverInfo: {}, instructions: '', tools: () => [], hasTool: () => false,
+    async callTool() { throw new Error('unexpected operation'); },
+  }, 'gremlin_skill', entries, files);
+  const rpc = (method: string, args?: unknown) => surface.skills!.rpc(method, args);
+  assert.deepEqual(rpc('skills/list')?.result, { resultType: 'complete', ttlMs: 300_000, cacheScope: 'private', skills: entries });
+  assert.equal(entries.length, 1);
+  const skill = entries[0];
+  assert.deepEqual(rpc('skills/get', { uri: skill.uri })?.result, { resultType: 'complete', ttlMs: 300_000, cacheScope: 'private', skill });
+  const resources = (rpc('resources/list')?.result as { resources: { uri: string }[] }).resources;
+  assert.deepEqual(resources.map(r => r.uri).sort(), skill.resources.map(r => r.uri).sort());
+  for (const r of skill.resources) {
+    const file = (rpc('resources/read', { uri: r.uri })?.result as { contents: { text: string }[] }).contents[0];
+    const bytes = Buffer.from(file.text);
+    assert.deepEqual(bytes, readFileSync(new URL('../plugin/skills/' + r.uri.slice(8), import.meta.url)));
+    assert.equal(bytes.length, r.size);
+    assert.equal('sha256:' + createHash('sha256').update(bytes).digest('hex'), r.digest);
+  }
+  for (const bad of [null, [], 1, 'bad', { cursor: 'bad' }]) assert.equal((rpc('skills/list', bad)?.error as { code: number }).code, -32602);
+  assert.equal((rpc('resources/read', { uri: 'skill://gremlin/../private' })?.error as { code: number }).code, -32602);
+  const fallback = await surface.callTool('gremlin_skill', { uri: skill.uri });
+  assert.deepEqual(fallback.content, [{ type: 'text', text: files.find(file => file.uri === skill.uri)!.text }]);
+  assert.equal(fallback.structuredContent, undefined);
+  const catalog = await surface.callTool('gremlin_skill', {});
+  assert.ok(JSON.stringify(catalog).length < 512);
+  await assert.rejects(surface.callTool('gremlin_skill', { uri: 'file:///etc/passwd' }));
+});

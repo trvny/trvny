@@ -55,7 +55,7 @@ test('Gremlin advertises a lean, non-overlapping MCP surface', async () => {
   assert.deepEqual(manifest.specialistToolNames, [
     'feedseek_fetch', 'feedseek_recent', 'feedseek_search',
   ]);
-  assert.equal(manifest.toolNames?.length, 21);
+  assert.equal(manifest.toolNames?.length, 22);
   assert.equal(manifest.toolNames?.includes('getDocsIndex'), false);
   assert.ok(manifest.toolNames?.includes('implementCodeChange'));
   for (const stale of [
@@ -152,7 +152,7 @@ test('Gremlin capability metadata hashes the same 18 operators it exposes', asyn
     .update([...capabilities.openApi.operationIds].sort().join('\n'))
     .digest('hex');
   assert.equal(capabilities.openApi.capabilityDigest, `sha256:${expectedDigest}`);
-  assert.equal(capabilities.mcp.toolNames.length, 21);
+  assert.equal(capabilities.mcp.toolNames.length, 22);
   for (const name of ['searchEngramMemory', 'storeEngramMemory']) {
     assert.equal(capabilities.openApi.operationIds.includes(name), false);
     assert.equal(capabilities.mcp.toolNames.includes(name), false);

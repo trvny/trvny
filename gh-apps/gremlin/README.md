@@ -22,6 +22,10 @@ composition and initialization guidance. `src/operator-mcp-surface.ts` owns
 OpenAPI-to-MCP conversion. Automation provides reusable protocol, specialist
 surface builders and guarded Action handlers.
 
+### Skills over MCP
+
+Canonical source: `plugin/skills/gremlin/`. Build packages exact bytes and SHA-256 manifests; no runtime GitHub fetch. `skills/list`, `skills/get`, `resources/read` behind existing OAuth/operator authorization. Hosts without native support: `gremlin_skill` (omit URI for compact catalog; read `skill://gremlin/SKILL.md`). References on demand. Plugin remains an optional compatibility adapter.
+
 ### MCP OAuth 2.1 cutover
 
 The production entry (`src/entry.ts`) wraps the existing guarded runtime with
@@ -58,7 +62,7 @@ Deployment prerequisites:
 4. Run `npm ci && npm run check` before promoting the Worker; inspect
    `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`,
    and the unauthenticated `/mcp` challenge. Complete the browser sign-in.
-5. Verify `tools/list` returns 21 distinct tools, test a read and a guarded
+5. Verify `tools/list` returns 22 distinct tools, test a read and a guarded
    reversible write, and exercise token refresh/revocation and unauthorized login.
    Do not retire the original GPT before these checks pass.
 
@@ -69,7 +73,7 @@ on its separately authenticated Anchor OAuth boundary.
 ### Migration status
 
 The standalone `gremlin` Worker is deployed and owns the public Gremlin
-origin. Its MCP exposes 18 guarded operators plus three Feedseek specialists. The retired Engram bridge was for a different provider than the
+origin. Its MCP exposes 18 guarded operators, three Feedseek specialists and one skill fallback. The retired Engram bridge was for a different provider than the
 user's getengram.app account. Its portable plugin source now targets
 `https://gremlin.travny.workers.dev/mcp`.
 
@@ -83,7 +87,7 @@ existing Actions may continue to use the old companion origin.
 Remaining cutover work:
 
 1. Verify the updated private plugin in a fresh ChatGPT session: authenticate
-   the standalone Gremlin MCP, confirm the 21-tool live surface, and run parity
+   the standalone Gremlin MCP, confirm the 22-tool live surface, and run parity
    tests against the legacy GPT.
 2. The existing private MechaGremlin `0.31.10` deliberately does **not** bundle
    Anchor as an app dependency. Anchor remains separately accessible in ChatGPT

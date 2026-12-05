@@ -94,7 +94,7 @@ test('Botek Engram store stamps client metadata without owning the credential', 
 
 test('Botek Feedseek recent reuses the canonical bounded feed adapter', async () => {
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://rss.bartek.lol/mcp');
     const body = JSON.parse(String(init?.body)) as {
       method?: string;
       params?: { name?: string; arguments?: Record<string, unknown> };

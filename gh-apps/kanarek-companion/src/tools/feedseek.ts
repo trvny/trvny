@@ -11,7 +11,7 @@ import {
   type JsonObject,
 } from './common.ts';
 
-const FEEDSEEK_MCP_URL = 'https://feeds.trfny.com/mcp';
+const FEEDSEEK_MCP_URL = 'https://rss.bartek.lol/mcp';
 const MCP_PROTOCOL_VERSION = '2026-07-28';
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_REQUEST_BYTES = 32_000;

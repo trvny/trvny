@@ -54,7 +54,7 @@ test('Feedseek Actions appear in OpenAPI with operator OAuth', () => {
 
 test('Feedseek recent delegates only to the fixed remote MCP endpoint', async () => {
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://rss.bartek.lol/mcp');
     const headers = new Headers(init?.headers);
     assert.equal(headers.get('mcp-protocol-version'), '2026-07-28');
     assert.equal(headers.get('mcp-method'), 'tools/call');

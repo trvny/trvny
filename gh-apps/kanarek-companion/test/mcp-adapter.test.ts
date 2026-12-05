@@ -143,7 +143,7 @@ test('MCP Context7 call executes the same bounded specialist core as Actions', a
 
 test('MCP Feedseek call stays a fixed read-only remote MCP bridge', async () => {
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://rss.bartek.lol/mcp');
     const headers = new Headers(init?.headers);
     assert.equal(headers.get('mcp-protocol-version'), '2026-07-28');
     const request = JSON.parse(String(init?.body)) as {
@@ -277,7 +277,7 @@ test('scoped MCP dispatches selected Feedseek and rejects unselected tools', asy
   let upstreamCalls = 0;
   const fetcher: typeof fetch = async (input, init) => {
     upstreamCalls += 1;
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://rss.bartek.lol/mcp');
     const body = JSON.parse(String(init?.body)) as {
       params: { name: string; arguments: { limit?: number } };
     };

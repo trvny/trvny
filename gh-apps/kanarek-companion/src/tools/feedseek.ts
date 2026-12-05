@@ -11,7 +11,7 @@ import {
   type JsonObject,
 } from './common.ts';
 
-const FEEDSEEK_MCP_URL = 'https://feeds.trfny.com/mcp';
+const FEEDSEEK_MCP_URL = 'https://feedseek.internal/mcp';
 const MCP_PROTOCOL_VERSION = '2026-07-28';
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_REQUEST_BYTES = 32_000;
@@ -112,7 +112,7 @@ function recentSince(value: unknown): string | undefined {
 
 export async function searchFeedseek(
   input: JsonObject,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch,
 ): Promise<JsonObject> {
   assertSerializedSize(input, MAX_REQUEST_BYTES);
   return callFeedseek('search', { query: optionalQuery(input.query) }, fetcher);
@@ -120,7 +120,7 @@ export async function searchFeedseek(
 
 export async function fetchFeedseekEntry(
   input: JsonObject,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch,
 ): Promise<JsonObject> {
   assertSerializedSize(input, MAX_REQUEST_BYTES);
   return callFeedseek('fetch', { id: stringValue(input.id, 'id', 2_000) }, fetcher);
@@ -128,7 +128,7 @@ export async function fetchFeedseekEntry(
 
 export async function getRecentFeedseekEntries(
   input: JsonObject,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch,
 ): Promise<JsonObject> {
   assertSerializedSize(input, MAX_REQUEST_BYTES);
   const since = recentSince(input.since);

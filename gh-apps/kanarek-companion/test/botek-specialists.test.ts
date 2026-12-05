@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { feedseekBinding, noPublicFetch } from './support/feedseek-binding.ts';
 
 import {
   botekEngramSearch,
@@ -94,7 +95,7 @@ test('Botek Engram store stamps client metadata without owning the credential', 
 
 test('Botek Feedseek recent reuses the canonical bounded feed adapter', async () => {
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://feedseek.internal/mcp');
     const body = JSON.parse(String(init?.body)) as {
       method?: string;
       params?: { name?: string; arguments?: Record<string, unknown> };
@@ -120,14 +121,14 @@ test('Botek Feedseek recent reuses the canonical bounded feed adapter', async ()
   };
 
   const result = await botekFeedseekRecent(
-    {},
+    feedseekBinding(fetcher),
     {
       query: 'OpenAI',
       sources: ['tech'],
       limit: 7,
       since: '2026-09-18T18:00:00Z',
     },
-    fetcher,
+    noPublicFetch,
   );
 
   assert.equal(result.ok, true);

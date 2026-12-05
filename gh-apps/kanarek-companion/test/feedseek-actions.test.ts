@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { feedseekBinding, noPublicFetch } from './support/feedseek-binding.ts';
 
 import { addFeedseekOpenApi, handleFeedseekAction as handleFeedseekActionGw } from '../src/specialists/feedseek-actions.ts';
 import { loopbackGateway } from './support/loopback-gateway.ts';
@@ -54,7 +55,7 @@ test('Feedseek Actions appear in OpenAPI with operator OAuth', () => {
 
 test('Feedseek recent delegates only to the fixed remote MCP endpoint', async () => {
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://feedseek.internal/mcp');
     const headers = new Headers(init?.headers);
     assert.equal(headers.get('mcp-protocol-version'), '2026-07-28');
     assert.equal(headers.get('mcp-method'), 'tools/call');
@@ -88,9 +89,9 @@ test('Feedseek recent delegates only to the fixed remote MCP endpoint', async ()
       limit: 10,
       since: '2026-09-06T00:00:00Z',
     }),
-    {},
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    fetcher,
+    noPublicFetch,
   );
   assert.ok(response);
   assert.equal(response.status, 200);
@@ -117,9 +118,9 @@ test('Feedseek fetch keeps opaque ids and external text bounded behind the provi
 
   const response = await handleFeedseekAction(
     request('/gpt-actions/feedseek/fetch', { id: 'opaque:feed:entry' }),
-    {},
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    fetcher,
+    noPublicFetch,
   );
   assert.ok(response);
   assert.deepEqual(await response.json(), {
@@ -143,9 +144,9 @@ test('Feedseek reads a streamed result with an unrelated event before it', async
   ].join('\r\n'), { headers: { 'content-type': 'text/event-stream' } });
   const response = await handleFeedseekAction(
     request('/gpt-actions/feedseek/recent', {}),
-    {},
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    fetcher,
+    noPublicFetch,
   );
   assert.ok(response);
   assert.deepEqual(await response.json(), { ok: true, count: 0, entries: [] });
@@ -165,4 +166,16 @@ test('Feedseek authorization happens before remote MCP access', async () => {
   assert.ok(response);
   assert.equal(response.status, 403);
   assert.equal(upstreamCalls, 0);
+});
+
+test('Feedseek fails closed without a service binding', async () => {
+  const response = await handleFeedseekAction(
+    request('/gpt-actions/feedseek/recent', {}),
+    {},
+    authorizedInvoke(),
+    noPublicFetch,
+  );
+  assert.ok(response);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { ok: false, error: 'feedseek_binding_missing' });
 });

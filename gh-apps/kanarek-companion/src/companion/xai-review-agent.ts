@@ -1,4 +1,5 @@
 import { GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
+import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
 type Json = Record<string, unknown>;
@@ -140,7 +141,10 @@ export async function runGrokAgentSession(
     }
     if (!response.ok) {
       const retryAfter = response.headers.get('retry-after') || undefined;
-      await response.body?.cancel();
+      console.warn(JSON.stringify({
+        kanarekXaiReview: 'upstream_rejected', mode: 'agent', round: round + 1,
+        ...await grokRejectionDiagnostic(response),
+      }));
       const result = abort('xai_http_' + response.status, response.status);
       return {
         ...result,

@@ -1,5 +1,6 @@
 import { GROK_CACHE_ID, GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { agenticReviewTarget, requestAgenticGrokReview } from './xai-review-agent.ts';
+import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
 type JsonObject = Record<string, unknown>;
@@ -65,7 +66,10 @@ export async function requestGrokReview(
   gatewayForRepository?: (repository: string) => Promise<Pick<GithubGateway, 'read'>>,
 ): Promise<XaiReviewRpcResult> {
   const request = grokReviewRequest(input);
-  if (!request) return error(400, 'invalid_review_request');
+  if (!request) {
+    console.warn(JSON.stringify({ kanarekXaiReview: 'local_request_rejected', status: 400 }));
+    return error(400, 'invalid_review_request');
+  }
   if (!apiKey) return error(503, 'xai_not_configured');
   const agentTarget = gatewayForRepository ? agenticReviewTarget(input) : null;
   if (agentTarget && gatewayForRepository) {
@@ -111,7 +115,10 @@ export async function requestGrokReview(
   }
   if (!upstream.ok) {
     const retryAfter = upstream.headers.get('retry-after') || undefined;
-    await upstream.body?.cancel();
+    console.warn(JSON.stringify({
+      kanarekXaiReview: 'upstream_rejected', mode: 'direct',
+      ...await grokRejectionDiagnostic(upstream),
+    }));
     return error(upstream.status, 'xai_http_' + upstream.status, retryAfter);
   }
   let data: JsonObject;

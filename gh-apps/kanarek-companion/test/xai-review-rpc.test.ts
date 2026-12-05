@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { grokRejectionDiagnostic } from '../src/companion/xai-review-diagnostics.ts';
 import test from 'node:test';
 
 import { grokReviewRequest, requestGrokReview, requestGrokReviewOnce } from '../src/companion/xai-review-rpc.ts';
@@ -246,4 +247,28 @@ test('single paid Grok RPC bypasses tool mode and never retries a rejection', as
   });
   assert.equal(result.status, 403);
   assert.equal(calls, 1);
+});
+
+test('Grok diagnostics keep only allowlisted metadata, never upstream message', async () => {
+  const privateText = 'private repository contents and sk-secret';
+  const diagnostic = await grokRejectionDiagnostic(Response.json({
+    error: { code: 'invalid_request_error', param: 'tool_choice',
+      message: 'tool_choice is unsupported: ' + privateText },
+  }, { status: 400, headers: { 'x-request-id': 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' } }));
+  assert.deepEqual(diagnostic, {
+    status: 400, code: 'invalid_request_error', field: 'tool_choice',
+    reason: 'unsupported_or_incompatible', requestId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  });
+  assert.equal(JSON.stringify(diagnostic).includes(privateText), false);
+  const flat = await grokRejectionDiagnostic(Response.json({
+    code: 'Client specified an invalid argument', error: 'Invalid max_output_tokens',
+  }, { status: 400 }));
+  assert.equal(flat.field, 'max_output_tokens');
+  assert.equal(flat.code, 'Client specified an invalid argument');
+  const unknown = await grokRejectionDiagnostic(Response.json({
+    error: { code: privateText, param: privateText, message: privateText },
+  }, { status: 403, headers: { 'x-request-id': 'private-text' } }));
+  assert.deepEqual(unknown, { status: 403, code: null, field: null, reason: 'unknown', requestId: null });
+  const oversized = await grokRejectionDiagnostic(new Response('x'.repeat(20_000), { status: 502 }));
+  assert.equal(oversized.reason, 'unknown');
 });

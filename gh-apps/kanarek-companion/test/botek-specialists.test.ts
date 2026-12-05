@@ -127,7 +127,7 @@ test('Botek Feedseek recent reuses the canonical bounded feed adapter', async ()
       limit: 7,
       since: '2026-09-18T18:00:00Z',
     },
-    fetcher,
+    () => { throw new Error('Public fetch forbidden'); },
   );
 
   assert.equal(result.ok, true);

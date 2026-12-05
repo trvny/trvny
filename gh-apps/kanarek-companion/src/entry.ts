@@ -391,7 +391,7 @@ async function decoratedHealth(
       },
       engram: { configured: Boolean(env.ENGRAM_API_KEY?.trim()) },
       context7: { configured: Boolean(env.CONTEXT7_API_KEY?.trim()) },
-      feedseek: { configured: true },
+      feedseek: { configured: Boolean(env.FEEDSEEK_SERVICE) },
     },
   }, response.status);
 }

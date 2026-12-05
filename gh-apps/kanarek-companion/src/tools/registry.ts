@@ -13,7 +13,16 @@ import {
 } from './feedseek.ts';
 import { SpecialistToolError, isObject, type JsonObject } from './common.ts';
 
-export interface SpecialistToolEnv extends EngramToolEnv, Context7ToolEnv {}
+export interface FeedseekBindingEnv {
+  FEEDSEEK_SERVICE?: { fetch: typeof fetch };
+}
+export interface SpecialistToolEnv extends EngramToolEnv, Context7ToolEnv, FeedseekBindingEnv {}
+
+function feedseekTransport(env: FeedseekBindingEnv): typeof fetch {
+  const service = env.FEEDSEEK_SERVICE;
+  if (!service) throw new SpecialistToolError('feedseek_binding_missing', 503);
+  return (input, init) => service.fetch(input, init);
+}
 
 export interface SpecialistToolDefinition {
   actionOperationId: string;
@@ -190,10 +199,10 @@ export async function invokeSpecialistTool(
     case 'context7_search':
       return searchContext7Docs(args, env, fetcher);
     case 'feedseek_search':
-      return searchFeedseek(args, fetcher);
+      return searchFeedseek(args, feedseekTransport(env));
     case 'feedseek_fetch':
-      return fetchFeedseekEntry(args, fetcher);
+      return fetchFeedseekEntry(args, feedseekTransport(env));
     case 'feedseek_recent':
-      return getRecentFeedseekEntries(args, fetcher);
+      return getRecentFeedseekEntries(args, feedseekTransport(env));
   }
 }

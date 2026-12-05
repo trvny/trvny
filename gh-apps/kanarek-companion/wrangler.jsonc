@@ -12,6 +12,7 @@
     "binding": "CF_VERSION_METADATA"
   },
   "services": [
+    { "binding": "FEEDSEEK_SERVICE", "service": "feeds-proxy" },
     {
       "binding": "KANAREK_REVIEW_SERVICE",
       "service": "kanarek-review"

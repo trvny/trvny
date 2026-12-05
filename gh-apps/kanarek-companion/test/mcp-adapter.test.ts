@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { feedseekBinding, noPublicFetch } from './support/feedseek-binding.ts';
 
 import {
   handleSpecialistMcp as handleSpecialistMcpGw,
@@ -143,7 +144,7 @@ test('MCP Context7 call executes the same bounded specialist core as Actions', a
 
 test('MCP Feedseek call stays a fixed read-only remote MCP bridge', async () => {
   const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://feedseek.internal/mcp');
     const headers = new Headers(init?.headers);
     assert.equal(headers.get('mcp-protocol-version'), '2026-07-28');
     const request = JSON.parse(String(init?.body)) as {
@@ -184,9 +185,9 @@ test('MCP Feedseek call stays a fixed read-only remote MCP bridge', async () => 
   };
   const response = await handleSpecialistMcp(
     rpcRequest(body, 'tools/call', 'feedseek_recent'),
-    {},
+    feedseekBinding(fetcher),
     authorizedInvoke(),
-    fetcher,
+    noPublicFetch,
   );
   assert.ok(response);
   const payload = await response.json() as {
@@ -277,7 +278,7 @@ test('scoped MCP dispatches selected Feedseek and rejects unselected tools', asy
   let upstreamCalls = 0;
   const fetcher: typeof fetch = async (input, init) => {
     upstreamCalls += 1;
-    assert.equal(String(input), 'https://feeds.trfny.com/mcp');
+    assert.equal(String(input), 'https://feedseek.internal/mcp');
     const body = JSON.parse(String(init?.body)) as {
       params: { name: string; arguments: { limit?: number } };
     };
@@ -297,7 +298,7 @@ test('scoped MCP dispatches selected Feedseek and rejects unselected tools', asy
     params: { name: 'feedseek_recent', arguments: { limit: 1 } },
   }, 'tools/call', 'feedseek_recent');
   const permitted = await handleMcp(
-    selected, loopbackGateway(selected, invoke), selectedSpecialistSurface({}, fetcher, ['feedseek_recent']),
+    selected, loopbackGateway(selected, invoke), selectedSpecialistSurface(feedseekBinding(fetcher), noPublicFetch, ['feedseek_recent']),
   );
   assert.ok(permitted);
   const result = await permitted.json() as {
@@ -313,7 +314,7 @@ test('scoped MCP dispatches selected Feedseek and rejects unselected tools', asy
     params: { name: 'feedseek_search', arguments: { query: 'test' } },
   }, 'tools/call', 'feedseek_search');
   const denied = await handleMcp(
-    unselected, loopbackGateway(unselected, invoke), selectedSpecialistSurface({}, fetcher, ['feedseek_recent']),
+    unselected, loopbackGateway(unselected, invoke), selectedSpecialistSurface(feedseekBinding(fetcher), noPublicFetch, ['feedseek_recent']),
   );
   assert.ok(denied);
   const failure = await denied.json() as { error: { code: number; message: string } };

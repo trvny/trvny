@@ -145,7 +145,7 @@ export async function runGrokAgentSession(
         kanarekXaiReview: 'upstream_rejected', mode: 'agent', round: round + 1,
         ...await grokRejectionDiagnostic(response),
       }));
-      const result = abort('xai_http_' + response.status, response.status);
+      const result = abort(`xai_http_${response.status}`, response.status);
       return {
         ...result,
         ...(retryAfter ? { retryAfter } : {}),

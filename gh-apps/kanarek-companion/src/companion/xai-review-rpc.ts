@@ -119,7 +119,7 @@ export async function requestGrokReview(
       kanarekXaiReview: 'upstream_rejected', mode: 'direct',
       ...await grokRejectionDiagnostic(upstream),
     }));
-    return error(upstream.status, 'xai_http_' + upstream.status, retryAfter);
+    return error(upstream.status, `xai_http_${upstream.status}`, retryAfter);
   }
   let data: JsonObject;
   try {

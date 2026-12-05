@@ -174,7 +174,17 @@ async function handleRpc(
     }
     default: {
       const skill = surface.skills?.rpc(rpc.method, rpc.params);
-      if (skill) return { jsonrpc: '2.0', id: requestId, ...skill };
+      if (skill) {
+        // Native skill methods retain the extension contract; legacy resource methods use legacy fields.
+        if (!isCurrent(version) && rpc.method.startsWith('resources/') && isObject(skill.result)) {
+          const result = { ...skill.result };
+          delete result.resultType;
+          delete result.ttlMs;
+          delete result.cacheScope;
+          return rpcResult(requestId, result);
+        }
+        return { jsonrpc: '2.0', id: requestId, ...skill };
+      }
       return rpcError(requestId, -32601, 'Method not found');
     }
   }

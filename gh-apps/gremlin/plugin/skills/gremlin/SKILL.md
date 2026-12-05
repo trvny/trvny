@@ -1,6 +1,6 @@
 ---
 name: gremlin
-description: Guarded GitHub and Cloudflare workflows, Feedseek, Brainrot/Rickroll-Lang, Gremlin humor.
+description: Explicit Gremlin requests, Feedseek, Brainrot/Rickroll-Lang, or Gremlin-themed creative work.
 ---
 
 # Gremlin

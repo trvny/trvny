@@ -35,13 +35,13 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
     return Response.json({ ok: true });
   };
 
-  async function rpc(method: string, params: object = {}) {
+  async function rpc(method: string, params: object = {}, version = '2026-07-28') {
     const response = await handleGremlinMcp(new Request(ORIGIN + '/mcp', {
       method: 'POST',
       headers: {
         authorization: 'Bearer mock-gremlin-token',
         'content-type': 'application/json',
-        'mcp-protocol-version': '2026-07-28',
+        'mcp-protocol-version': version,
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }), { FEEDSEEK_SERVICE: { fetch: fetcher } } as never, invoke, fetcher);
@@ -64,9 +64,17 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
   const listed = await rpc('tools/list');
   assert.deepEqual(listed.result?.tools?.map((tool) => tool.name).sort(), gremlinMcpManifest(ORIGIN).toolNames);
   assert.equal(listed.result?.tools?.length, 22);
+  const toolBytes = Buffer.byteLength(JSON.stringify(listed.result?.tools));
+  console.log(`Gremlin tools/list: ${toolBytes} bytes`);
   assert.ok(listed.result?.tools?.some(tool => tool.name === 'gremlin_skill'));
   const skillUri = 'skill://gremlin/SKILL.md';
   const native = await rpc('skills/list');
+  const legacyResource = await rpc('resources/read', { uri: skillUri }, '2025-11-25');
+  assert.ok(legacyResource.result && !Object.hasOwn(legacyResource.result, 'resultType'));
+  assert.ok(legacyResource.result && !Object.hasOwn(legacyResource.result, 'ttlMs'));
+  assert.ok(Object.hasOwn(native.result ?? {}, 'resultType'));
+  const legacySkill = await rpc('skills/get', { uri: skillUri }, '2025-11-25');
+  assert.ok(Object.hasOwn(legacySkill.result ?? {}, 'resultType'));
   assert.ok(native.result);
   assert.ok(!(await rpc('skills/get', { uri: skillUri })).error);
   assert.ok(!(await rpc('resources/read', { uri: skillUri })).error);

@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { load, JSON_SCHEMA } from 'js-yaml';
 
@@ -34,8 +34,14 @@ for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.na
   let size = 0;
   let frontmatter = null;
   for (const path of walk(base)) {
-    if (resources.length >= 512 || size + statSync(path).size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${base}`);
-    const bytes = readFileSync(path);
+    if (resources.length >= 512) throw new Error(`Skill exceeds file count: ${base}`);
+    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    let bytes;
+    try {
+      const info = fstatSync(fd);
+      if (!info.isFile() || size + info.size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits or is non-regular: ${base}`);
+      bytes = readFileSync(fd);
+    } finally { closeSync(fd); }
     if (size + bytes.length > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${base}`);
     const mimeType = mime[extname(path).toLowerCase()];
     const fileUri = `skill://${dir.name}/${relative(base, path).split(sep).map(encodeURIComponent).join('/')}`;
@@ -60,5 +66,9 @@ for (const dir of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.na
 }
 if (!entries.length) throw new Error(`No skills found under: ${root}`);
 mkdirSync(dirname(output), { recursive: true });
-writeFileSync(output, `export const entries = ${JSON.stringify(entries)};\nexport const files = ${JSON.stringify(files)};\n`);
+const temp = `${output}.${randomUUID()}.tmp`;
+try {
+  writeFileSync(temp, `export const entries = ${JSON.stringify(entries)};\nexport const files = ${JSON.stringify(files)};\n`, { flag: 'wx' });
+  renameSync(temp, output);
+} finally { rmSync(temp, { force: true }); }
 process.stdout.write(`MCP skills: ${entries.length}, files: ${files.length}, manifest bytes: ${Buffer.byteLength(JSON.stringify(entries))}\n`);

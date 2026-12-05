@@ -9,6 +9,7 @@
   },
   "ai": { "binding": "AI" },
   "services": [
+    { "binding": "HUB_SERVICE", "service": "bartek", "remote": true },
     {
       "binding": "KANAREK_COMPANION",
       "service": "automation",

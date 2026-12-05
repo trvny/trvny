@@ -29,7 +29,7 @@ test("radio data is read only from the existing TRAVNY metadata endpoint", async
     called.push({ url, init });
     return Promise.resolve(trackResponse());
   });
-  assert.equal(called[0].url, "https://bartek.lol/api/radio-now");
+  assert.equal(called[0].url, "https://bartek.travny.workers.dev/api/radio-now");
   assert.equal(called[0].init.redirect, "error");
   assert.match(called[0].init.headers["user-agent"], /Botek\/1\.0/u);
   assert.equal(result.title, "Song");
@@ -61,7 +61,7 @@ test("legacy relay redirects GET to the fixed Pages source without Worker fetch"
   const outbound = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected worker fetch"); });
   const redirect = await radioNowResponse(new Request("https://bot/mini-app/api/radio-now"));
   assert.equal(redirect.status, 307);
-  assert.equal(redirect.headers.get("location"), "https://bartek.lol/api/radio-now");
+  assert.equal(redirect.headers.get("location"), "https://bartek.travny.workers.dev/api/radio-now");
   assert.equal(redirect.headers.get("cache-control"), "no-store");
   assert.equal(outbound.mock.callCount(), 0);
 });
@@ -85,4 +85,20 @@ test("owner radio card opens same-origin player without leaking tokens", async (
   assert.equal(group.replyMarkup, undefined);
   assert.match(group.text, /private chat/u);
   assert.doesNotMatch(fallback.text, /undefined|Bearer|token/iu);
+});
+
+test("owner radio command uses the Hub binding and never falls back to public fetch", async (t) => {
+  const outbound = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected public fetch"); });
+  let calls = 0;
+  const env = {
+    HUB_SERVICE: { fetch: async (url) => {
+      calls++;
+      assert.equal(url, "https://bartek.travny.workers.dev/api/radio-now");
+      return trackResponse();
+    } },
+  };
+  assert.match((await radioReply(env, 1, 2)).text, /Artist · Song/u);
+  assert.match((await radioReply({}, 1, 2)).text, /Track details unavailable/u);
+  assert.equal(calls, 1);
+  assert.equal(outbound.mock.callCount(), 0);
 });

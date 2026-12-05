@@ -1,6 +1,6 @@
 import type { Env, TelegramReply } from "./types";
 
-const RADIO_NOW_URL = "https://bartek.lol/api/radio-now";
+const RADIO_NOW_URL = "https://bartek.travny.workers.dev/api/radio-now";
 const METADATA_MAX_BYTES = 8 * 1024;
 const MAX_TEXT = 200;
 const COVER_HOST = "img.radioparadise.com";
@@ -29,9 +29,9 @@ function safeCover(value: unknown): string {
   }
 }
 
-// Fixed Pages endpoint owns Radio Paradise upstream normalization.
+// Hub owns Radio Paradise upstream normalization and caching.
 export async function readRadioTrack(
-  fetcher: typeof fetch = (input, init) => fetch(input, init),
+  fetcher: typeof fetch,
   timeoutMs = 6_000,
 ): Promise<RadioTrack | null> {
   try {
@@ -39,7 +39,6 @@ export async function readRadioTrack(
       redirect: "error",
       headers: { "user-agent": "Botek/1.0 (+https://tg-assistant.travny.workers.dev)", accept: "application/json" },
       signal: AbortSignal.timeout(timeoutMs),
-      cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 20, "400-599": 0 } },
     } as RequestInit);
     if (!response.ok || !response.body ||
         Number(response.headers.get("content-length") || "0") > METADATA_MAX_BYTES) {
@@ -95,7 +94,7 @@ export async function readRadioTrack(
 
 export async function radioNowResponse(request: Request): Promise<Response> {
   if (request.method !== "GET") return Response.json({ error: "method_not_allowed" }, { status: 405 });
-  // The browser follows this fixed redirect. Pages owns metadata and CORS.
+  // Browser follows the native Hub endpoint. Hub owns metadata and CORS.
   return new Response(null, {
     status: 307,
     headers: { location: RADIO_NOW_URL, "cache-control": "no-store" },
@@ -116,7 +115,10 @@ export async function radioReply(
   env: Env,
   chatId: string | number,
   replyToMessageId: number,
-  readTrack: () => Promise<RadioTrack | null> = () => readRadioTrack(undefined, 800),
+  readTrack: () => Promise<RadioTrack | null> = () => {
+    const hub = env.HUB_SERVICE;
+    return hub ? readRadioTrack((input, init) => hub.fetch(String(input), init), 800) : Promise.resolve(null);
+  },
   chatType = "private",
 ): Promise<TelegramReply> {
   const track = await readTrack();

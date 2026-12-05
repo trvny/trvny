@@ -2,6 +2,7 @@ import type { Env, TelegramReply } from "./types";
 
 const RADIO_NOW_URL = "https://bartek.travny.workers.dev/api/radio-now";
 const METADATA_MAX_BYTES = 8 * 1024;
+const HUB_TIMEOUT_MS = 6_500;
 const MAX_TEXT = 200;
 const COVER_HOST = "img.radioparadise.com";
 
@@ -121,7 +122,7 @@ export async function radioReply(
       console.warn("Radio metadata: HUB_SERVICE binding missing");
       return Promise.resolve(null);
     }
-    return readRadioTrack((input, init) => hub.fetch(String(input), init), 800);
+    return readRadioTrack((input, init) => hub.fetch(String(input), init), HUB_TIMEOUT_MS);
   },
   chatType = "private",
 ): Promise<TelegramReply> {

@@ -90,6 +90,7 @@ test("owner radio card opens same-origin player without leaking tokens", async (
 test("owner radio command uses the Hub binding and never falls back to public fetch", async (t) => {
   const outbound = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected public fetch"); });
   const urls = [];
+  const timeout = t.mock.method(AbortSignal, "timeout");
   const env = {
     HUB_SERVICE: { fetch: (url) => {
       urls.push(url);
@@ -99,5 +100,6 @@ test("owner radio command uses the Hub binding and never falls back to public fe
   assert.match((await radioReply(env, 1, 2)).text, /Artist · Song/u);
   assert.match((await radioReply({}, 1, 2)).text, /Track details unavailable/u);
   assert.deepEqual(urls, ["https://bartek.travny.workers.dev/api/radio-now"]);
+  assert.deepEqual(timeout.mock.calls.map(call => call.arguments), [[6_500]]);
   assert.equal(outbound.mock.callCount(), 0);
 });

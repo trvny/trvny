@@ -11,6 +11,8 @@ const ERROR_CODES = new Set([
   'permission_denied', 'PERMISSION_DENIED', 'unauthorized', 'authentication_error',
   'insufficient_quota', 'rate_limit_exceeded', 'model_not_found',
   'Client specified an invalid argument', 'Permission denied',
+  'invalid-argument', 'not-found', 'unauthenticated:no-credentials',
+  'unauthenticated', 'permission-denied', 'resource-exhausted',
 ]);
 
 function record(value: unknown): Record<string, unknown> {
@@ -24,9 +26,15 @@ async function boundedError(response: Response): Promise<Record<string, unknown>
   const decoder = new TextDecoder();
   let bytes = 0;
   let body = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), 500);
+  });
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const chunk = await Promise.race([reader.read(), expired]);
+      if (!chunk) return {};
+      const { done, value } = chunk;
       if (done) return record(JSON.parse(body + decoder.decode()));
       bytes += value.byteLength;
       if (bytes > 16_384) return {};
@@ -35,7 +43,9 @@ async function boundedError(response: Response): Promise<Record<string, unknown>
   } catch {
     return {};
   } finally {
-    try { await reader.cancel(); } catch { /* Upstream may already be closed. */ }
+    clearTimeout(timer);
+    // Cancellation itself may stall; do not extend the diagnostic deadline.
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -50,15 +60,15 @@ export async function grokRejectionDiagnostic(response: Response) {
   const param = error.param ?? payload.param;
   const field = FIELDS.find((candidate) => param === candidate)
     ?? FIELDS.find((candidate) => new RegExp(
-      '(?:^|[^a-zA-Z0-9_])' + candidate.replaceAll('.', '\\.') + '(?:$|[^a-zA-Z0-9_])', 'i',
+      `(?:^|[^a-zA-Z0-9_])${candidate.replaceAll('.', '\\.')}(?:$|[^a-zA-Z0-9_])`, 'i',
     ).test(message)) ?? null;
   const reason = /not supported|unsupported|not allowed|cannot be used|incompatible/i.test(message)
     ? 'unsupported_or_incompatible'
     : /required|missing/i.test(message) ? 'missing_required'
     : /schema/i.test(message) ? 'schema_validation'
+    : /billing|credit|quota|balance/i.test(message) ? 'billing_or_quota'
     : /maximum|minimum|exceed|too (?:large|long)|out of range/i.test(message) ? 'limit'
     : /permission|forbidden|access denied/i.test(message) ? 'permission'
-    : /billing|credit|quota|balance/i.test(message) ? 'billing_or_quota'
     : /invalid|malformed|unexpected/i.test(message) ? 'invalid_value'
     : 'unknown';
   const id = response.headers.get('x-request-id') ?? response.headers.get('request-id');

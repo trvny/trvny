@@ -253,7 +253,7 @@ test('Grok diagnostics keep only allowlisted metadata, never upstream message', 
   const privateText = 'private repository contents and sk-secret';
   const diagnostic = await grokRejectionDiagnostic(Response.json({
     error: { code: 'invalid_request_error', param: 'tool_choice',
-      message: 'tool_choice is unsupported: ' + privateText },
+      message: `tool_choice is unsupported: ${privateText}` },
   }, { status: 400, headers: { 'x-request-id': 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' } }));
   assert.deepEqual(diagnostic, {
     status: 400, code: 'invalid_request_error', field: 'tool_choice',
@@ -269,6 +269,29 @@ test('Grok diagnostics keep only allowlisted metadata, never upstream message', 
     error: { code: privateText, param: privateText, message: privateText },
   }, { status: 403, headers: { 'x-request-id': 'private-text' } }));
   assert.deepEqual(unknown, { status: 403, code: null, field: null, reason: 'unknown', requestId: null });
-  const oversized = await grokRejectionDiagnostic(new Response('x'.repeat(20_000), { status: 502 }));
+  const oversized = await grokRejectionDiagnostic(Response.json({
+    code: 'invalid-argument', error: 'Invalid model: ' + 'x'.repeat(20_000),
+  }, { status: 400 }));
   assert.equal(oversized.reason, 'unknown');
+  assert.equal(oversized.code, null);
+  const quota = await grokRejectionDiagnostic(Response.json({
+    code: 'resource-exhausted', error: 'Exceeded quota',
+  }, { status: 429 }));
+  assert.equal(quota.reason, 'billing_or_quota');
+  assert.equal(quota.code, 'resource-exhausted');
+});
+
+
+test('Grok diagnostics return promptly even when reading or cancelling stalls', async () => {
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new TextEncoder().encode('{')); },
+    cancel() { cancelled = true; return new Promise<void>(() => {}); },
+  });
+  const start = Date.now();
+  const result = await grokRejectionDiagnostic(new Response(stream, { status: 429 }));
+  assert.equal(result.status, 429);
+  assert.equal(result.reason, 'unknown');
+  assert.ok(Date.now() - start < 2_000);
+  assert.equal(cancelled, true);
 });

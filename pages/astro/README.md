@@ -16,7 +16,7 @@ npm run dev
 npm run build
 ```
 
-Home, Teksty, Papagenerator, TV and the badge catalogue: native static Astro routes in `src/pages/`; browser runtime stays local. The hub build copies rendered entries and the Lab, digest and `_astro/` assets into `site/`. Keep Astro output in `astro/dist/`. The radio player persists across those routes. `src/components/RadioPanel.astro` owns its markup; `src/lib/home-schema.json` owns hub structured data and creator identity reused by Token Worldcup.
+Home, Teksty, Papagenerator, TV, radio information, Grass Mud Horse and the badge catalogue: native static Astro routes in `src/pages/`; browser runtime stays local. The hub build copies rendered entries and the Lab, digest and `_astro/` assets into `site/`. Keep Astro output in `astro/dist/`. The radio player persists across those routes. `src/components/RadioPanel.astro` owns its markup; `src/lib/home-schema.json` owns hub structured data and creator identity reused by Token Worldcup.
 
 ## Roadmap
 

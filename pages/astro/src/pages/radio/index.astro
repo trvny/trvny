@@ -1,3 +1,8 @@
+---
+import RadioRouter from '../../components/RadioRouter.astro';
+import RadioDock from '../../components/RadioDock.astro';
+import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shell.js';
+---
 <!doctype html>
 <html lang="en">
 <head>
@@ -18,8 +23,8 @@
 <meta property="og:image" content="https://bartek.lol/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04060a">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://bartek.lol/radio/#webpage","url":"https://bartek.lol/radio/","name":"TRAVNY Radio | Live MP3 Internet Radio","description":"Listen to TRAVNY Radio, a continuous experimental online MP3 music station with live now-playing metadata and cover artwork.","inLanguage":"en","mainEntity":{"@id":"https://bartek.lol/radio/#service"}},{"@type":"RadioBroadcastService","@id":"https://bartek.lol/radio/#service","name":"TRAVNY Radio","broadcastDisplayName":"TRAVNY Radio","description":"Experimental internet-only music radio using a shuffled MP3 library and a continuously available live stream.","url":"https://radio.bartek.lol/","isAccessibleForFree":true,"mainEntityOfPage":{"@id":"https://bartek.lol/radio/#webpage"},"potentialAction":{"@type":"ListenAction","target":"https://radio.bartek.lol/radio.mp3"}}]}</script>
-<style>
+<script is:inline type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://bartek.lol/radio/#webpage","url":"https://bartek.lol/radio/","name":"TRAVNY Radio | Live MP3 Internet Radio","description":"Listen to TRAVNY Radio, a continuous experimental online MP3 music station with live now-playing metadata and cover artwork.","inLanguage":"en","mainEntity":{"@id":"https://bartek.lol/radio/#service"}},{"@type":"RadioBroadcastService","@id":"https://bartek.lol/radio/#service","name":"TRAVNY Radio","broadcastDisplayName":"TRAVNY Radio","description":"Experimental internet-only music radio using a shuffled MP3 library and a continuously available live stream.","url":"https://radio.bartek.lol/","isAccessibleForFree":true,"mainEntityOfPage":{"@id":"https://bartek.lol/radio/#webpage"},"potentialAction":{"@type":"ListenAction","target":"https://radio.bartek.lol/radio.mp3"}}]}</script>
+<style is:inline>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#04060a;color:#f4f0e6}
 *{box-sizing:border-box}body{margin:0}main{max-width:880px;margin:auto;padding:72px 22px 80px}
 .eyebrow{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.15em;color:#46e0e0;text-transform:uppercase}
@@ -38,6 +43,8 @@ ul{padding-left:22px}.muted,footer{color:#aab1b5}
 footer{border-top:1px solid #35414a;padding-top:20px;margin-top:52px}
 @media(max-width:450px){main{padding-top:50px}.actions a{width:100%;text-align:center}}
 </style>
+  <RadioRouter />
+  <Fragment set:html={pageShellHead('/radio/')} />
 </head>
 <body>
 <main>
@@ -68,5 +75,7 @@ footer{border-top:1px solid #35414a;padding-top:20px;margin-top:52px}
 </section>
 <footer><a href="/">TRAVNY Hub</a> · <a href="https://github.com/trvny/trvny/tree/main/pages">Site source</a> · <a href="/sitemap.xml">Sitemap</a></footer>
 </main>
+  <RadioDock />
+  <Fragment set:html={NAV_BODY} />
 </body>
 </html>

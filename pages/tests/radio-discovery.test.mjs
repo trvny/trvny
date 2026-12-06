@@ -8,7 +8,7 @@ function source(name) {
 
 test("TRAVNY Radio has one indexed canonical landing page and linked machine guide", async () => {
   const [html, md, sitemap, home] = await Promise.all([
-    source("radio/index.html"), source("radio/index.md"),
+    readFile(new URL("../astro/dist/radio/index.html", import.meta.url), "utf8"), source("radio/index.md"),
     source("sitemap.xml"), readFile(new URL("../astro/dist/index.html", import.meta.url), "utf8"),
   ]);
   assert.match(html, /rel="canonical" href="https:\/\/bartek\.lol\/radio\/"/);

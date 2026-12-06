@@ -80,6 +80,11 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
   assert.deepEqual(legacySkill.result, { skill: entries[0] });
   const legacyList = await rpc('skills/list', {}, '2025-11-25');
   assert.deepEqual(legacyList.result, { skills: entries });
+  const legacyResources = await rpc('resources/list', {}, '2025-11-25');
+  const currentResources = await rpc('resources/list');
+  assert.deepEqual(legacyResources.result, { resources: (currentResources.result as { resources?: unknown })?.resources });
+  const legacyTemplates = await rpc('resources/templates/list', {}, '2025-11-25');
+  assert.deepEqual(legacyTemplates.result, { resourceTemplates: [] });
   assert.deepEqual(native.result?.skills, entries);
   assert.deepEqual((await rpc('skills/get', { uri: skillUri })).result?.skill, entries[0]);
   const primary = files.find(file => file.uri === skillUri);

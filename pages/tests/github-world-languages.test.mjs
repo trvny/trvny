@@ -20,6 +20,7 @@ function createPage(savedLanguage = null, browserLanguages = ['pl-PL'], options 
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+    removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] || []).filter(fn => fn !== listener); }
     async fire(type, event = {}) { for (const listener of this.listeners[type] || []) await listener(event); }
     querySelectorAll(selector) { return selector === 'button' ? this.children.filter(child => child.tag === 'button') : []; }
     querySelector() { return null; }
@@ -54,7 +55,10 @@ function createPage(savedLanguage = null, browserLanguages = ['pl-PL'], options 
     return card;
   });
   const storage = new Map(savedLanguage ? [['github-world-language', savedLanguage]] : []);
+  const window = new Element();
+  const documentEvents = new Element();
   const document = {
+    addEventListener: documentEvents.addEventListener.bind(documentEvents),
     documentElement: {},
     querySelector: get,
     querySelectorAll: selector => ({
@@ -67,7 +71,7 @@ function createPage(savedLanguage = null, browserLanguages = ['pl-PL'], options 
     createElement: tag => new Element(tag),
   };
   const context = vm.createContext({
-    document, Node: { TEXT_NODE: 3 }, navigator: { language: browserLanguages[0], languages: browserLanguages },
+    document, window, Node: { TEXT_NODE: 3 }, navigator: { language: browserLanguages[0], languages: browserLanguages },
     localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     fetch: async url => {
       const localeRequest = url.endsWith('locales.json');
@@ -77,7 +81,7 @@ function createPage(savedLanguage = null, browserLanguages = ['pl-PL'], options 
     console, Math, crypto: options.crypto,
   });
   vm.runInContext(script, context);
-  return { document, get, buttons, cards, dialog, storage, navGroups };
+  return { document, get, buttons, cards, dialog, storage, navGroups, window, documentEvents };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
@@ -178,4 +182,15 @@ test('lore draw rejects out-of-range samples and avoids immediate repeats', asyn
   assert.equal(page.get('#lore').textContent, locales.pl.lore[2]);
   await page.get('#shuffleLore').fire('click');
   assert.equal(page.get('#lore').textContent, locales.pl.lore[1]);
+});
+
+test('shared preference changes update open atlas without rewriting storage', async () => {
+  const page = createPage('pl');
+  await tick();
+  await page.window.fire('storage', { key: 'github-world-language', newValue: 'zh' });
+  assert.equal(page.document.documentElement.lang, 'zh-Hans');
+  assert.equal(page.storage.get('github-world-language'), 'pl');
+  await page.documentEvents.fire('astro:before-swap');
+  await page.window.fire('storage', { key: 'github-world-language', newValue: 'ru' });
+  assert.equal(page.document.documentElement.lang, 'zh-Hans');
 });

@@ -138,3 +138,25 @@ test('Grok stops tool execution at budget and still returns a review', async () 
   assert.ok(!('tool_choice' in requests[1]));
   assert.ok(!('tools' in requests[1]));
 });
+
+test('Grok never executes unexpected tool calls on the terminal round', async () => {
+  let requests = 0;
+  let executed = 0;
+  const fetcher: typeof fetch = () => {
+    requests++;
+    return Promise.resolve(Response.json({
+      status: 'completed', usage: { input_tokens: 100, output_tokens: 40 },
+      output: Array.from({ length: 19 }, (_, i) => ({
+        type: 'function_call', name: 'read_pr', call_id: `call${i}`, arguments: '{}',
+      })),
+    }));
+  };
+  const result = await runGrokAgentSession({ model: 'grok-4.7', max_output_tokens: 8192 },
+    { repository: 'trvny/trvny', number: 17, headSha: sha },
+    fetcher, () => { executed++; return Promise.resolve({}); },
+    'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 502);
+  assert.equal(result.billed, true);
+  assert.equal(requests, 2);
+  assert.equal(executed, 0);
+});

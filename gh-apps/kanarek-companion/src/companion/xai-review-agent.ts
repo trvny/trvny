@@ -164,6 +164,7 @@ export async function runGrokAgentSession(
     const outputs = result.output as Json[];
     const calls = outputs.filter((item): item is ToolCall => item.type === 'function_call' &&
       typeof item.name === 'string' && typeof item.call_id === 'string' && typeof item.arguments === 'string');
+    if (finalize && calls.length) return abort('agent_unexpected_tool_call');
     if (!calls.length) {
       const text = outputs.flatMap((item) => Array.isArray(item.content) ? item.content : [])
         .map(obj).filter((part) => part.type === 'output_text' && typeof part.text === 'string')

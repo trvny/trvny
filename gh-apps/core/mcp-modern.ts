@@ -32,15 +32,17 @@ function metaVersion(rpc: McpRpc): unknown {
 
 /**
  * Modern unless the request is `initialize` or names a legacy version (or none).
- * A legacy version in `_meta` stays legacy when the header agrees; a mismatch
- * goes to modern validation (-32020).
+ * A legacy version in `_meta` stays legacy unless a conflicting header is
+ * present, which goes to modern validation (-32020).
  */
 export function isModernRequest(request: Request, rpc: unknown, legacyVersions: readonly string[]): boolean {
   if (!record(rpc) || rpc.method === 'initialize') return false;
   if (rpc.method === 'server/discover') return true;
   const header = request.headers.get('mcp-protocol-version');
   const meta = metaVersion(rpc);
-  if (meta !== undefined) return typeof meta !== 'string' || !legacyVersions.includes(meta) || header !== meta;
+  if (meta !== undefined) {
+    return typeof meta !== 'string' || !legacyVersions.includes(meta) || (header !== null && header !== meta);
+  }
   return header !== null && !legacyVersions.includes(header);
 }
 

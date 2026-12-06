@@ -2,26 +2,66 @@ import assert from 'node:assert/strict';
 import { wranglerConfig } from './wrangler-config.ts';
 import test from 'node:test';
 
-import { FREE_PROVIDER_IDS, PAID_PROVIDER_IDS, REVIEW_PROVIDER_IDS, configuredRoutingList } from '../src/review-router.ts';
+import { FREE_PROVIDER_IDS, PAID_PROVIDER_IDS, configuredRoutingList } from '../src/review-router.ts';
 import { DECISION_PROVIDERS } from '../src/decision-model.ts';
 
 const config = wranglerConfig;
+const tasks = new Set(['general', 'quip', 'review', 'judge', 'shitpost']);
+const modelPools = new Set(['aihubmix', 'orcarouter', 'openrouter', 'vercel', 'ollama']);
+const free = new Set<string>([...FREE_PROVIDER_IDS, 'workers-ai']);
+const paid = new Set<string>(PAID_PROVIDER_IDS);
+const decisions = new Set(Object.keys(DECISION_PROVIDERS));
 
-const tasks = ['quip', 'review', 'judge', 'shitpost'];
-const providers = ['aihubmix', 'orcarouter', 'openrouter', 'vercel'];
-const decisions = ['aihubmix', 'openrouter', 'qwencloud', 'vercel'];
+function assertRecord(value: unknown, name: string): asserts value is Record<string, unknown> {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), name);
+}
 
-type OperatorRouting = {
-  providerOrders: Record<string, unknown>;
-  taskModels: Record<string, Record<string, unknown>>;
-  decisionModels: Record<string, unknown>;
-};
+function entries(value: unknown, name: string): [string, unknown][] {
+  if (value === undefined) return [];
+  assertRecord(value, name);
+  return Object.entries(value);
+}
 
-function assertList(value: unknown, name: string): asserts value is string[] {
+function assertList(value: unknown, name: string, allowed?: ReadonlySet<string>): asserts value is string[] {
   assert.ok(Array.isArray(value), name);
-  assert.ok(value.length, name);
   assert.ok(value.every((item: unknown) => typeof item === 'string' && item.trim() === item && item.length > 0), name);
   assert.equal(new Set(value).size, value.length, name);
+  if (allowed) for (const item of value) assert.ok(allowed.has(item), `${name}: ${item}`);
+}
+
+function assertCsvOrder(value: unknown, name: string, allowed: ReadonlySet<string>) {
+  if (value === undefined) return;
+  assert.equal(typeof value, 'string', name);
+  const raw = String(value).trim();
+  assertList(raw ? raw.split(',').map((item) => item.trim().toLowerCase()) : [], name, allowed);
+}
+
+// Validate supplied routes, not a particular production policy.
+function validateRouting(routing: unknown) {
+  assertRecord(routing, 'KANAREK_REVIEW_ROUTING');
+  for (const [section] of Object.entries(routing)) {
+    assert.ok(['providerOrders', 'taskModels', 'decisionModels'].includes(section), section);
+  }
+  for (const [task, order] of entries(routing.providerOrders, 'providerOrders')) {
+    assert.ok(tasks.has(task), task);
+    assertList(order, task, free);
+    assert.deepEqual(configuredRoutingList(routing, 'providerOrders', task), order);
+  }
+  for (const [provider, profiles] of entries(routing.taskModels, 'taskModels')) {
+    assert.ok(modelPools.has(provider), provider);
+    assertRecord(profiles, provider);
+    for (const [task, models] of Object.entries(profiles)) {
+      const name = `${provider}/${task}`;
+      assert.ok(tasks.has(task), name);
+      assertList(models, name);
+      assert.deepEqual(configuredRoutingList(routing, 'taskModels', provider, task), models);
+    }
+  }
+  for (const [provider, models] of entries(routing.decisionModels, 'decisionModels')) {
+    assert.ok(decisions.has(provider), provider);
+    assertList(models, provider);
+    assert.deepEqual(configuredRoutingList(routing, 'decisionModels', provider), models);
+  }
 }
 
 test('kanarek-review stays reachable only through the Service Binding', () => {
@@ -35,83 +75,65 @@ test('Workers AI is disabled in the shared router', () => {
   assert.equal(config.vars.KANAREK_REVIEW_WORKERS_AI_ENABLED, 'false');
 });
 
-test('operator routing is a single structured JSON variable', () => {
+test('operator routing validates configured entries without pinning queue contents', () => {
+  validateRouting(config.vars.KANAREK_REVIEW_ROUTING);
+  assertCsvOrder(config.vars.KANAREK_REVIEW_PAID_PROVIDER_ORDER, 'paid', paid);
+  assertCsvOrder(config.vars.KANAREK_REVIEW_DECISION_PROVIDER_ORDER, 'decision', decisions);
   for (const name of [
-    'KANAREK_REVIEW_PAID_PROVIDER_ORDER',
-    'KANAREK_REVIEW_DECISION_PROVIDER_ORDER', 'KANAREK_REVIEW_ROUTER_TIMEOUT_MS',
-    'KANAREK_REVIEW_WORK_TIMEOUT_MS', 'KANAREK_REVIEW_REASONING_EFFORT',
+    'KANAREK_REVIEW_ROUTER_TIMEOUT_MS', 'KANAREK_REVIEW_WORK_TIMEOUT_MS',
+    'KANAREK_REVIEW_REASONING_EFFORT',
   ]) {
-    assert.equal(typeof config.vars[name], 'string', name);
-    assert.ok((config.vars[name] as string).trim(), name);
+    if (config.vars[name] !== undefined) assert.equal(typeof config.vars[name], 'string', name);
   }
 
-  const routing = config.vars.KANAREK_REVIEW_ROUTING as OperatorRouting;
-  assert.ok(routing && typeof routing === 'object' && !Array.isArray(routing));
-  assert.ok(routing.providerOrders && routing.taskModels && routing.decisionModels);
-  assertList(routing.providerOrders.general, 'general');
+  // Keep production routing in one binding; no duplicated legacy queues.
+  assert.equal(config.vars.KANAREK_OPENROUTER_MODELS, undefined);
+  assert.equal(config.vars.KANAREK_REVIEW_AIHUBMIX_MODEL, undefined);
   assert.equal(config.vars.KANAREK_REVIEW_PROVIDER_ORDER, undefined);
   for (const task of tasks) {
-    const order = routing.providerOrders[task];
-    assertList(order, task);
-    assert.deepEqual(configuredRoutingList(routing, 'providerOrders', task), order);
-    for (const provider of providers) {
-      const models = routing.taskModels[provider]?.[task];
-      assertList(models, `${provider}/${task}`);
-      assert.deepEqual(configuredRoutingList(routing, 'taskModels', provider, task), models);
-      assert.equal(config.vars[`KANAREK_REVIEW_${provider.toUpperCase()}_${task.toUpperCase()}_MODELS`], undefined);
-    }
     assert.equal(config.vars[`KANAREK_REVIEW_${task.toUpperCase()}_PROVIDER_ORDER`], undefined);
   }
+  for (const provider of modelPools) {
+    assert.equal(config.vars[`KANAREK_REVIEW_${provider.toUpperCase()}_MODELS`], undefined);
+    for (const task of tasks) {
+      assert.equal(config.vars[`KANAREK_REVIEW_${provider.toUpperCase()}_${task.toUpperCase()}_MODELS`], undefined);
+    }
+  }
   for (const provider of decisions) {
-    const models = routing.decisionModels[provider];
-    assertList(models, provider);
-    assert.deepEqual(configuredRoutingList(routing, 'decisionModels', provider), models);
     assert.equal(config.vars[`KANAREK_REVIEW_DECISION_${provider.toUpperCase()}_MODELS`], undefined);
   }
   // Reserve at least 16 Free-plan slots for secrets and future changes.
   assert.ok(Object.keys(config.vars).length <= 48);
 });
 
+test('sparse routing permits inheritance, omitted providers and empty free pools', () => {
+  validateRouting({});
+  validateRouting({
+    providerOrders: { general: ['ollama'], review: [], quip: ['openrouter', 'ollama'] },
+    taskModels: { ollama: { general: ['example/new-model'], quip: [] } },
+    decisionModels: { vercel: ['example/new-decision-model'] },
+  });
+  assertCsvOrder(undefined, 'paid', paid);
+  assertCsvOrder('', 'paid', paid);
+  assertCsvOrder('mistral, xai', 'paid', paid);
+  assertCsvOrder('vercel', 'decision', decisions);
+});
+
+test('routing validation rejects malformed lists, unknown routes and cross-budget providers', () => {
+  for (const routing of [
+    { providerOrders: { review: 'orcarouter' } },
+    { providerOrders: { review: ['xai'] } },
+    { providerOrders: { typo: ['orcarouter'] } },
+    { taskModels: { openrouter: { review: [123] } } },
+    { taskModels: { openrouter: { review: ['x', 'x'] } } },
+    { decisionModels: { unknown: ['x'] } },
+  ]) assert.throws(() => validateRouting(routing));
+  assert.throws(() => assertCsvOrder('orcarouter', 'paid', paid));
+  assert.throws(() => assertCsvOrder('xai', 'decision', decisions));
+});
+
 test('structured routing normalizes malformed and duplicate model preferences', () => {
   assert.deepEqual(configuredRoutingList({ taskModels: { orcarouter: { review: [' x ', 'x', '', 123, 'y'] } } }, 'taskModels', 'orcarouter', 'review'), ['x', 'y']);
   assert.equal(configuredRoutingList({ taskModels: 'invalid' }, 'taskModels', 'orcarouter', 'review'), undefined);
   assert.equal(configuredRoutingList(null, 'providerOrders', 'review'), undefined);
-});
-
-test('OpenRouter free model list stays nonempty and deduplicated', () => {
-  const routing = config.vars.KANAREK_REVIEW_ROUTING as OperatorRouting;
-  assert.equal(config.vars.KANAREK_REVIEW_OPENROUTER_MODELS, undefined);
-  const models = routing.taskModels.openrouter.general as string[];
-  assert.ok(models.length);
-  assert.equal(new Set(models).size, models.length);
-  for (const provider of ['aihubmix', 'orcarouter', 'openrouter', 'ollama', 'vercel']) {
-    assertList(routing.taskModels[provider].general, `${provider}/general`);
-    assert.equal(config.vars[`KANAREK_REVIEW_${provider.toUpperCase()}_MODELS`], undefined);
-  }
-});
-
-// Validity only: operators may reorder queues and swap models freely, but every
-// entry must be one the runtime would actually use (it silently drops others).
-test('every configured queue names providers its router accepts', () => {
-  const routing = config.vars.KANAREK_REVIEW_ROUTING as OperatorRouting;
-  const free = new Set<string>([...FREE_PROVIDER_IDS, 'workers-ai']);
-  for (const [task, order] of Object.entries(routing.providerOrders)) {
-    assertList(order, task);
-    for (const provider of order) assert.ok(free.has(provider), `${task}: ${provider}`);
-  }
-  const paidOrder = String(config.vars.KANAREK_REVIEW_PAID_PROVIDER_ORDER).split(',');
-  assertList(paidOrder, 'paid');
-  for (const provider of paidOrder) {
-    assert.ok((PAID_PROVIDER_IDS as readonly string[]).includes(provider), `paid: ${provider}`);
-  }
-  for (const provider of Object.keys(routing.taskModels)) {
-    assert.ok(REVIEW_PROVIDER_IDS.has(provider), `taskModels: ${provider}`);
-  }
-  const decision = new Set(Object.keys(DECISION_PROVIDERS));
-  const decisionOrder = String(config.vars.KANAREK_REVIEW_DECISION_PROVIDER_ORDER).split(',');
-  assertList(decisionOrder, 'decision');
-  for (const provider of decisionOrder) assert.ok(decision.has(provider), `decision: ${provider}`);
-  for (const provider of Object.keys(routing.decisionModels)) {
-    assert.ok(decision.has(provider), `decisionModels: ${provider}`);
-  }
 });

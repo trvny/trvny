@@ -132,12 +132,16 @@ per-model safety limits, but no second queue or model catalog to append.
 
 - `providerOrders.general` is the general free lane; `quip`, `review`,
   `judge` and `shitpost` override it for their respective tasks.
+  Omitted task orders inherit `general`; `[]` disables that free lane. Omit
+  unused provider/model pools. CI validates supplied entries, not a fixed roster.
 - `taskModels.<provider>.<task>` lists preferred models first, then appends
   unique models from `taskModels.<provider>.general`. Missing task lists inherit
   `general`; an explicit empty task list disables that provider for the task.
 - `decisionModels` is a separate, free decision-only System One pool.
 - `KANAREK_REVIEW_PAID_PROVIDER_ORDER` controls the paid review queue,
   which runs only after the free review phase or when explicitly requested.
+  An empty or omitted paid order disables the paid queue. Empty or omitted
+  decision order/model lists instead use the decision adapter defaults.
 
 Provider order stays exact. Model preferences use only the configured task and
 general lists (deduplicated); no hidden catalogs or extra providers.

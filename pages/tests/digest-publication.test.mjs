@@ -273,6 +273,6 @@ test('Teksty owns its native Astro layout and stylesheet', async () => {
   assert.match(textsPage, /<html lang="pl">/);
   assert.match(textsPage, /<link rel="canonical" href="https:\/\/bartek\.lol\/teksty\/"\s*\/?\s*>/);
   const styles = await Promise.all([...textsPage.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)]
-    .map(match => readFile(new URL('../astro/dist' + match[1], import.meta.url), 'utf8')));
-  assert.match(textsPage + styles.join('\n'), /\.digest-card\s*\.meta\s*\{/);
+    .map(match => readFile(new URL(`../astro/dist${match[1]}`, import.meta.url), 'utf8')));
+  assert.match(`${textsPage}${styles.join('\n')}`, /\.digest-card\s*\.meta\s*\{/);
 });

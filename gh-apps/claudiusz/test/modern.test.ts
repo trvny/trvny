@@ -121,18 +121,19 @@ test('unknown modern method is 404 / -32601; initialize always takes the legacy 
   }
 });
 
+async function legacyCall(method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
+  const request = new Request('https://claudiusz-mcp.test/mcp', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, ...headers },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  return (await (await worker.fetch(request, env)).json()) as Body;
+}
+
 test('legacy initialize and results stay unchanged', async () => {
-  const call = async (method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}) => {
-    const request = new Request('https://claudiusz-mcp.test/mcp', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${TOKEN}`, ...headers },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    });
-    return (await (await worker.fetch(request, env)).json()) as Body;
-  };
-  const init = (await call('initialize', { protocolVersion: '2025-11-25' })).result;
+  const init = (await legacyCall('initialize', { protocolVersion: '2025-11-25' })).result;
   assert.equal(init.protocolVersion, '2025-11-25');
-  const tools = (await call('tools/list', {}, { 'MCP-Protocol-Version': '2025-11-25' })).result;
+  const tools = (await legacyCall('tools/list', {}, { 'MCP-Protocol-Version': '2025-11-25' })).result;
   assert.ok(!('resultType' in tools));
 });
 

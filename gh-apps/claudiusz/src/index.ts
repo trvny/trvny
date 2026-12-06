@@ -157,14 +157,21 @@ async function icon(appId: string): Promise<Response> {
   });
 }
 
-async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = false): Promise<object | null> {
-  if (!req || typeof req !== 'object' || req.jsonrpc !== '2.0' || typeof req.method !== 'string') {
-    return err(null, -32600, 'Invalid request');
-  }
+function isRpc(value: unknown): value is RpcRequest & { method: string } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const rpc = value as RpcRequest;
+  return rpc.jsonrpc === '2.0' && typeof rpc.method === 'string';
+}
+
+// Modern results carry resultType; legacy ones stay unchanged.
+function envelope(modern: boolean, value: object): object {
+  return modern ? complete(value) : value;
+}
+
+async function handleRpc(req: unknown, env: Env, origin: string, modern = false): Promise<object | null> {
+  if (!isRpc(req)) return err(null, -32600, 'Invalid request');
   // Notifications (no id) never get a reply and never run tools.
   if (req.id === undefined) return null;
-  // Modern results carry resultType; legacy ones stay unchanged.
-  const result = (value: object) => (modern ? complete(value) : value);
   switch (req.method) {
     case 'server/discover':
       return ok(
@@ -198,7 +205,7 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = fal
     case 'notifications/cancelled':
       return null;
     case 'ping':
-      return ok(req.id, result({}), origin, env.CLAUDIUSZ_APP_ID);
+      return ok(req.id, envelope(modern, {}), origin, env.CLAUDIUSZ_APP_ID);
     case 'tools/list': {
       const tools = SKILLS.tools().map((tool) => ({ ...tool, icons: serverIcons(origin, env.CLAUDIUSZ_APP_ID) }));
       return ok(
@@ -214,12 +221,12 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = fal
       const rawArgs = req.params?.arguments;
       if (name === SKILL_TOOL) {
         try {
-          return ok(req.id, result(await SKILLS.callTool(name, rawArgs)), origin, env.CLAUDIUSZ_APP_ID);
+          return ok(req.id, envelope(modern, await SKILLS.callTool(name, rawArgs)), origin, env.CLAUDIUSZ_APP_ID);
         } catch (error) {
           if (!(error instanceof InvalidToolArgumentsError)) console.error(JSON.stringify({ tool: name, error: String(error) }));
           const text =
             error instanceof InvalidToolArgumentsError ? 'invalid skill arguments: uri must be a listed skill file' : 'internal error';
-          return ok(req.id, result({ content: [{ type: 'text', text }], isError: true }), origin, env.CLAUDIUSZ_APP_ID);
+          return ok(req.id, envelope(modern, { content: [{ type: 'text', text }], isError: true }), origin, env.CLAUDIUSZ_APP_ID);
         }
       }
       const args =
@@ -228,7 +235,7 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = fal
         const output = await callTool(env, name, args);
         return ok(
           req.id,
-          result({
+          envelope(modern, {
             content: [{ type: 'text', text: JSON.stringify(output) }],
             structuredContent: output,
             isError: false,
@@ -241,7 +248,7 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = fal
         if (!(error instanceof ToolError)) console.error(JSON.stringify({ tool: name, error: String(error) }));
         return ok(
           req.id,
-          result({ content: [{ type: 'text', text: message }], isError: true }),
+          envelope(modern, { content: [{ type: 'text', text: message }], isError: true }),
           origin,
           env.CLAUDIUSZ_APP_ID,
         );
@@ -313,7 +320,7 @@ export default {
       if (payload.some((entry) => isModernRequest(request, entry, PROTOCOL_VERSIONS))) {
         return json(err(null, -32600, 'Batch not supported in modern MCP'), 400);
       }
-      const responses = (await Promise.all(payload.map((entry) => handleRpc(entry as RpcRequest, env, origin)))).filter(
+      const responses = (await Promise.all(payload.map((entry) => handleRpc(entry, env, origin)))).filter(
         (entry): entry is object => entry !== null,
       );
       return responses.length ? json(responses) : new Response(null, { status: 202, headers: JSON_HEADERS });

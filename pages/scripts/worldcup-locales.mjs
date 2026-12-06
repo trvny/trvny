@@ -422,15 +422,10 @@ export const WORLD_CUP_TRANSLATIONS = [
   ]
 ];
 
-export function translateWorldcupText(value, language, rows, names = {}) {
-  if (language === "pl") return value;
-  const index = ["pl", "en", "ru", "zh"].indexOf(language);
-  if (index < 1 || !value.trim()) return value;
-  const core = value.trim().replace(/\s+/g, " ");
-  const exact = names[core];
-  if (exact) return value.replace(value.trim(), exact);
+export function createWorldcupTranslator(rows) {
+  const locales = ["pl", "en", "ru", "zh"];
   const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  for (const row of rows) {
+  const rules = rows.map(row => {
     const keys = [];
     const pattern = row[0].split(/(\{\d+\})/).map(piece => {
       const match = /^\{(\d+)\}$/.exec(piece);
@@ -438,16 +433,29 @@ export function translateWorldcupText(value, language, rows, names = {}) {
       keys.push(Number(match[1]));
       return "(.+?)";
     }).join("");
-    const match = new RegExp("^" + pattern + "$", "u").exec(core);
-    if (!match) continue;
-    const values = {};
-    keys.forEach((key, i) => { values[key] = translateWorldcupText(match[i + 1], language, rows, names); });
-    return value.replace(value.trim(), () => row[index].replace(/\{(\d+)\}/g, (_, key) => values[key] ?? ""));
+    return {row, keys, regex:new RegExp("^" + pattern + "$", "u"),
+      specificity:row[0].replace(/\{\d+\}/g, "").length};
+  }).sort((a,b) => b.specificity - a.specificity);
+  function translate(value, language, names = {}) {
+    const index = locales.indexOf(language);
+    if (index < 1 || !value.trim()) return value;
+    const core = value.trim().replace(/\s+/g, " ");
+    const name = core.endsWith(":") ? core.slice(0,-1) : core;
+    if (Object.hasOwn(names, name)) return value.replace(value.trim(), () => names[name] + (name === core ? "" : ":"));
+    for (const {row, keys, regex} of rules) {
+      const match = regex.exec(core);
+      if (!match) continue;
+      const values = {};
+      keys.forEach((key, i) => { values[key] = translate(match[i + 1], language, names); });
+      return value.replace(value.trim(), () => row[index].replace(/\{(\d+)\}/g, (_, key) => values[key] ?? ""));
+    }
+    return value;
   }
-  return value;
+  return translate;
 }
 
-function mountWorldcupLocale(data, rows, translate) {
+function mountWorldcupLocale(data, rows, createTranslator) {
+  const translate = createTranslator(rows);
   const root = document.querySelector("main.shell");
   if (!root || root.querySelector(".worldcup-languages")) return;
   const locales = ["pl", "en", "ru", "zh"];
@@ -465,14 +473,14 @@ function mountWorldcupLocale(data, rows, translate) {
   for (const locale of locales) {
     try {
       const formatter = new Intl.DisplayNames([langTags[locale]], {type:"language"});
-      namesByLocale[locale] = Object.fromEntries(data.map(row => [row.name, formatter.of(row.lang)]));
+      namesByLocale[locale] = Object.fromEntries(data.map(row => [row.name, formatter.of(row.lang.split("-")[0])]));
     } catch { namesByLocale[locale] = {}; }
   }
   const originals = new WeakMap();
   const attributes = new WeakMap();
-  function track(target, current, previous, write) {
+  function track(current, previous, write) {
     const source = previous && current === previous.rendered ? previous.source : current;
-    const rendered = translate(source, language, rows, namesByLocale[language]);
+    const rendered = translate(source, language, namesByLocale[language]);
     if (rendered !== current) write(rendered);
     return {source, rendered};
   }
@@ -490,7 +498,7 @@ function mountWorldcupLocale(data, rows, translate) {
     return button;
   });
   root.querySelector("header").prepend(controls);
-  const skipped = "script, style, #sampleText, .worldcup-languages, .quote, code, [lang='en'][href='en/']";
+  const skipped = "script, style, #sampleText, .worldcup-languages, .quote, [lang='en'][href='en/']";
   function apply() {
     // The sample and identifiers are benchmark inputs, never translated.
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -498,18 +506,18 @@ function mountWorldcupLocale(data, rows, translate) {
     });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.nodeValue.trim()) continue;
-      originals.set(node, track(node, node.nodeValue, originals.get(node), value => { node.nodeValue = value; }));
+      originals.set(node, track(node.nodeValue, originals.get(node), value => { node.nodeValue = value; }));
     }
     const meta = document.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"]');
     for (const element of [...root.querySelectorAll("[aria-label]"), ...meta]) {
       if (element === controls) continue;
       const attr = element.tagName === "META" ? "content" : "aria-label";
       const current = element.getAttribute(attr);
-      if (current !== null) attributes.set(element, track(element, current, attributes.get(element), value => element.setAttribute(attr, value)));
+      if (current !== null) attributes.set(element, track(current, attributes.get(element), value => element.setAttribute(attr, value)));
     }
     document.documentElement.lang = langTags[language];
     if (document.documentElement.hasAttribute("xml:lang")) document.documentElement.setAttribute("xml:lang", langTags[language]);
-    document.title = translate("Tokenowy Mundial AI", language, rows);
+    document.title = translate("Tokenowy Mundial AI", language);
     controls.setAttribute("aria-label", labels[language]);
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(locales[i] === language)));
   }
@@ -526,7 +534,7 @@ export function decorateWorldcup(html) {
   if (html.includes(START)) return html;
   const method = "[...document.querySelectorAll('.method-card')].find(c=>c.querySelector('b')?.textContent==='Tokenizer')";
   const end = "      render();\n    })();";
-  if (!html.includes(method) || !html.includes(end) || !html.includes("</head>")) throw new Error("Worldcup renderer structure changed");
-  const runtime = START + "\n(" + mountWorldcupLocale.toString() + ")(data, " + JSON.stringify(WORLD_CUP_TRANSLATIONS).replaceAll("<", "\\u003c") + ", " + translateWorldcupText.toString() + ");\n";
-  return html.replace(method, "document.querySelector('.method-card:last-child')").replace(end, "      render();\n" + runtime + "    })();").replace("</head>", CSS + "</head>");
+  if (!html.includes(method) || !html.includes(end) || !html.includes("<!-- worldcup-schema:start -->")) throw new Error("Worldcup renderer structure changed");
+  const runtime = START + "\n(" + mountWorldcupLocale.toString() + ")(data, " + JSON.stringify(WORLD_CUP_TRANSLATIONS).replaceAll("<", "\\u003c") + ", " + createWorldcupTranslator.toString() + ");\n";
+  return html.replace(method, "document.querySelector('.method-card:last-child')").replace(end, "      render();\n" + runtime + "    })();").replace("<!-- worldcup-schema:start -->", CSS + "<!-- worldcup-schema:start -->");
 }

@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { STATIC_PAGES, staticPaths, renderStaticShell, staticHeaders, writeStaticShell } from "../scripts/build-static-shell.mjs";
 
-import { WORLD_CUP_TRANSLATIONS, translateWorldcupText } from "../scripts/worldcup-locales.mjs";
+import { WORLD_CUP_TRANSLATIONS, createWorldcupTranslator } from "../scripts/worldcup-locales.mjs";
 import { worldcupData, renderWorldcupPolish, renderWorldcupEnglish } from "../scripts/worldcup-seo.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -129,9 +129,9 @@ test("worldcup locale controls preserve data and compile the existing renderer",
   const script = [...pl.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(match => match[1].includes("worldcup-i18n:start"));
   assert.ok(script);
   assert.doesNotThrow(() => new Function(script[1]));
-  const t = (value, locale) => translateWorldcupText(value, locale, WORLD_CUP_TRANSLATIONS);
+  const t = createWorldcupTranslator(WORLD_CUP_TRANSLATIONS);
   assert.equal(t("GPT-5 · 27 języków", "en"), "GPT-5 · 27 languages");
-  assert.equal(t("  miejs"+"ce 2 (remis) ", "ru"), "  место 2 (ничья) ");
+  assert.equal(t("  miejsce 2 (remis) ", "ru"), "  место 2 (ничья) ");
   assert.equal(t("Pełna tabela", "zh"), "完整表格");
   assert.equal(t("Tekst referencyjny", "pl"), "Tekst referencyjny");
   assert.equal(t("95 tokenów · +0% vs EN · indeks 100 · miejsce 2 · GPT-5", "en"), "95 tokens · +0% vs EN · index 100 · rank 2 · GPT-5");

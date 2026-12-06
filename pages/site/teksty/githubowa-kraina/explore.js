@@ -87,7 +87,7 @@
       content.replaceChildren(text('p', t('unavailable'), 'dialog-intro'), link(t('openProject'), activeCard.href));
     }
   };
-  const applyLanguage = next => {
+  const applyLanguage = (next, persist = true) => {
     if (!dictionaries?.[next]) return;
     language = next;
     const d = dictionaries[next];
@@ -160,9 +160,14 @@
       else if (currentRegion && dialogState === 'item') showItem(currentRegion, currentItem, false);
       else showStatus();
     }
-    try { localStorage.setItem('github-world-language', next); } catch { /* Storage is optional. */ }
+    if (persist) { try { localStorage.setItem('github-world-language', next); } catch { /* Storage is optional. */ } }
   };
   buttons.forEach(button => button.addEventListener('click', () => applyLanguage(button.dataset.language)));
+  const syncLanguage = event => {
+    if (event.key === 'github-world-language' && languages.includes(event.newValue) && event.newValue !== language) applyLanguage(event.newValue, false);
+  };
+  window.addEventListener('storage', syncLanguage);
+  document.addEventListener('astro:before-swap', () => window.removeEventListener('storage', syncLanguage), {once:true});
   $('#shuffleLore')?.addEventListener('click', () => {
     const options = dictionaries?.[language]?.lore || fallbackLore;
     if (!options || options.length < 2) return;

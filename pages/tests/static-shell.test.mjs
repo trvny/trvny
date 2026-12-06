@@ -126,6 +126,8 @@ test("worldcup locale controls preserve data and compile the existing renderer",
   assert.equal((pl.match(/worldcup-i18n:start/g) || []).length, 1);
   assert.match(pl, /--worldcup-link:#075c73/);
   assert.match(pl, /--worldcup-link:#8bdaf0/);
+  assert.match(pl, /addEventListener\("storage", syncLanguage\)/);
+  assert.match(pl, /button.setAttribute\("aria-label", nativeNames\[locale\]\)/);
   const script = [...pl.matchAll(/<script>([\s\S]*?)<\/script>/gi)].find(match => match[1].includes("worldcup-i18n:start"));
   assert.ok(script);
   assert.doesNotThrow(() => new Function(script[1]));

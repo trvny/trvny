@@ -467,11 +467,13 @@ function mountWorldcupLocale(data, rows, createTranslator) {
   const locales = ["pl", "en", "ru", "zh"];
   const langTags = {pl:"pl",en:"en",ru:"ru",zh:"zh-Hans"};
   const labels = {pl:"Język interfejsu",en:"Interface language",ru:"Язык интерфейса",zh:"界面语言"};
+  const nativeNames = {pl:"Polski",en:"English",ru:"Русский",zh:"中文"};
   const storageKey = "github-world-language";
   let stored = null;
   try { stored = localStorage.getItem(storageKey); } catch { /* Optional storage. */ }
   const browser = [...(navigator.languages || []), navigator.language].map(v => String(v || "").toLowerCase().split("-")[0]).find(v => locales.includes(v));
   let language = locales.includes(stored) ? stored : browser || "pl";
+  let storageUnavailable = false;
   const controls = document.createElement("div");
   controls.className = "controls worldcup-languages";
   controls.setAttribute("role","group");
@@ -495,16 +497,21 @@ function mountWorldcupLocale(data, rows, createTranslator) {
     button.type = "button";
     button.lang = langTags[locale];
     button.textContent = locale.toUpperCase();
+    button.setAttribute("aria-label", nativeNames[locale]);
     button.addEventListener("click", () => {
       language = locale;
-      try { localStorage.setItem(storageKey, locale); } catch { /* Optional storage. */ }
+      try { localStorage.setItem(storageKey, locale); storageUnavailable = false; } catch { storageUnavailable = true; }
       apply();
     });
     controls.append(button);
     return button;
   });
-  root.querySelector("header").prepend(controls);
-  const skipped = "script, style, #sampleText, .worldcup-languages, .quote, [lang='en'][href='en/']";
+  const notice = document.createElement("small");
+  notice.className = "subtle worldcup-storage-notice";
+  notice.setAttribute("role", "status");
+  notice.hidden = true;
+  root.querySelector("header").prepend(controls, notice);
+  const skipped = "script, style, #sampleText, .worldcup-languages, .worldcup-storage-notice, .quote, [lang='en'][href='en/']";
   function apply() {
     // The sample and identifiers are benchmark inputs, never translated.
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -516,20 +523,32 @@ function mountWorldcupLocale(data, rows, createTranslator) {
     }
     const meta = document.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"]');
     for (const element of [...root.querySelectorAll("[aria-label]"), ...meta]) {
-      if (element === controls) continue;
+      if (element === controls || controls.contains(element)) continue;
       const attr = element.tagName === "META" ? "content" : "aria-label";
       const current = element.getAttribute(attr);
       if (current !== null) attributes.set(element, track(current, attributes.get(element), value => element.setAttribute(attr, value)));
+    }
+    for (const element of root.querySelectorAll(".rank-name, .place .lang, #sampleLanguage, #tableBody td:nth-child(2)")) {
+      element.lang = language === "pl" ? "en" : langTags[language];
     }
     document.documentElement.lang = langTags[language];
     if (document.documentElement.hasAttribute("xml:lang")) document.documentElement.setAttribute("xml:lang", langTags[language]);
     document.title = translate("Tokenowy Mundial AI", language);
     controls.setAttribute("aria-label", labels[language]);
+    notice.hidden = !storageUnavailable;
+    notice.textContent = ({pl:"Pamięć przeglądarki niedostępna. Wybór działa tylko na tej stronie.",en:"Browser storage unavailable. Language choice applies to this page only.",ru:"Хранилище браузера недоступно. Выбор языка действует только на этой странице.",zh:"浏览器存储不可用。语言选择仅对当前页面有效。"})[language];
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(locales[i] === language)));
   }
   // Existing renderer handles tokenizer/metric/rank clicks first. Translate its
   // new nodes on bubbling; keep current selections and original corpus intact.
   root.addEventListener("click", apply);
+  const syncLanguage = event => {
+    if (event.key !== storageKey || !locales.includes(event.newValue) || event.newValue === language) return;
+    language = event.newValue;
+    apply();
+  };
+  window.addEventListener("storage", syncLanguage);
+  document.addEventListener("astro:before-swap", () => window.removeEventListener("storage", syncLanguage), {once:true});
   apply();
 }
 

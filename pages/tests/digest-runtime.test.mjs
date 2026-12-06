@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
+import { onRequest } from '../functions/_middleware.js';
+import { getDigestPosts, latestFirst } from '../functions/_shared/digests.js';
 import { digestApi, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.js';
 
 const schema = await readFile(new URL('../worker/migrations/0001_coczydziennik.sql', import.meta.url), 'utf8');
+const activeDateSchema = await readFile(new URL('../worker/migrations/0002_active_digest_date.sql', import.meta.url), 'utf8');
 const payload = {date:'2026-12-06',title:'News',description:'Summary',markdown:'## AI i technologie\n\n[Source](https://example.com)'};
 
 function fixture() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(schema);
+  sqlite.exec(activeDateSchema);
   const db = { prepare(sql) {
     const stmt = sqlite.prepare(sql);
     let args = [];
@@ -42,6 +46,7 @@ test('envelope validation and safe GFM rendering',()=>{
   const html=renderDigestMarkdown('<script>alert(1)</script>\n\n[x](javascript:alert%281%29)\n\n| A | B |\n|---|---|\n| 1 | 2 |');
   assert.doesNotMatch(html,/<script|href="javascript:/i);
   assert.match(html,/<table>/);
+  assert.doesNotMatch(renderDigestMarkdown('![Example](https://example.com/image.png)'),/<img/i);
 });
 
 test('scoped credentials, moderation privacy, idempotency, date uniqueness',async()=>{
@@ -53,6 +58,7 @@ test('scoped credentials, moderation privacy, idempotency, date uniqueness',asyn
     assert.equal(draft.status,201);
     assert.equal(draft.data.status,'pending');
     assert.equal((await call('submissions','guest',payload)).data.id,draft.data.id);
+    assert.equal((await call('submissions','guest',{...payload,title:'Other'})).status,409);
     assert.deepEqual(await listPublishedIssues(env),[]);
     assert.equal(await getPublishedIssue(env,payload.date),null);
     assert.equal((await call('submissions','guest',undefined,'GET')).status,401);
@@ -77,6 +83,11 @@ test('scoped credentials, moderation privacy, idempotency, date uniqueness',asyn
     assert.equal((await call('submissions/'+pending.data.id+'/reject','owner')).status,200);
     assert.equal((await call('submissions/'+pending.data.id+'/approve','owner')).status,409);
     assert.equal((await listPublishedIssues(env)).length,2);
+    const next = {...payload,date:'2026-12-09'};
+    const reserved = await call('submissions','guest',next);
+    assert.equal((await call('publish','owner',next)).data.id,reserved.data.id);
+    assert.equal((await call('publish','owner',next)).data.status,'published');
+    assert.equal((await call('submissions','guest',{...next,title:'Other'})).status,409);
   } finally { sqlite.close(); }
 });
 
@@ -87,5 +98,41 @@ test('static index outage prevents publication and missing owner secret fails cl
     assert.equal((await call('publish','owner',payload)).status,503);
     env.DIGEST_PUBLISH_TOKEN='';
     assert.equal((await call('submissions','guest',payload)).status,503);
+  } finally { sqlite.close(); }
+});
+
+test('public OpenAPI declares all routes, scopes and a valid envelope', async () => {
+  const spec = JSON.parse(await readFile(new URL('../astro/public/przeglad/openapi.json', import.meta.url), 'utf8'));
+  assert.equal(spec.openapi, '3.1.0');
+  const submit = spec.paths['/api/przeglad/submissions'];
+  assert.deepEqual(submit.post.security, [{guestToken:[]},{ownerToken:[]}]);
+  assert.deepEqual(submit.get.security, [{ownerToken:[]}]);
+  assert.deepEqual(spec.paths['/api/przeglad/publish'].post.security, [{ownerToken:[]}]);
+  const envelope = submit.post.requestBody.content['text/markdown'].example;
+  assert.equal(parseDigestEnvelope('text/markdown', envelope).ok,true);
+  for (const action of ['approve','reject']) {
+    assert.deepEqual(spec.paths['/api/przeglad/submissions/{id}/'+action].post.security,[{ownerToken:[]}]);
+  }
+});
+
+test('published runtime metadata, historic priority and unavailable index', async () => {
+  const {env,call,sqlite}=fixture();
+  try {
+    env.ASSETS.fetch=async()=>Response.json([{id:'2026-11-02',title:'Historic',description:'Original',date:'2026-11-02T00:00:00Z'}]);
+    const created=await call('publish','owner',payload);
+    assert.equal(created.status,201);
+    const request=new Request('https://bartek.lol/przeglad/index.json');
+    const response=await onRequest({request,env});
+    assert.equal(response.status,200);
+    const issues=await response.json();
+    assert.deepEqual(issues.map(issue=>issue.id),['2026-12-06','2026-11-02']);
+    assert.equal(issues[0].runtime,true);
+    assert.equal('markdown' in issues[0],false);
+    const posts=(await getDigestPosts({request,env})).sort(latestFirst);
+    assert.equal(posts[0].slug,payload.date);
+    const md=await onRequest({request:new Request('https://bartek.lol/przeglad/2026-12-06/index.md'),env});
+    assert.match(await md.text(),/## AI i technologie/);
+    env.DIGEST_DB.prepare=()=>{throw new Error('D1 unavailable');};
+    assert.equal((await onRequest({request,env})).status,503);
   } finally { sqlite.close(); }
 });

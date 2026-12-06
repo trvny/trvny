@@ -5,6 +5,7 @@ import { ORIGIN } from "./_shared/page-seo.js";
 import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
 import { forwardHubRequest } from "./_shared/hub-backend.js";
+import { breadcrumbJson } from "../astro/src/lib/breadcrumbs.mjs";
 import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.js";
 
 // Edge rules also cover static paths that bypass Functions.
@@ -14,6 +15,8 @@ const FEED_ALIAS_HOSTS = new Set(["trfny.com", "www.trfny.com"]);
 const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
   ["/.well-known/ard.json", "application/ard+json"],
+  ["/przeglad/openapi.json", "application/json"],
+  ["/przeglad/llms.txt", "text/plain"],
   ["/.well-known/ai-catalog.json", "application/ai-catalog+json"],
   ["/.well-known/aistee-oauth-client.json", "application/json"],
 ]);
@@ -160,6 +163,18 @@ function withPreviewNoindex(response, hostname) {
   });
 }
 
+function digestUnavailable() {
+  console.warn("digest_index_unavailable");
+  return new Response("Digest temporarily unavailable", { status: 503, headers: { "cache-control": "no-store" } });
+}
+
+async function mergedDigestIndex(context) {
+  const [historical, runtime] = await Promise.all([staticDigestIndex(context), listPublishedIssues(context.env)]);
+  const byDate = new Map(historical.map(item => [item.id, item]));
+  for (const issue of runtime) if (!byDate.has(issue.id)) byDate.set(issue.id, issue);
+  return [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id));
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
@@ -236,22 +251,29 @@ export async function onRequest(context) {
   }
 
   if (url.pathname === "/przeglad/index.json") {
-    if (!["GET", "HEAD"].includes(context.request.method)) return new Response(null, { status: 405 });
-    const [staticItems, runtime] = await Promise.all([
-      staticDigestIndex(context).catch(() => []), listPublishedIssues(context.env).catch(() => []),
-    ]);
-    const byDate = new Map(staticItems.map(item => [item.id, item]));
-    for (const issue of runtime) if (!byDate.has(issue.id)) byDate.set(issue.id, issue);
-    const items = [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id));
-    return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : JSON.stringify(items), {
-      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-    }), url.hostname);
+    if (!["GET", "HEAD"].includes(context.request.method)) return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+    try {
+      const items = await mergedDigestIndex(context);
+      return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : JSON.stringify(items), {
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      }), url.hostname);
+    } catch {
+      return digestUnavailable();
+    }
   }
 
   const runtimeDateMatch = /^\/przeglad\/(\d{4}-\d{2}-\d{2})(\/(?:index\.md)?|\/index\.html)?$/u.exec(url.pathname);
   if (runtimeDateMatch) {
     const date = runtimeDateMatch[1];
-    const issue = await getPublishedIssue(context.env, date).catch(() => null);
+    let issue;
+    if (context.env?.DIGEST_DB) {
+      try {
+        const historical = (await staticDigestIndex(context)).some(item => item.id === date);
+        if (!historical) issue = await getPublishedIssue(context.env, date);
+      } catch {
+        return digestUnavailable();
+      }
+    }
     if (issue) {
       if (!["GET", "HEAD"].includes(context.request.method)) {
         return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
@@ -282,6 +304,11 @@ export async function onRequest(context) {
         datePublished: issue.date,
         inLanguage: "pl",
       }).replaceAll("<", "\\u003c");
+      const crumbs = breadcrumbJson([
+        { name: "TRAVNY", item: ORIGIN + "/" },
+        { name: "CoCzyDziennik", item: ORIGIN + "/przeglad/" },
+        { name: issue.title, item: canonical },
+      ]);
       let rewriter = new globalThis.HTMLRewriter()
         .on("title", { element(element) { element.setInnerContent(issue.title + " · TRAVNY"); } })
         .on("meta[name=\"description\"]", { element(element) { element.setAttribute("content", issue.description); } })
@@ -291,7 +318,7 @@ export async function onRequest(context) {
         .on("link[rel=\"alternate\"][type=\"text/markdown\"]", { element(element) { element.remove(); } })
         .on("script[type=\"application/ld+json\"]", { element(element) { element.remove(); } })
         .on("head", { element(element) {
-        element.append(`<meta property="og:type" content="article"><meta property="og:title" content="${escapeHtml(issue.title)} · TRAVNY"><meta property="og:description" content="${escapeHtml(issue.description)}"><meta property="og:url" content="${canonical}"><link rel="alternate" type="text/markdown" href="/przeglad/${date}/index.md"><script type="application/ld+json">${ld}</script>`, { html: true });
+        element.append(`<meta property="og:type" content="article"><meta property="og:title" content="${escapeHtml(issue.title)} · TRAVNY"><meta property="og:description" content="${escapeHtml(issue.description)}"><meta property="og:url" content="${canonical}"><link rel="alternate" type="text/markdown" href="/przeglad/${date}/index.md"><script type="application/ld+json">${ld}</script><script type="application/ld+json">${crumbs}</script><meta property="og:image" content="https://bartek.lol/assets/og.png">`, { html: true });
       } });
       const response = rewriter.transform(shellResponse);
       const headers = new Headers(response.headers);
@@ -299,6 +326,7 @@ export async function onRequest(context) {
       headers.delete("content-length");
       headers.delete("etag");
       headers.set("content-language", "pl");
+      headers.set("referrer-policy", "no-referrer");
       varyAccept(headers);
       headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
       return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {
@@ -311,15 +339,16 @@ export async function onRequest(context) {
 
   if ((url.pathname === "/przeglad/index.md" || (["/przeglad", "/przeglad/", "/przeglad/index.html"].includes(url.pathname)
     && prefersMarkdown(context.request.headers.get("accept") || ""))) && ["GET", "HEAD"].includes(context.request.method)) {
-    const runtime = await listPublishedIssues(context.env).catch(() => []);
-    if (runtime.length) {
-      const byDate = new Map(runtime.map(item => [item.id, item]));
-      for (const item of await staticDigestIndex(context).catch(() => [])) byDate.set(item.id, item);
-      const lines = [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id))
-        .map(item => "- [" + item.id + "](/przeglad/" + item.id + "/): " + item.title);
-      return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : "# CoCzyDziennik\n\n" + lines.join("\n") + "\n", {
-        headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store", vary: "Accept" },
-      }), url.hostname);
+    if (context.env?.DIGEST_DB) {
+      try {
+        const items = await mergedDigestIndex(context);
+        const lines = items.map(item => `- [${item.id}](/przeglad/${item.id}/): ${item.title}`);
+        return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : "# CoCzyDziennik\n\n" + lines.join("\n") + "\n", {
+          headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store", vary: "Accept" },
+        }), url.hostname);
+      } catch {
+        return digestUnavailable();
+      }
     }
   }
 
@@ -382,13 +411,30 @@ export async function onRequest(context) {
     }
     transformed = rewriter.transform(assetResponse);
   } else if (["/przeglad", "/przeglad/", "/przeglad/index.html"].includes(url.pathname)) {
-    const runtime = await listPublishedIssues(context.env).catch(() => []);
-    if (runtime.length) {
-      const cards = runtime.map(issue => '<a class="issue" href="/przeglad/' + issue.id + '/"><span class="date">'
-        + issue.date + '</span><h2>' + escapeHtml(issue.title) + '</h2><p>' + escapeHtml(issue.description) + '</p></a>').join("");
-      transformed = new globalThis.HTMLRewriter().on("#runtime-issues", {
-        element(element) { element.setInnerContent(cards, { html: true }); },
-      }).transform(assetResponse);
+    if (context.env?.DIGEST_DB) {
+      try {
+        const items = await mergedDigestIndex(context);
+        const formatDate = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeZone: "UTC" });
+        const rows = items.map(issue => ({
+          id: issue.id, date: formatDate.format(new Date(issue.id + "T00:00:00Z")),
+          title: issue.title, summary: issue.description, topics: issue.topics || [],
+        }));
+        const runtime = rows.filter((_, index) => items[index].runtime);
+        if (runtime.length) {
+          const cards = rows.map(issue => `<a class="issue" href="/przeglad/${issue.id}/"><span class="date">${escapeHtml(issue.date)}</span><h2>${escapeHtml(issue.title)}</h2><p>${escapeHtml(issue.summary)}</p></a>`).join("");
+          transformed = new globalThis.HTMLRewriter()
+            .on("#runtime-issues", {
+              element(element) {
+                element.setAttribute("data-issues", JSON.stringify(runtime));
+                element.setInnerContent(cards, { html: true });
+              },
+            })
+            .on("#digest-archive-island", { element(element) { element.setAttribute("hidden", ""); } })
+            .transform(assetResponse);
+        }
+      } catch {
+        return digestUnavailable();
+      }
     }
   } else if (page !== "texts" && !url.pathname.startsWith("/przeglad/inbox") && !isAstroShellPage(url.pathname)) {
     transformed = new globalThis.HTMLRewriter()

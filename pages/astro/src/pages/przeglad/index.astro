@@ -25,8 +25,8 @@ const archive = await Promise.all(issues.map(async issue => {
     <section aria-labelledby="issues-heading">
       <h2 id="issues-heading">Wydania</h2>
       <div id="runtime-issues"></div>
-      <DigestArchive client:idle issues={archive} />
+      <div id="digest-archive-island"><DigestArchive client:idle issues={archive} /></div>
     </section>
-    <aside class="sidebar"><h2>O przeglądzie</h2><p>Publiczna wersja przeglądu przygotowywanego co trzy dni. Każde wydanie zostaje w archiwum.</p><a href="/teksty/">Pozostałe teksty TRAVNY</a><p><a href="/przeglad/inbox/">Submit an issue</a></p></aside>
+    <aside class="sidebar"><h2>O przeglądzie</h2><p>Publiczna wersja przeglądu przygotowywanego co trzy dni. Każde wydanie zostaje w archiwum.</p><a href="/teksty/">Pozostałe teksty TRAVNY</a><p><a href="/przeglad/inbox/">Zgłoś wydanie</a></p></aside>
   </div>
 </DigestLayout>

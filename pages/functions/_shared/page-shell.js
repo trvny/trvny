@@ -21,7 +21,7 @@ export const NAV_BODY = `
   <div id="trvny-page-search-results" aria-label="Page search results" hidden></div>
 </aside>
 <script src="/assets/nav.js?v=${NAV_ASSET_VERSION}" defer data-astro-rerun></script>
-<script src="/assets/webmcp.js?v=5" defer></script>`;
+<script src="/assets/webmcp.js?v=6" defer></script>`;
 
 export function pageShellHead(pathname, page) {
   const canonical = page === "papagenerator"

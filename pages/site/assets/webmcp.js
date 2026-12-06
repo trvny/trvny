@@ -106,6 +106,7 @@
         { name: "TRAVNY Radio guide", url: base + "/radio/index.md" },
         { name: "TRAVNY Radio now playing", url: base + "/api/radio-station?station=travny" },
         { name: "Publications", url: base + "/teksty/feed.xml" },
+        { name: "CoCzyDziennik publishing guide", url: base + "/przeglad/llms.txt" },
         { name: "Project atlas", url: base + "/teksty/githubowa-kraina/atlas.json" },
         { name: "Infrastructure snapshot", url: base + infrastructurePath },
         { name: "Sitemap", url: base + "/sitemap.xml" },
@@ -346,21 +347,20 @@
     name: "prepare_coczydziennik_submission",
     title: "Prepare CoCzyDziennik issue",
     description: "Fill the inbox form with a digest envelope. Does not publish or request credentials.",
-    inputSchema: { type: "object", properties: { envelope: { type: "string", maxLength: 102400 } }, required: ["envelope"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { envelope: { type: "string", maxLength: 131072 } }, required: ["envelope"], additionalProperties: false },
     annotations: { readOnlyHint: false },
     execute(input = {}) {
       const envelope = input?.envelope;
-      if (typeof envelope !== "string" || !envelope.startsWith("coczydziennik-v1\n") || envelope.length > 102400) {
+      if (typeof envelope !== "string" || !/^coczydziennik-v1\r?\n/.test(envelope) || new TextEncoder().encode(envelope).length > 131072) {
         return { ok: false, error: "Invalid digest envelope." };
       }
-      const field = document.getElementById("digest-envelope");
+      const field = document.getElementById?.("digest-envelope");
       if (!field) return { ok: false, error: "Open /przeglad/inbox/ first." };
       field.value = envelope;
       return { ok: true, status: "Prepared. Review and submit manually." };
     },
   };
-  const definitions = [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch];
-  if (document.getElementById?.("digest-envelope")) definitions.push(prepareDigest);
+  const definitions = [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch, prepareDigest];
   for (const definition of definitions) {
     try {
       Promise.resolve(context.registerTool(definition, { signal: lifecycle.signal }))

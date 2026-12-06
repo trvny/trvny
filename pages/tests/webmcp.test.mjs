@@ -37,7 +37,7 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
       querySelectorAll: selector => selector === ".trvny-nav-link[href]" ? links : [],
     }, window, AbortController, console,
   });
-  assert.equal(tools.size, 9);
+  assert.equal(tools.size, 10);
   const list = tools.get("list_travny_destinations");
   assert.equal(list.tool.annotations.readOnlyHint, true);
   assert.equal(list.tool.execute({ query: "feed" }).destinations.length, 1);
@@ -55,6 +55,7 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
     { name: "TRAVNY Radio guide", url: origin + "/radio/index.md" },
     { name: "TRAVNY Radio now playing", url: origin + "/api/radio-station?station=travny" },
     { name: "Publications", url: origin + "/teksty/feed.xml" },
+    { name: "CoCzyDziennik publishing guide", url: origin + "/przeglad/llms.txt" },
     { name: "Project atlas", url: origin + "/teksty/githubowa-kraina/atlas.json" },
     { name: "Infrastructure snapshot", url: origin + "/teksty/githubowa-kraina/infrastructure.json" },
     { name: "Sitemap", url: origin + "/sitemap.xml" },
@@ -113,9 +114,9 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
     navigator: { modelContext: { registerTool: (tool, options) => tools.set(tool.name, { tool, options }) } },
     window: new EventTarget(), AbortController, console,
   });
-  assert.equal(tools.size, 9);
+  assert.equal(tools.size, 10);
   assert.equal(tools.get("list_travny_destinations").tool.execute().destinations.length, 0);
-  assert.equal(tools.get("get_travny_agent_resources").tool.execute().resources.length, 11);
+  assert.equal(tools.get("get_travny_agent_resources").tool.execute().resources.length, 12);
   const cached = new Event("pagehide");
   cached.persisted = true;
   window.dispatchEvent(cached);
@@ -176,4 +177,23 @@ test("infrastructure connections use the public map snapshot and fixed URL", asy
   assert.ok(info.connections.some(({ direction }) => direction === "outgoing"));
   assert.deepEqual(requests, ["/teksty/githubowa-kraina/infrastructure.json"]);
   assert.equal((await tool.execute({ id: "unknown-node" })).error, "Unknown infrastructure node.");
+});
+
+test("digest preparation accepts CRLF and fills only the form", async () => {
+  const source = await readFile(new URL("../site/assets/webmcp.js", import.meta.url), "utf8");
+  const tools = new Map();
+  let field = null;
+  runInNewContext(source, {
+    document: { modelContext: { registerTool: tool => tools.set(tool.name, tool) },
+      getElementById: () => field, querySelectorAll: () => [] },
+    window: new EventTarget(), AbortController, TextEncoder, console,
+  });
+  const tool = tools.get("prepare_coczydziennik_submission");
+  const envelope = 'coczydziennik-v1\r\n{"date":"2026-12-06","title":"News","description":"Summary"}\r\n---\r\n## News';
+  assert.equal(tool.execute({ envelope }).ok, false);
+  field = { value: '' };
+  assert.equal(tool.execute({ envelope }).ok, true);
+  assert.equal(field.value, envelope);
+  assert.equal(tool.execute({ envelope: 'bad' }).ok, false);
+  assert.equal(tool.execute({ envelope: envelope + 'ą'.repeat(70000) }).ok, false);
 });

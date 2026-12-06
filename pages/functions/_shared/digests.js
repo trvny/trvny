@@ -7,7 +7,7 @@ export async function getDigestPosts(context) {
       const items = await response.json();
       if (Array.isArray(items)) staticItems = items;
     }
-  } catch {}
+  } catch { console.warn("digest_index_unavailable"); }
   const staticPosts = staticItems.filter((item) =>
       item && /^\d{4}-\d{2}-\d{2}$/.test(item.id)
       && typeof item.title === 'string' && item.title.trim()
@@ -34,7 +34,6 @@ export async function getDigestPosts(context) {
         title: issue.title,
         summary: issue.description,
         date: issue.date,
-        published: issue.published_at,
         runtime: true,
         updated: new Date(issue.updated || issue.published_at).toISOString(),
         kind: 'PRZEGLĄD',
@@ -43,7 +42,7 @@ export async function getDigestPosts(context) {
         digest: true,
       }));
     }
-  } catch {}
+  } catch { console.warn("digest_runtime_unavailable"); }
   const byDate = new Map(staticPosts.map(post => [post.slug, post]));
   for (const post of runtimePosts) if (!byDate.has(post.slug)) byDate.set(post.slug, post);
   return [...byDate.values()];

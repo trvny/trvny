@@ -34,7 +34,7 @@ export function validateDigestMetadata(value) {
   if (!validDate(value.date)) return { ok: false, error: "Invalid date." };
   for (const [field, max] of [["title", 160], ["description", 500]]) {
     if (typeof value[field] !== "string" || !value[field].trim() || value[field].length > max
-      || /[\u0000-\u001f\u007f]/u.test(value[field])) return { ok: false, error: "Invalid " + field + "." };
+      || [...value[field]].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return { ok: false, error: `Invalid ${field}.` };
   }
   if (typeof value.markdown !== "string" || !value.markdown.trim()
     || encoder.encode(value.markdown).length > MAX_MARKDOWN_BYTES) {
@@ -83,7 +83,7 @@ export async function readBoundedRequest(request) {
     }
     return { ok: true, text: text + decoder.decode() };
   } catch {
-    await reader.cancel().catch(() => {});
+    await reader.cancel().catch(() => undefined);
     return { ok: false, status: 400 };
   } finally {
     reader.releaseLock();
@@ -116,8 +116,8 @@ export async function listPublishedIssues(env) {
     published_at: row.published_at, updated: row.updated_at, topics: JSON.parse(row.topics), runtime: true }));
 }
 
-export async function getPublishedIssue(env, date) {
-  if (!env?.DIGEST_DB || !validDate(date)) return null;
+export function getPublishedIssue(env, date) {
+  if (!env?.DIGEST_DB || !validDate(date)) return Promise.resolve(null);
   return env.DIGEST_DB.prepare(
     "SELECT date,title,description,markdown,published_at,updated_at FROM digest_submissions WHERE date=? AND status='published'"
   ).bind(date).first();
@@ -137,33 +137,46 @@ async function submit(context, direct) {
   if (!parsed.ok) return json({ error: parsed.error }, 400);
   const value = parsed.value;
   const hash = digestHash(value);
-  const old = await db.prepare("SELECT " + META + " FROM digest_submissions WHERE content_hash=?").bind(hash).first();
-  if (old && (!direct || old.status === "published")) return json(receipt(old));
-  if (old?.status === "rejected") return json({ error: "Submission rejected." }, 409);
+  const lookup = () => db.prepare(`SELECT ${META} FROM digest_submissions WHERE content_hash=?`).bind(hash).first();
+  const old = await lookup();
+  if (old?.status === "published") return json(receipt(old));
+  if (old?.status === "rejected") return direct ? json({ error: "Submission rejected." }, 409) : json(receipt(old));
   if ((await staticDigestIndex(context)).some(item => item.id === value.date)) {
     return json({ error: "Issue already exists." }, 409);
   }
+  const occupied = await db.prepare("SELECT id FROM digest_submissions WHERE date=? AND status='published'").bind(value.date).first();
+  if (occupied) return json({ error: "Issue already exists." }, 409);
+  if (old && !direct) return json(receipt(old));
   const now = new Date().toISOString();
   const id = old?.id || crypto.randomUUID();
+  async function promote(row) {
+    await db.prepare("UPDATE digest_submissions SET status='published',updated_at=?,published_at=? WHERE id=? AND status='pending'")
+      .bind(now, now, row.id).run();
+    const current = await lookup();
+    return current?.status === "published"
+      ? json(receipt(current), 200) : json({ error: "Submission changed." }, 409);
+  }
   try {
     if (old) {
-      const result = await db.prepare(
-        "UPDATE digest_submissions SET status='published',updated_at=?,published_at=? WHERE id=? AND status='pending'"
-      ).bind(now, now, id).run();
-      if (!result.meta.changes) return json({ error: "Submission changed." }, 409);
+      return await promote(old);
     } else {
       const status = direct ? "published" : "pending";
       const result = await db.prepare(
         "INSERT INTO digest_submissions (id,date,title,description,markdown,content_hash,status,created_at,updated_at,published_at,topics) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published') AND (?='published' OR (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?)"
       ).bind(id,value.date,value.title,value.description,value.markdown,hash,status,now,now,direct ? now : null,
         topicsFor(value.markdown),value.date,status,MAX_PENDING).run();
-      if (!result.meta.changes) return json({ error: "Issue already exists or inbox full." }, 409);
+      if (!result.meta.changes) {
+        const duplicate = await lookup();
+        if (duplicate?.status === "published" || (duplicate && !direct)) return json(receipt(duplicate));
+        return json({ error: "Issue already exists or inbox full." }, 409);
+      }
     }
   } catch (error) {
     if (!/unique constraint/i.test(String(error?.message))) throw error;
-    const duplicate = await db.prepare("SELECT " + META + " FROM digest_submissions WHERE content_hash=?").bind(hash).first();
-    if (duplicate && (!direct || duplicate.status === "published")) return json(receipt(duplicate));
-    return json({ error: "Issue already exists or submission changed." }, 409);
+    const duplicate = await lookup();
+    if (duplicate?.status === "published" || (duplicate && !direct)) return json(receipt(duplicate));
+    if (duplicate?.status === "pending" && direct) return await promote(duplicate);
+    return json({ error: "Issue date already reserved or submission changed." }, 409);
   }
   return json(receipt({ id, date: value.date, status: direct ? "published" : "pending" }), 201);
 }
@@ -220,7 +233,14 @@ export async function digestApi(context) {
 
 export function renderDigestMarkdown(markdown) {
   return micromark(markdown, { allowDangerousHtml: false, allowDangerousProtocol: false,
-    extensions: [gfm()], htmlExtensions: [gfmHtml()] });
+    extensions: [gfm()], htmlExtensions: [gfmHtml()] })
+    // Link external images instead of causing a reader-side request.
+    .replace(/<img\b[^>]*>/gi, image => {
+      const src = /\bsrc="([^"]*)"/i.exec(image)?.[1];
+      const alt = /\balt="([^"]*)"/i.exec(image)?.[1] || "Image";
+      return src && /^https?:\/\//i.test(src)
+        ? `<a href="${src}" rel="noreferrer noopener">${alt}</a>` : alt;
+    });
 }
 
 export function markdownResponse(issue, headOnly = false) {

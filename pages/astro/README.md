@@ -30,43 +30,24 @@ No new Worker, feed pipeline or duplicated source of truth.
 New issues: D1 `coczydziennik`, one record per submission, atomic status change.
 No content commits, PR, build or second feed. Existing Astro issues: immutable
 historical sources; original paths and Atom IDs retained. Never add duplicate dates.
+Never add digests to posts.json. One latest issue on home and Teksty;
+featured article rules unchanged.
 
 ### Send
 
-Open `https://bartek.lol/przeglad/inbox/` or POST to
-`https://bartek.lol/api/przeglad/submissions` (moderation) or
-`https://bartek.lol/api/przeglad/publish` (owner, immediate).
-Authorization: `Bearer <token>`. Content-Type: `text/markdown`.
-
-```text
-coczydziennik-v1
-{"date":"2026-12-06","title":"CoCzyDziennik","description":"Summary"}
----
-## News
-
-Verified facts and [source](https://example.com/).
-```
-
-JSON alternative: `{date,title,description,markdown}`. UTF-8. 128 KiB request,
-100 KiB Markdown. Safe GFM, no HTML execution. No MDX or magazine frontmatter
-for runtime issues yet. Direct source links; verify dates and claims; strip
-private/account-specific details and chat citation markers. Identical retries
-return existing receipt; conflicting published dates return 409.
-
-Owner: GET `/api/przeglad/submissions` (pending only), GET
-`/api/przeglad/submissions/{id}` (full Markdown); POST
-`/api/przeglad/submissions/{id}/approve` or `/reject`. Pending cap: 100.
-WebMCP `prepare_coczydziennik_submission` on inbox fills textarea only;
-operator supplies token and submits manually.
+Canonical public contract: [agent guide](public/przeglad/llms.txt),
+[OpenAPI 3.1](public/przeglad/openapi.json). Live endpoints:
+[guide](https://bartek.lol/przeglad/llms.txt),
+[OpenAPI](https://bartek.lol/przeglad/openapi.json).
 
 ### One-time deployment
 
-Existing Worker `bartek`, binding `DIGEST_DB`. Apply
-`pages/worker/migrations/0001_coczydziennik.sql` before deployment.
+Existing Worker `bartek`, binding `DIGEST_DB`. Apply all SQL migrations in
+`pages/worker/migrations/` before deployment.
 Set distinct high-entropy Worker secrets `DIGEST_PUBLISH_TOKEN` (owner) and
 `DIGEST_SUBMIT_TOKEN` (optional guest, moderation only). Never put secrets in
 content, repo, URL or model prompt. API fails closed without owner token.
-No anonymous submissions. Rotate tokens independently.
+No anonymous submissions. Rotate tokens independently. One active submission per date; reject it before submitting different content.
 
 Verify permalink, archive, JSON/Markdown, latest home and Teksty card, shared
 Atom feed (latest 100 by update). No per-issue sitemap entries. Preserve
@@ -167,4 +148,4 @@ References: [YouTube](https://developers.google.com/youtube/player_parameters),
 [TikTok](https://developers.tiktok.com/docs/en/embed-player),
 [Spotify](https://developer.spotify.com/documentation/embeds/tutorials/creating-an-embed).
 
-One Markdown commit per edition; no per-issue code, CSS, workflow or feed changes.
+Historical sources only. New issues: API, no per-issue Git changes.

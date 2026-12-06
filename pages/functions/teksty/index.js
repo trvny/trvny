@@ -32,7 +32,12 @@ export async function onRequest(context) {
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok || !contentType.includes("text/html")) return response;
 
-  const [[shitpost], digests] = await Promise.all([latestShitpost, getDigestPosts(context)]);
+  let timer;
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(() => { console.warn("digest_lookup_timeout"); resolve([]); }, 4000);
+  });
+  const [[shitpost], digests] = await Promise.all([latestShitpost,
+    Promise.race([getDigestPosts(context), deadline]).finally(() => clearTimeout(timer))]);
   const newest = digests.sort(latestFirst)[0];
   const latest = newest?.runtime ? newest : null;
   const rewriter = new globalThis.HTMLRewriter();

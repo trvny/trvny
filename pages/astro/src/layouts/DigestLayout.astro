@@ -31,7 +31,7 @@ const articleJson = article && JSON.stringify({
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content={description} />
   <meta name="robots" content={noindex ? "noindex,nofollow" : "index,follow"} />
-  <link rel="canonical" href={canonical} />
+  {!noindex && <link rel="canonical" href={canonical} />}
   <meta property="og:type" content={article ? 'article' : 'website'} />
   <meta property="og:title" content={`${title} · TRAVNY`} />
   <meta property="og:description" content={description} />

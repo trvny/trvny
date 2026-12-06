@@ -27,17 +27,17 @@
 
   onMount(() => {
     ready = true;
-    fetch('/przeglad/index.json').then(response => {
-      if (!response.ok) throw new Error('Index unavailable');
-      return response.json();
-    }).then(items => {
+    const fallback = document.getElementById('runtime-issues');
+    const island = document.getElementById('digest-archive-island');
+    if (!fallback?.dataset.issues || !island) return;
+    try {
+      const items = JSON.parse(fallback.dataset.issues);
       if (!Array.isArray(items)) return;
       const known = new Set(issues.map(issue => issue.id));
-      runtime = items.filter(item => item.runtime && !known.has(item.id)).map(item => ({
-        id: item.id, date: item.date, title: item.title, summary: item.description, topics: item.topics || [],
-      }));
-      document.getElementById('runtime-issues')?.remove();
-    }).catch(() => {});
+      runtime = items.filter(item => !known.has(item.id));
+      fallback.remove();
+      island.hidden = false;
+    } catch { /* Leave complete SSR list visible. */ }
   });
 </script>
 

@@ -28,7 +28,7 @@ function renderEntry(post) {
   const categories = (post.tags || [])
     .map((tag) => `    <category term="${escapeXml(tag)}"/>`)
     .join("\n");
-  const summary = escapeXml(`<p>${post.summary}</p>`);
+  const summary = escapeXml(`<p>${escapeXml(post.summary)}</p>`);
   const lang = post.lang === "en" ? "en" : "pl";
   return `  <entry xml:lang="${lang}">
     <title>${escapeXml(post.title)}</title>

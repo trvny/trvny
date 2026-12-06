@@ -1,8 +1,10 @@
 ---
 import { getCollection } from 'astro:content';
-import html from '../../legacy/texts.html?raw';
+import '../../styles/texts.css';
+import RadioRouter from '../../components/RadioRouter.astro';
+import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shell.js';
 import RadioDock from '../../components/RadioDock.astro';
-import LegacyPage from '../../layouts/LegacyPage.astro';
+
 import { latestFirst, publicationPath } from '../../../../functions/_shared/digests.js';
 import { publicationLang } from '../../../../functions/_shared/publication-lang.js';
 
@@ -14,34 +16,62 @@ const [latestDigest] = (await getCollection('digests', ({ data }) => !data.draft
   }))
   .sort(latestFirst);
 ---
-<LegacyPage {html} shellPath="/teksty/">
-  <main class="shell">
-    <div class="top"><a href="/">‹ TRAVNY</a> / TEKSTY</div>
-    <h1>TEKSTY</h1>
-    <p class="lede">Porównania, eksperymenty i inne rzeczy z kategorii „kto normalny to mierzy?”. Małe publikacje, bez silnika blogowego ważącego pół internetu.</p>
-    <div class="rule"></div>
-    {latestDigest ? <article class="card digest-card">
-      <div class="meta"><a class="digest-archive" href="/przeglad/">CoCzyDziennik · ARCHIWUM ›</a> · <time datetime={latestDigest.date.slice(0, 10)}>{latestDigest.date.slice(0, 10)}</time></div>
-      <h2 lang="pl"><a href={publicationPath(latestDigest)}>{latestDigest.title}</a></h2>
-      <p lang="pl">{latestDigest.summary}</p>
-    </article> : <a class="card" href="/przeglad/">
-      <span class="go">ARCHIWUM ›</span>
-      <div class="meta">CoCzyDziennik</div>
-      <h2 lang="pl">Wszystkie wydania</h2>
-      <p lang="pl">Przeglądy uporządkowane od najnowszego. Pełna lista w archiwum.</p>
-    </a>}
-    <div id="text-list">
-      {posts.map(post => <a class="card" href={publicationPath(post)}>
-        <span class="go">OTWÓRZ ›</span>
-        <div class="meta">{post.date} · {post.kind}</div>
-        <h2 lang={publicationLang(post.titleLang ?? post.lang)}>{post.title}</h2>
-        <p lang={publicationLang(post.lang)}>{post.summary}</p>
-        <div class="tags">
-          {post.featured && <span class="tag">FEATURED</span>}
-          {post.tags.map(tag => <span class="tag">{tag}</span>)}
-        </div>
-      </a>)}
-    </div>
-  </main>
-  <RadioDock />
-</LegacyPage>
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Teksty · TRAVNY</title>
+    <meta name="description" content="Krótkie eksperymenty, porównania i techniczne odpały z laboratorium TRAVNY." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content="TRAVNY" />
+    <meta property="og:title" content="Teksty · TRAVNY" />
+    <meta property="og:description" content="Krótkie eksperymenty, porównania i techniczne odpały z laboratorium TRAVNY." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://bartek.lol/teksty/" />
+    <meta property="og:image" content="https://bartek.lol/assets/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://bartek.lol/teksty/" />
+    <link rel="alternate" type="text/markdown" href="/teksty/index.md" title="TRAVNY Teksty Markdown" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="TRAVNY llms.txt" />
+    <link rel="describedby" href="/llms.txt" title="TRAVNY llms.txt" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#04060a" />
+    <RadioRouter />
+    <Fragment set:html={pageShellHead('/teksty/')} />
+  </head>
+  <body>
+    <main class="shell">
+      <div class="top"><a href="/">‹ TRAVNY</a> / TEKSTY</div>
+      <h1>TEKSTY</h1>
+      <p class="lede">Porównania, eksperymenty i inne rzeczy z kategorii „kto normalny to mierzy?”. Małe publikacje, bez silnika blogowego ważącego pół internetu.</p>
+      <div class="rule"></div>
+      {latestDigest ? <article class="card digest-card">
+        <div class="meta"><a class="digest-archive" href="/przeglad/">CoCzyDziennik · ARCHIWUM ›</a> · <time datetime={latestDigest.date.slice(0, 10)}>{latestDigest.date.slice(0, 10)}</time></div>
+        <h2 lang="pl"><a href={publicationPath(latestDigest)}>{latestDigest.title}</a></h2>
+        <p lang="pl">{latestDigest.summary}</p>
+      </article> : <a class="card" href="/przeglad/">
+        <span class="go">ARCHIWUM ›</span>
+        <div class="meta">CoCzyDziennik</div>
+        <h2 lang="pl">Wszystkie wydania</h2>
+        <p lang="pl">Przeglądy uporządkowane od najnowszego. Pełna lista w archiwum.</p>
+      </a>}
+      <div id="text-list">
+        {posts.map(post => <a class="card" href={publicationPath(post)}>
+          <span class="go">OTWÓRZ ›</span>
+          <div class="meta">{post.date} · {post.kind}</div>
+          <h2 lang={publicationLang(post.titleLang ?? post.lang)}>{post.title}</h2>
+          <p lang={publicationLang(post.lang)}>{post.summary}</p>
+          <div class="tags">
+            {post.featured && <span class="tag">FEATURED</span>}
+            {post.tags.map(tag => <span class="tag">{tag}</span>)}
+          </div>
+        </a>)}
+      </div>
+    </main>
+    <RadioDock />
+    <Fragment set:html={NAV_BODY} />
+  </body>
+</html>

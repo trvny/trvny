@@ -1,6 +1,7 @@
 import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, prefersMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
 import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { loadHomeData } from "../worker/home-data.js";
+import { loadHomePublications } from "./_shared/home-publications.js";
 import { ORIGIN } from "./_shared/page-seo.js";
 import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
@@ -381,9 +382,10 @@ export async function onRequest(context) {
     || ["/about", "/about/", "/about/index.html"].includes(url.pathname);
   const pageLanguage = page === "grass-mud-horse" && url.searchParams.get("lang") === "pl"
     ? "pl" : (isEnglishPage ? "en" : "pl");
-  const [assetResponse, { channels, weatherState }] = await Promise.all([
+  const [assetResponse, { channels, weatherState }, publications] = await Promise.all([
     context.next(),
     page === "home" ? loadHomeData(context) : { channels: [], weatherState: null },
+    page === "home" ? loadHomePublications(context) : "",
   ]);
 
   const contentType = assetResponse.headers.get("content-type") || "";
@@ -400,6 +402,7 @@ export async function onRequest(context) {
   let transformed = assetResponse;
   if (page === "home") {
     let rewriter = new globalThis.HTMLRewriter()
+      .on(".fastext", { element: element => element.before(publications, { html: true }) })
       .on("#tvchips", new SetText(renderHubChips(channels), true))
       .on("#tvbig", new SetText(countText))
       .on("#tvcount", new SetText(`${countText} MANIFESTY`));

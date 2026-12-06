@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { getDigestPosts } from '../functions/_shared/digests.js';
-import { onRequest as home } from '../functions/index.js';
 import { onRequest as texts } from '../functions/teksty/index.js';
 import { onRequestGet as feed } from '../functions/teksty/feed.xml.js';
 import { onRequest as middleware } from '../functions/_middleware.js';
@@ -28,18 +27,22 @@ const issues = [
   { id: '2026-11-02', title: 'News & <more>', description: 'Latest issue', date: '2026-11-02T00:00:00.000Z', updated: '2026-11-03T09:00:00.000Z' },
   { id: '../bad', title: 'Invalid', description: 'Bad slug', date: '2026-11-02T00:00:00.000Z' },
 ];
+const home = middleware;
 const textsPage = await readFile(new URL('../astro/dist/teksty/index.html', import.meta.url), 'utf8');
 
 function context(path = '/') {
-  return {
+  const ctx = {
     request: new Request(`https://bartek.lol${path}`),
-    env: { ASSETS: { fetch: (url) => {
+    env: { HUB_BACKEND: { fetch: request => new URL(request.url).pathname === "/__hub/home-data"
+      ? Response.json({ channels: [], weatherState: null }) : new Response(null, { status: 404 }) }, ASSETS: { fetch: (url) => {
       if (url instanceof Request) return Promise.resolve(new Response(path === '/teksty/' ? textsPage : '<html><head></head><body><div id="text-list"></div><nav class="fastext"></nav></body></html>', { headers: { 'content-type': 'text/html' } }));
       if (new URL(url).pathname === '/przeglad/index.json') return Promise.resolve(Response.json(issues));
       if (new URL(url).pathname === '/teksty/posts.json') return Promise.resolve(Response.json(posts));
       return Promise.resolve(new Response('', { status: 404 }));
     } } },
   };
+  ctx.next = () => ctx.env.ASSETS.fetch(ctx.request);
+  return ctx;
 }
 function applyRewrite(html, marker, handler) {
   let output = html;
@@ -54,14 +57,23 @@ function applyRewrite(html, marker, handler) {
 class FakeRewriter {
   handlers = [];
   on(selector, handler) { this.handlers.push({ selector, handler }); return this; }
-  async transform(response) {
-    let html = await response.text();
-    for (const { selector, handler } of this.handlers) {
-      const marker = selector === 'head' ? '</head>' : selector === '.fastext' ? '<nav class="fastext">' : '<div id="text-list">';
-      if (!html.includes(marker)) continue;
-      html = applyRewrite(html, marker, handler);
-    }
-    return new Response(html);
+  transform(response) {
+    const handlers = this.handlers;
+    return new Response(new ReadableStream({
+      async start(controller) {
+        try {
+          let html = await response.text();
+          for (const { selector, handler } of handlers) {
+            const marker = { head: '</head>', '.fastext': '<nav class="fastext">', '#text-list': '<div id="text-list">' }[selector];
+            if (marker && html.includes(marker)) html = applyRewrite(html, marker, handler);
+          }
+          controller.enqueue(new TextEncoder().encode(html));
+          controller.close();
+        } catch (error) {
+          controller.error(error);
+        }
+      },
+    }), { status: response.status, headers: response.headers });
   }
 }
 
@@ -275,4 +287,30 @@ test('Teksty owns its native Astro layout and stylesheet', async () => {
   const styles = await Promise.all([...textsPage.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)]
     .map(match => readFile(new URL(`../astro/dist${match[1]}`, import.meta.url), 'utf8')));
   assert.match(`${textsPage}${styles.join('\n')}`, /\.digest-card\s*\.meta\s*\{/);
+});
+
+test('home aliases use one rewrite for publications, TV and weather', async t => {
+  const selectors = [];
+  class CountingRewriter extends FakeRewriter {
+    transform(response) {
+      selectors.push(this.handlers.map(handler => handler.selector));
+      return super.transform(response);
+    }
+  }
+  const original = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = CountingRewriter;
+  t.after(() => { globalThis.HTMLRewriter = original; });
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json({ items: [] })));
+  for (const path of ['/', '/index.html']) {
+    const response = await home(context(path));
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /P500 · TEKSTY/);
+    assert.equal(response.headers.get('content-language'), 'pl');
+  }
+  assert.equal(selectors.length, 2);
+  for (const pass of selectors) {
+    assert.ok(pass.includes('.fastext'));
+    assert.ok(pass.includes('#tvchips'));
+    assert.ok(pass.includes('#tvcount'));
+  }
 });

@@ -1,7 +1,7 @@
-import { getDigestPosts, latestFirst, publicationPath } from "./_shared/digests.js";
-import { REACTOR_HOME_URL } from "./_shared/shitpost.js";
-import { loadReactorPosts } from "../worker/reactor-data.js";
-import { publicationLang } from "./_shared/publication-lang.js";
+import { getDigestPosts, latestFirst, publicationPath } from "./digests.js";
+import { REACTOR_HOME_URL } from "./shitpost.js";
+import { loadReactorPosts } from "../../worker/reactor-data.js";
+import { publicationLang } from "./publication-lang.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -100,24 +100,11 @@ async function getPosts(context) {
   }
 }
 
-export async function onRequest(context) {
-  const [response, posts, digests, shitposts] = await Promise.all([
-    context.env.ASSETS.fetch(context.request),
+export async function loadHomePublications(context) {
+  const [posts, digests, shitposts] = await Promise.all([
     getPosts(context),
     getDigestPosts(context),
     loadReactorPosts(context, "home"),
   ]);
-  const contentType = response.headers.get("content-type") || "";
-
-  if (!response.ok || !contentType.includes("text/html")) {
-    return response;
-  }
-
-  return new globalThis.HTMLRewriter()
-    .on(".fastext", {
-      element(element) {
-        element.before(renderTexts(posts, digests, shitposts), { html: true });
-      },
-    })
-    .transform(response);
+  return renderTexts(posts, digests, shitposts);
 }

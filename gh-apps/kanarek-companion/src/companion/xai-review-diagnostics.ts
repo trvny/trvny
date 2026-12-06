@@ -26,7 +26,7 @@ async function boundedError(response: Response): Promise<Record<string, unknown>
   const decoder = new TextDecoder();
   let bytes = 0;
   let body = '';
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const expired = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), 500);
   });
@@ -45,7 +45,7 @@ async function boundedError(response: Response): Promise<Record<string, unknown>
   } finally {
     clearTimeout(timer);
     // Cancellation itself may stall; do not extend the diagnostic deadline.
-    void reader.cancel().catch(() => {});
+    reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }

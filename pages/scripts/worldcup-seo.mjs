@@ -81,9 +81,9 @@ export function renderWorldcupPolish(html) {
   const clean = html.replace(/<section class="panel section" id="worldcup-citation">[\s\S]*?<\/section>/, "")
     .replace(/<!-- worldcup-schema:start -->[\s\S]*?<!-- worldcup-schema:end -->/, "");
   if (!clean.includes("</header>") || !clean.includes("</head>")) throw new Error("Worldcup structure changed");
-  return decorateWorldcup(clean.replace(tbody, '<tbody id="tableBody">\n' + body + '\n</tbody>')
-    .replace("</header>", "</header>" + section)
-    .replace("</head>", "<!-- worldcup-schema:start -->" + metadata(rows,false) + "<!-- worldcup-schema:end --></head>"));
+  return decorateWorldcup(clean.replace(tbody, `<tbody id="tableBody">\n${body}\n</tbody>`)
+    .replace("</header>", `</header>${section}`)
+    .replace("</head>", `<!-- worldcup-schema:start -->${metadata(rows,false)}<!-- worldcup-schema:end --></head>`));
 }
 
 export function renderWorldcupEnglish(html) {

@@ -1,5 +1,5 @@
 import { timingSafeEqual, createHash } from "node:crypto";
-import { micromark } from "micromark";
+import { micromark, parse, postprocess, preprocess } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { digestTopics } from "../../astro/src/lib/digest-topics.mjs";
 
@@ -95,8 +95,23 @@ export function digestHash(value) {
 }
 
 function topicsFor(markdown) {
-  const headings = [...renderDigestMarkdown(markdown).matchAll(/<h2>([\s\S]*?)<\/h2>/g)]
-    .map(match => ({ depth: 2, text: match[1].replace(/<[^>]*>/g, "") }));
+  const events = postprocess(parse({ extensions: [gfm()] }).document().write(preprocess()(markdown, undefined, true)));
+  const headings = [];
+  let heading = null;
+  for (const [phase, token] of events) {
+    if (phase === "enter" && ["atxHeading", "setextHeading"].includes(token.type)) {
+      heading = { depth: 0, text: "" };
+    } else if (heading && phase === "exit") {
+      const source = () => markdown.slice(token.start.offset, token.end.offset);
+      if (token.type === "atxHeadingSequence" && !heading.depth) heading.depth = source().length;
+      if (token.type === "setextHeadingLineSequence") heading.depth = source()[0] === "=" ? 1 : 2;
+      if (["atxHeadingText", "setextHeadingText"].includes(token.type)) heading.text = source();
+      if (["atxHeading", "setextHeading"].includes(token.type)) {
+        headings.push(heading);
+        heading = null;
+      }
+    }
+  }
   return JSON.stringify(digestTopics(headings));
 }
 

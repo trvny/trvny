@@ -348,6 +348,13 @@ export async function onRequest(context) {
         }), url.hostname);
       } catch {
         console.warn("digest_archive_static_fallback");
+        const fallback = await context.env.ASSETS.fetch(new URL("/przeglad/index.md", url.origin).href);
+        if (!fallback.ok) return digestUnavailable();
+        const headers = new Headers(fallback.headers);
+        headers.set("cache-control", "no-store");
+        headers.set("x-digest-index", "partial");
+        varyAccept(headers);
+        return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : fallback.body, { status: fallback.status, headers }), url.hostname);
       }
     }
   }
@@ -449,7 +456,11 @@ export async function onRequest(context) {
   }
 
   const headers = new Headers(transformed.headers);
-  headers.set("cache-control", "public, max-age=0, s-maxage=120, stale-while-revalidate=300");
+  if (headers.get("x-digest-index") === "partial" || (context.env?.DIGEST_DB && ["/przeglad", "/przeglad/", "/przeglad/index.html"].includes(url.pathname))) {
+    headers.set("cache-control", "no-store");
+  } else {
+    headers.set("cache-control", "public, max-age=0, s-maxage=120, stale-while-revalidate=300");
+  }
   headers.set("content-language", pageLanguage);
 
   const alternate = markdownPath(url.pathname)

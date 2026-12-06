@@ -144,14 +144,24 @@ test('published runtime metadata, historic priority and unavailable index', asyn
     assert.match(await md.text(),/## AI i technologie/);
     env.DIGEST_DB.prepare=()=>{throw new Error('D1 unavailable');};
     assert.equal((await onRequest({request,env})).status,503);
+    env.ASSETS.fetch=async()=>new Response('# Historical archive');
+    const archive=await onRequest({request:new Request('https://bartek.lol/przeglad/index.md'),env});
+    assert.equal(archive.headers.get('cache-control'),'no-store');
+    assert.equal(archive.headers.get('x-digest-index'),'partial');
+    assert.equal(await archive.text(),'# Historical archive');
+    const html=await onRequest({request:new Request('https://bartek.lol/przeglad/'),env,
+      next:async()=>new Response('<main>Historical archive</main>',{headers:{'content-type':'text/html'}})});
+    assert.equal(html.headers.get('cache-control'),'no-store');
+    assert.equal(html.headers.get('x-digest-index'),'partial');
+    assert.match(await html.text(),/Historical archive/);
   } finally { sqlite.close(); }
 });
 
 test('topics follow rendered headings, not code fences', async () => {
   const {env,call,sqlite}=fixture();
   try {
-    const markdown='  ## AI i technologie\n\n```md\n## Muzyka\n```';
+    const markdown='  ## AI i technologie\n\nNauka i kosmos\n---\n\n```md\n## Muzyka\n```';
     assert.equal((await call('publish','owner',{...payload,markdown})).status,201);
-    assert.deepEqual((await listPublishedIssues(env))[0].topics,['ai']);
+    assert.deepEqual((await listPublishedIssues(env))[0].topics,['ai','science']);
   } finally { sqlite.close(); }
 });

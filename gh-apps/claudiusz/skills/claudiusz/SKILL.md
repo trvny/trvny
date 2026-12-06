@@ -13,7 +13,7 @@ description: GitHub conversation work as claudiusz69[bot] — answering and reso
 
 ## Review loop (after each push)
 
-1. Threads: GitHub MCP `pull_request_read` method `get_review_comments`. Thread `id` = `PRRT_…`. Numeric `comment_id` = digits after `#discussion_r` in a comment's `html_url`.
+1. Threads: GitHub MCP `pull_request_read` method `get_review_comments`. Thread `id` = `PRRT_…`. Numeric `comment_id` = digits after `#discussion_r` in the comment URL (`html_url` or `url`).
 2. Each unresolved thread: check the finding against current code. Reviews are advisory, bots included. Never ask a bot to implement.
    - Valid: fix and push, then `reply_review_comment` (`Fixed in <sha7>: <what>.`), `react` `+1` on the finding (`review_comment`), `resolve_thread`.
    - Invalid or out of scope: one-line reason, resolve. No 👍.

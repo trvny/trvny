@@ -34,12 +34,13 @@ test('native skill manifest matches served bytes and the canonical file', async 
   const [skill] = list.skills;
   assert.equal(skill.frontmatter.name, 'claudiusz');
   assert.deepEqual((await rpc('skills/get', { uri: URI })).body.result, { skill, _meta: list._meta });
+  assert.ok(skill.resources.some((entry: { uri: string }) => entry.uri === URI));
   for (const entry of skill.resources) {
     const { contents } = (await rpc('resources/read', { uri: entry.uri })).body.result;
-    const bytes = Buffer.from(contents[0].text);
-    assert.deepEqual(bytes, readFileSync(new URL(`../skills/${entry.uri.slice(8)}`, import.meta.url)));
-    assert.equal(bytes.length, entry.size);
-    assert.equal(`sha256:${createHash('sha256').update(bytes).digest('hex')}`, entry.digest);
+    const canonical = readFileSync(new URL(`../skills/${entry.uri.slice(8)}`, import.meta.url));
+    assert.deepEqual(Buffer.from(contents[0].text), canonical);
+    assert.equal(canonical.length, entry.size);
+    assert.equal(`sha256:${createHash('sha256').update(canonical).digest('hex')}`, entry.digest);
   }
 });
 
@@ -66,8 +67,11 @@ test('skill boundaries fail closed', async () => {
   }
   assert.equal((await rpc('skills/get', { uri: 'skill://other/SKILL.md' })).body.error.code, -32602);
   assert.equal((await rpc('skills/list', { cursor: 'x' })).body.error.code, -32602);
-  const bad = (await rpc('tools/call', { name: 'skill', arguments: { uri: 'file:///etc/passwd' } })).body.result;
-  assert.equal(bad.isError, true);
+  for (const args of [{ uri: 'file:///etc/passwd' }, { uri: 7 }, { uri: URI, extra: true }]) {
+    const bad = (await rpc('tools/call', { name: 'skill', arguments: args })).body.result;
+    assert.equal(bad.isError, true);
+    assert.match(bad.content[0].text, /^invalid skill arguments/);
+  }
 });
 
 test('tool list stays lean', async () => {

@@ -1,7 +1,7 @@
 import { ToolError, type GitHubEnv } from './github.ts';
 import { TOOLS, callTool } from './tools.ts';
 import { MCP_PATH, challenge, handleOAuth, validAccessToken } from './oauth.ts';
-import { withMcpSkills } from '../../core/mcp-skills.ts';
+import { InvalidToolArgumentsError, withMcpSkills } from '../../core/mcp-skills.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
 
 export interface Env extends GitHubEnv {
@@ -49,7 +49,8 @@ const SKILLS = withMcpSkills(
   files,
 );
 
-// Legacy protocol revisions only: drop the 2026-07-28 cache envelope.
+// Only legacy revisions are negotiated here (no server/discover), so the
+// 2026-07-28 cache envelope never applies.
 function legacyResult(result: unknown): unknown {
   if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
   const { resultType: _type, ttlMs: _ttl, cacheScope: _scope, ...rest } = result as Record<string, unknown>;
@@ -192,8 +193,11 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
       if (name === SKILL_TOOL) {
         try {
           return ok(req.id, await SKILLS.callTool(name, rawArgs), origin, env.CLAUDIUSZ_APP_ID);
-        } catch {
-          return ok(req.id, { content: [{ type: 'text', text: 'unknown skill uri' }], isError: true }, origin, env.CLAUDIUSZ_APP_ID);
+        } catch (error) {
+          if (!(error instanceof InvalidToolArgumentsError)) console.error(JSON.stringify({ tool: name, error: String(error) }));
+          const text =
+            error instanceof InvalidToolArgumentsError ? 'invalid skill arguments: uri must be a listed skill file' : 'internal error';
+          return ok(req.id, { content: [{ type: 'text', text }], isError: true }, origin, env.CLAUDIUSZ_APP_ID);
         }
       }
       const args =

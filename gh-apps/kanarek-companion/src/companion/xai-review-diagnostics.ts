@@ -20,26 +20,32 @@ function record(value: unknown): Record<string, unknown> {
     ? value as Record<string, unknown> : {};
 }
 
-async function boundedError(response: Response): Promise<Record<string, unknown>> {
-  if (!response.body) return {};
-  const reader = response.body.getReader();
+async function readError(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  expired: Promise<null>,
+): Promise<Record<string, unknown>> {
   const decoder = new TextDecoder();
   let bytes = 0;
   let body = '';
+  let chunk = await Promise.race([reader.read(), expired]);
+  while (chunk && !chunk.done) {
+    bytes += chunk.value.byteLength;
+    if (bytes > 16_384) return {};
+    body += decoder.decode(chunk.value, { stream: true });
+    chunk = await Promise.race([reader.read(), expired]);
+  }
+  return chunk?.done ? record(JSON.parse(body + decoder.decode())) : {};
+}
+
+async function boundedError(response: Response): Promise<Record<string, unknown>> {
+  if (!response.body) return {};
+  const reader = response.body.getReader();
   let timer: ReturnType<typeof setTimeout> | null = null;
   const expired = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), 500);
+    timer = setTimeout(() => { resolve(null); }, 500);
   });
   try {
-    while (true) {
-      const chunk = await Promise.race([reader.read(), expired]);
-      if (!chunk) return {};
-      const { done, value } = chunk;
-      if (done) return record(JSON.parse(body + decoder.decode()));
-      bytes += value.byteLength;
-      if (bytes > 16_384) return {};
-      body += decoder.decode(value, { stream: true });
-    }
+    return await readError(reader, expired);
   } catch {
     return {};
   } finally {
@@ -50,19 +56,18 @@ async function boundedError(response: Response): Promise<Record<string, unknown>
   }
 }
 
-export async function grokRejectionDiagnostic(response: Response) {
-  const payload = await boundedError(response);
-  const error = record(payload.error);
-  const rawCode = error.code ?? payload.code ?? error.type;
-  const code = typeof rawCode === 'string' && ERROR_CODES.has(rawCode) ? rawCode : null;
-  const message = [error.message, payload.message, payload.error]
-    .filter((value): value is string => typeof value === 'string').join(' ');
-  const param = error.param ?? payload.param;
-  const field = FIELDS.find((candidate) => param === candidate)
-    ?? FIELDS.find((candidate) => new RegExp(
-      `(?:^|[^a-zA-Z0-9_])${candidate.replaceAll('.', '\\.')}(?:$|[^a-zA-Z0-9_])`, 'i',
-    ).test(message)) ?? null;
-  const reason = /not supported|unsupported|not allowed|cannot be used|incompatible/i.test(message)
+function diagnosticField(param: unknown, message: string): string | null {
+  const words = new Set(message.toLowerCase().split(/[^a-z0-9_.]+/));
+  return FIELDS.find((candidate) => param === candidate)
+    ?? FIELDS.find((candidate) => {
+      const field = candidate.toLowerCase();
+      return [...words].some((word) => word === field || word.startsWith(`${field}.`)
+        || word.endsWith(`.${field}`) || word.includes(`.${field}.`));
+    }) ?? null;
+}
+
+function diagnosticReason(message: string): string {
+  return /not supported|unsupported|not allowed|cannot be used|incompatible/i.test(message)
     ? 'unsupported_or_incompatible'
     : /required|missing/i.test(message) ? 'missing_required'
     : /schema/i.test(message) ? 'schema_validation'
@@ -71,8 +76,28 @@ export async function grokRejectionDiagnostic(response: Response) {
     : /permission|forbidden|access denied/i.test(message) ? 'permission'
     : /invalid|malformed|unexpected/i.test(message) ? 'invalid_value'
     : 'unknown';
+}
+
+function diagnosticRequestId(response: Response): string | null {
   const id = response.headers.get('x-request-id') ?? response.headers.get('request-id');
-  const requestId = id && /^(?:req[_-])?[0-9a-f]{8}(?:-?[0-9a-f]{4}){0,6}(?:-?[0-9a-f]{12})?$/i.test(id)
+  if (!id || id.length > 44) return null;
+  const value = id.startsWith('req_') || id.startsWith('req-') ? id.slice(4) : id;
+  return /^[0-9a-f]{8,40}$/i.test(value)
+    || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
     ? id : null;
-  return { status: response.status, code, field, reason, requestId };
+}
+
+export async function grokRejectionDiagnostic(response: Response) {
+  const payload = await boundedError(response);
+  const error = record(payload.error);
+  const rawCode = error.code ?? payload.code ?? error.type;
+  const code = typeof rawCode === 'string' && ERROR_CODES.has(rawCode) ? rawCode : null;
+  const message = [error.message, payload.message, payload.error]
+    .filter((value): value is string => typeof value === 'string').join(' ');
+  return {
+    status: response.status, code,
+    field: diagnosticField(error.param ?? payload.param, message),
+    reason: diagnosticReason(message),
+    requestId: diagnosticRequestId(response),
+  };
 }

@@ -260,11 +260,24 @@ test('Grok diagnostics keep only allowlisted metadata, never upstream message', 
     reason: 'unsupported_or_incompatible', requestId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
   });
   assert.equal(JSON.stringify(diagnostic).includes(privateText), false);
+});
+
+test('Grok diagnostics classify flat upstream errors and quota failures', async () => {
   const flat = await grokRejectionDiagnostic(Response.json({
     code: 'Client specified an invalid argument', error: 'Invalid max_output_tokens',
   }, { status: 400 }));
   assert.equal(flat.field, 'max_output_tokens');
   assert.equal(flat.code, 'Client specified an invalid argument');
+  const quota = await grokRejectionDiagnostic(Response.json({
+    code: 'resource-exhausted', error: 'Exceeded quota',
+  }, { status: 429 }));
+  assert.equal(quota.reason, 'billing_or_quota');
+  assert.equal(quota.code, 'resource-exhausted');
+});
+
+
+test('Grok diagnostics discard oversized or unrecognized metadata', async () => {
+  const privateText = 'private repository contents and sk-secret';
   const unknown = await grokRejectionDiagnostic(Response.json({
     error: { code: privateText, param: privateText, message: privateText },
   }, { status: 403, headers: { 'x-request-id': 'private-text' } }));
@@ -274,11 +287,6 @@ test('Grok diagnostics keep only allowlisted metadata, never upstream message', 
   }, { status: 400 }));
   assert.equal(oversized.reason, 'unknown');
   assert.equal(oversized.code, null);
-  const quota = await grokRejectionDiagnostic(Response.json({
-    code: 'resource-exhausted', error: 'Exceeded quota',
-  }, { status: 429 }));
-  assert.equal(quota.reason, 'billing_or_quota');
-  assert.equal(quota.code, 'resource-exhausted');
 });
 
 

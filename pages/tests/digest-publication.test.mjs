@@ -302,7 +302,11 @@ test('home aliases use one rewrite for publications, TV and weather', async t =>
   t.after(() => { globalThis.HTMLRewriter = original; });
   t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json({ items: [] })));
   for (const path of ['/', '/index.html']) {
-    const response = await home(context(path));
+    const ctx = context(path);
+    const backend = ctx.env.HUB_BACKEND;
+    ctx.env.HUB_BACKEND = { fetch: request => new URL(request.url).pathname === "/__hub/home-data"
+      ? Response.json({ channels: [], weatherState: { ensemble: { tempC: { median: 7 } } } }) : backend.fetch(request) };
+    const response = await home(ctx);
     assert.equal(response.status, 200);
     assert.match(await response.text(), /P500 · TEKSTY/);
     assert.equal(response.headers.get('content-language'), 'pl');
@@ -312,5 +316,6 @@ test('home aliases use one rewrite for publications, TV and weather', async t =>
     assert.ok(pass.includes('.fastext'));
     assert.ok(pass.includes('#tvchips'));
     assert.ok(pass.includes('#tvcount'));
+    assert.ok(pass.includes('#wxtemp'));
   }
 });

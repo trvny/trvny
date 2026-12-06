@@ -433,7 +433,7 @@ export function createWorldcupTranslator(rows) {
       keys.push(Number(match[1]));
       return "(.+?)";
     }).join("");
-    return {row, keys, regex:new RegExp("^" + pattern + "$", "u"),
+    return {row, keys, regex:new RegExp(`^${pattern}$`, "u"),
       specificity:row[0].replace(/\{\d+\}/g, "").length};
   }).sort((a,b) => b.specificity - a.specificity);
   function translate(value, language, names = {}) {
@@ -462,7 +462,7 @@ function mountWorldcupLocale(data, rows, createTranslator) {
   const langTags = {pl:"pl",en:"en",ru:"ru",zh:"zh-Hans"};
   const labels = {pl:"Język interfejsu",en:"Interface language",ru:"Язык интерфейса",zh:"界面语言"};
   const storageKey = "github-world-language";
-  let stored;
+  let stored = null;
   try { stored = localStorage.getItem(storageKey); } catch { /* Optional storage. */ }
   const browser = [...(navigator.languages || []), navigator.language].map(v => String(v || "").toLowerCase().split("-")[0]).find(v => locales.includes(v));
   let language = locales.includes(stored) ? stored : browser || "pl";
@@ -535,6 +535,9 @@ export function decorateWorldcup(html) {
   const method = "[...document.querySelectorAll('.method-card')].find(c=>c.querySelector('b')?.textContent==='Tokenizer')";
   const end = "      render();\n    })();";
   if (!html.includes(method) || !html.includes(end) || !html.includes("<!-- worldcup-schema:start -->")) throw new Error("Worldcup renderer structure changed");
-  const runtime = START + "\n(" + mountWorldcupLocale.toString() + ")(data, " + JSON.stringify(WORLD_CUP_TRANSLATIONS).replaceAll("<", "\\u003c") + ", " + createWorldcupTranslator.toString() + ");\n";
-  return html.replace(method, "document.querySelector('.method-card:last-child')").replace(end, () => "      render();\n" + runtime + "    })();").replace("<!-- worldcup-schema:start -->", CSS + "<!-- worldcup-schema:start -->");
+  const dictionary = JSON.stringify(WORLD_CUP_TRANSLATIONS).replaceAll("<", "\\u003c");
+  const runtime = `${START}\n(${mountWorldcupLocale.toString()})(data, ${dictionary}, ${createWorldcupTranslator.toString()});\n`;
+  return html.replace(method, "document.querySelector('.method-card:last-child')")
+    .replace(end, () => `      render();\n${runtime}    })();`)
+    .replace("<!-- worldcup-schema:start -->", `${CSS}<!-- worldcup-schema:start -->`);
 }

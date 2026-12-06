@@ -19,7 +19,7 @@ test('shared site changes select static canonical routes', () => {
   assert.deepEqual(hubUrls(['pages/site/assets/app.js'], home, home + removed), [
     'https://bartek.lol/', 'https://bartek.lol/old/',
   ]);
-  for (const path of ['pages/token-worldcup/token-worldcup.html', 'pages/scripts/worldcup-seo.mjs']) {
+  for (const path of ['pages/token-worldcup/token-worldcup.html', 'pages/scripts/worldcup-seo.mjs', 'pages/scripts/worldcup-locales.mjs']) {
     assert.deepEqual(hubUrls([path], home), [
       'https://bartek.lol/teksty/token-worldcup/',
       'https://bartek.lol/teksty/token-worldcup/en/',

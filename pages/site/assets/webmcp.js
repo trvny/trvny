@@ -342,7 +342,26 @@
     },
   };
 
-  for (const definition of [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch]) {
+  const prepareDigest = {
+    name: "prepare_coczydziennik_submission",
+    title: "Prepare CoCzyDziennik issue",
+    description: "Fill the inbox form with a digest envelope. Does not publish or request credentials.",
+    inputSchema: { type: "object", properties: { envelope: { type: "string", maxLength: 102400 } }, required: ["envelope"], additionalProperties: false },
+    annotations: { readOnlyHint: false },
+    execute(input = {}) {
+      const envelope = input?.envelope;
+      if (typeof envelope !== "string" || !envelope.startsWith("coczydziennik-v1\n") || envelope.length > 102400) {
+        return { ok: false, error: "Invalid digest envelope." };
+      }
+      const field = document.getElementById("digest-envelope");
+      if (!field) return { ok: false, error: "Open /przeglad/inbox/ first." };
+      field.value = envelope;
+      return { ok: true, status: "Prepared. Review and submit manually." };
+    },
+  };
+  const definitions = [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch];
+  if (document.getElementById?.("digest-envelope")) definitions.push(prepareDigest);
+  for (const definition of definitions) {
     try {
       Promise.resolve(context.registerTool(definition, { signal: lifecycle.signal }))
         .catch((error) => console.warn("TRAVNY WebMCP registration failed", error));

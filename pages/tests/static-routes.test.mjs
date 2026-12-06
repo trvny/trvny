@@ -10,7 +10,7 @@ const invokes = path => routes.include.some(pattern => matches(pattern, path))
   && !routes.exclude.some(pattern => matches(pattern, path));
 
 test('static runtime files bypass Pages Functions', () => {
-  for (const path of ["/assets/example.js","/_astro/example.js","/papagenerator/brainrot.js","/favicon.svg","/site.webmanifest","/teksty/githubowa-kraina/atlas.json","/teksty/githubowa-kraina/locales.json","/teksty/githubowa-kraina/explore.js","/teksty/posts.json","/przeglad/index.json"]) {
+  for (const path of ["/assets/example.js","/_astro/example.js","/papagenerator/brainrot.js","/favicon.svg","/site.webmanifest","/teksty/githubowa-kraina/atlas.json","/teksty/githubowa-kraina/locales.json","/teksty/githubowa-kraina/explore.js","/teksty/posts.json"]) {
     assert.equal(invokes(path), false, path);
   }
 });
@@ -25,7 +25,7 @@ test('HTML, discovery, redirects and dynamic endpoints retain middleware', () =>
     '/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.ico',
     '/badge/index.json', '/badge/status/hub.svg', '/badge/model/gpt-6.svg',
     '/weather', '/api/radio-now', '/api/radio-station',
-    '/teksty/feed.xml', '/not-found',
+    '/teksty/feed.xml', '/przeglad/index.json', '/api/przeglad/publish', '/not-found',
   ]) {
     assert.equal(invokes(path), true, path);
   }

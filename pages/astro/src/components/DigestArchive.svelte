@@ -4,6 +4,8 @@
   type Issue = { id: string; date: string; title: string; summary: string; topics: string[] };
   let { issues }: { issues: Issue[] } = $props();
   let ready = $state(false);
+  let runtime = $state<Issue[]>([]);
+  let allIssues = $derived([...runtime, ...issues].sort((a, b) => b.id.localeCompare(a.id)));
   let query = $state('');
   let topic = $state('');
 
@@ -15,18 +17,31 @@
   };
   const normalize = (value: string) => value.toLocaleLowerCase('pl')
     .normalize('NFD').replace(/\p{Mark}/gu, '').replaceAll('ł', 'l');
-  let topics = $derived([...new Set(issues.flatMap(issue => issue.topics))].sort());
+  let topics = $derived([...new Set(allIssues.flatMap(issue => issue.topics))].sort());
   let terms = $derived(normalize(query).trim().split(/\s+/).filter(Boolean));
-  let matches = $derived(issues.filter(issue => {
+  let matches = $derived(allIssues.filter(issue => {
     if (topic && !issue.topics.includes(topic)) return false;
     const text = normalize([issue.id, issue.date, issue.title, issue.summary].join(' '));
     return terms.every(term => text.includes(term));
   }));
 
-  onMount(() => { ready = true; });
+  onMount(() => {
+    ready = true;
+    fetch('/przeglad/index.json').then(response => {
+      if (!response.ok) throw new Error('Index unavailable');
+      return response.json();
+    }).then(items => {
+      if (!Array.isArray(items)) return;
+      const known = new Set(issues.map(issue => issue.id));
+      runtime = items.filter(item => item.runtime && !known.has(item.id)).map(item => ({
+        id: item.id, date: item.date, title: item.title, summary: item.description, topics: item.topics || [],
+      }));
+      document.getElementById('runtime-issues')?.remove();
+    }).catch(() => {});
+  });
 </script>
 
-{#if ready && issues.length}
+{#if ready && allIssues.length}
   <div class="filters" lang="en">
     <label>Search issues <input type="search" bind:value={query} maxlength="120" /></label>
     {#if topics.length}
@@ -39,7 +54,7 @@
         </select>
       </label>
     {/if}
-    <p role="status">{matches.length} of {issues.length} issues</p>
+    <p role="status">{matches.length} of {allIssues.length} issues</p>
   </div>
 {/if}
 
@@ -50,7 +65,7 @@
     <p>{issue.summary}</p>
   </a>
 {:else}
-  {#if issues.length}
+  {#if allIssues.length}
     <p class="lede" lang="en">No issues match the filters.</p>
   {:else}
     <p class="lede">Pierwsze publiczne wydanie pojawi się tutaj po przygotowaniu.</p>

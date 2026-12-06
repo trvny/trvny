@@ -6,6 +6,10 @@
     "lint": "eslint",
     "deploy:worker": "wrangler deploy --config worker/dist/wrangler.json"
   },
+  "dependencies": {
+    "micromark": "4.0.2",
+    "micromark-extension-gfm": "3.0.0"
+  },
   "devDependencies": {
     "eslint": "10.16.0",
     "pagefind": "1.6.0",

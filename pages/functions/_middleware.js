@@ -1,10 +1,11 @@
-import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
+import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, prefersMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
 import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { loadHomeData } from "../worker/home-data.js";
 import { ORIGIN } from "./_shared/page-seo.js";
 import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
 import { forwardHubRequest } from "./_shared/hub-backend.js";
+import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.js";
 
 // Edge rules also cover static paths that bypass Functions.
 const CANONICAL_HOST = new URL(ORIGIN).hostname;
@@ -229,6 +230,99 @@ export async function onRequest(context) {
     return withPreviewNoindex(response, url.hostname);
   }
 
+  if (url.pathname.startsWith("/api/przeglad/")) {
+    const response = await digestApi(context);
+    return withPreviewNoindex(response, url.hostname);
+  }
+
+  if (url.pathname === "/przeglad/index.json") {
+    if (!["GET", "HEAD"].includes(context.request.method)) return new Response(null, { status: 405 });
+    const [staticItems, runtime] = await Promise.all([
+      staticDigestIndex(context).catch(() => []), listPublishedIssues(context.env).catch(() => []),
+    ]);
+    const byDate = new Map(staticItems.map(item => [item.id, item]));
+    for (const issue of runtime) if (!byDate.has(issue.id)) byDate.set(issue.id, issue);
+    const items = [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id));
+    return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : JSON.stringify(items), {
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    }), url.hostname);
+  }
+
+  const runtimeDateMatch = /^\/przeglad\/(\d{4}-\d{2}-\d{2})(\/(?:index\.md)?|\/index\.html)?$/u.exec(url.pathname);
+  if (runtimeDateMatch) {
+    const date = runtimeDateMatch[1];
+    const issue = await getPublishedIssue(context.env, date).catch(() => null);
+    if (issue) {
+      if (!["GET", "HEAD"].includes(context.request.method)) {
+        return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+      }
+      if (url.pathname.endsWith("/index.md") || prefersMarkdown(context.request.headers.get("accept") || "")) {
+        return withPreviewNoindex(markdownResponse(issue, context.request.method === "HEAD"), url.hostname);
+      }
+      const shellResponse = await context.env.ASSETS.fetch(new URL("/przeglad/", url.origin).toString());
+      if (!shellResponse.ok) return withPreviewNoindex(shellResponse, url.hostname);
+      const canonical = `https://bartek.lol/przeglad/${date}/`;
+      const articleDate = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeZone: "UTC" })
+        .format(new Date(date + "T00:00:00Z"));
+      const html = `<nav class="crumb" aria-label="Breadcrumb"><a href="/">TRAVNY</a> / <a href="/przeglad/">CoCzyDziennik</a> / <span aria-current="page">${escapeHtml(issue.title)}</span></nav>
+<article class="article">
+<p class="date"><time datetime="${escapeHtml(issue.date)}">${escapeHtml(articleDate)}</time></p>
+<h1>${escapeHtml(issue.title)}</h1>
+<p class="lede">${escapeHtml(issue.description)}</p>
+<div class="rule"></div>
+<div class="digest-prose">${renderDigestMarkdown(issue.markdown)}</div>
+<p><a href="/przeglad/">Wszystkie wydania</a></p>
+</article>`;
+      const ld = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: issue.title,
+        description: issue.description,
+        url: canonical,
+        datePublished: issue.date,
+        inLanguage: "pl",
+      }).replaceAll("<", "\\u003c");
+      let rewriter = new globalThis.HTMLRewriter()
+        .on("title", { element(element) { element.setInnerContent(issue.title + " · TRAVNY"); } })
+        .on("meta[name=\"description\"]", { element(element) { element.setAttribute("content", issue.description); } })
+        .on("link[rel=\"canonical\"]", { element(element) { element.setAttribute("href", canonical); } })
+        .on("main.shell", { element(element) { element.setInnerContent(html, { html: true }); } });
+      rewriter = rewriter.on("meta[property^=\"og:\"]", { element(element) { element.remove(); } })
+        .on("link[rel=\"alternate\"][type=\"text/markdown\"]", { element(element) { element.remove(); } })
+        .on("script[type=\"application/ld+json\"]", { element(element) { element.remove(); } })
+        .on("head", { element(element) {
+        element.append(`<meta property="og:type" content="article"><meta property="og:title" content="${escapeHtml(issue.title)} · TRAVNY"><meta property="og:description" content="${escapeHtml(issue.description)}"><meta property="og:url" content="${canonical}"><link rel="alternate" type="text/markdown" href="/przeglad/${date}/index.md"><script type="application/ld+json">${ld}</script>`, { html: true });
+      } });
+      const response = rewriter.transform(shellResponse);
+      const headers = new Headers(response.headers);
+      headers.set("cache-control", "no-store");
+      headers.delete("content-length");
+      headers.delete("etag");
+      headers.set("content-language", "pl");
+      varyAccept(headers);
+      headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
+      return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      }), url.hostname);
+    }
+  }
+
+  if ((url.pathname === "/przeglad/index.md" || (["/przeglad", "/przeglad/", "/przeglad/index.html"].includes(url.pathname)
+    && prefersMarkdown(context.request.headers.get("accept") || ""))) && ["GET", "HEAD"].includes(context.request.method)) {
+    const runtime = await listPublishedIssues(context.env).catch(() => []);
+    if (runtime.length) {
+      const byDate = new Map(runtime.map(item => [item.id, item]));
+      for (const item of await staticDigestIndex(context).catch(() => [])) byDate.set(item.id, item);
+      const lines = [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id))
+        .map(item => "- [" + item.id + "](/przeglad/" + item.id + "/): " + item.title);
+      return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : "# CoCzyDziennik\n\n" + lines.join("\n") + "\n", {
+        headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store", vary: "Accept" },
+      }), url.hostname);
+    }
+  }
+
   const markdown = await negotiateMarkdown(context, url);
   if (markdown) return withPreviewNoindex(markdown, url.hostname);
 
@@ -287,7 +381,16 @@ export async function onRequest(context) {
       }
     }
     transformed = rewriter.transform(assetResponse);
-  } else if (page !== "texts" && !isAstroShellPage(url.pathname)) {
+  } else if (["/przeglad", "/przeglad/", "/przeglad/index.html"].includes(url.pathname)) {
+    const runtime = await listPublishedIssues(context.env).catch(() => []);
+    if (runtime.length) {
+      const cards = runtime.map(issue => '<a class="issue" href="/przeglad/' + issue.id + '/"><span class="date">'
+        + issue.date + '</span><h2>' + escapeHtml(issue.title) + '</h2><p>' + escapeHtml(issue.description) + '</p></a>').join("");
+      transformed = new globalThis.HTMLRewriter().on("#runtime-issues", {
+        element(element) { element.setInnerContent(cards, { html: true }); },
+      }).transform(assetResponse);
+    }
+  } else if (page !== "texts" && !url.pathname.startsWith("/przeglad/inbox") && !isAstroShellPage(url.pathname)) {
     transformed = new globalThis.HTMLRewriter()
       .on("html", new SetAttribute("lang", pageLanguage))
       .on("head", new AppendHtml(pageShellHead(url.pathname, page)))
@@ -308,7 +411,7 @@ export async function onRequest(context) {
       ? `<${alternate}>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"`
       : "</llms.txt>; rel=\"describedby\"",
   );
-  if (isPreviewHost(url.hostname)) headers.set("x-robots-tag", "noindex, follow");
+  if (isPreviewHost(url.hostname) || url.pathname.startsWith("/przeglad/inbox")) headers.set("x-robots-tag", "noindex, follow");
   headers.delete("content-length");
   headers.delete("etag");
 

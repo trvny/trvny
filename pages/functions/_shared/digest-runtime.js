@@ -1,0 +1,231 @@
+import { timingSafeEqual, createHash } from "node:crypto";
+import { micromark } from "micromark";
+import { gfm, gfmHtml } from "micromark-extension-gfm";
+import { digestTopics } from "../../astro/src/lib/digest-topics.mjs";
+
+const MAX_REQUEST_BYTES = 128 * 1024;
+const MAX_MARKDOWN_BYTES = 100 * 1024;
+const MAX_PENDING = 100;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const META = "id,date,title,description,status,created_at,updated_at,published_at,topics";
+const encoder = new TextEncoder();
+
+function json(data, status = 200, extra = {}) {
+  return Response.json(data, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra } });
+}
+
+export function secureCompare(actual, expected) {
+  if (typeof actual !== "string" || typeof expected !== "string" || !actual || !expected) return false;
+  const digest = value => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(actual), digest(expected));
+}
+
+export function validDate(date) {
+  if (typeof date !== "string" || !DATE_RE.test(date)) return false;
+  const timestamp = Date.parse(date + "T00:00:00Z");
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date;
+}
+
+export function validateDigestMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)
+    || Object.keys(value).some(key => !["date", "title", "description", "markdown"].includes(key))) {
+    return { ok: false, error: "Invalid metadata." };
+  }
+  if (!validDate(value.date)) return { ok: false, error: "Invalid date." };
+  for (const [field, max] of [["title", 160], ["description", 500]]) {
+    if (typeof value[field] !== "string" || !value[field].trim() || value[field].length > max
+      || /[\u0000-\u001f\u007f]/u.test(value[field])) return { ok: false, error: "Invalid " + field + "." };
+  }
+  if (typeof value.markdown !== "string" || !value.markdown.trim()
+    || encoder.encode(value.markdown).length > MAX_MARKDOWN_BYTES) {
+    return { ok: false, error: "Invalid markdown." };
+  }
+  return { ok: true, value: {
+    date: value.date, title: value.title.trim(), description: value.description.trim(),
+    markdown: value.markdown.replace(/\r\n?/g, "\n").trim(),
+  } };
+}
+
+export function parseDigestEnvelope(contentType, text) {
+  const type = (contentType || "").split(";")[0].trim().toLowerCase();
+  try {
+    if (type === "application/json") return validateDigestMetadata(JSON.parse(text));
+    if (!["text/plain", "text/markdown"].includes(type)) return { ok: false, error: "Unsupported content type." };
+    const envelope = /^coczydziennik-v1\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(text);
+    if (!envelope) return { ok: false, error: "Invalid envelope." };
+    const metadata = JSON.parse(envelope[1]);
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || "markdown" in metadata) {
+      return { ok: false, error: "Invalid envelope metadata." };
+    }
+    return validateDigestMetadata({ ...metadata, markdown: envelope[2] });
+  } catch {
+    return { ok: false, error: "Invalid JSON." };
+  }
+}
+
+export async function readBoundedRequest(request) {
+  if (Number(request.headers.get("content-length") || 0) > MAX_REQUEST_BYTES) return { ok: false, status: 413 };
+  if (!request.body) return { ok: false, status: 400 };
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return { ok: false, status: 413 };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return { ok: true, text: text + decoder.decode() };
+  } catch {
+    await reader.cancel().catch(() => {});
+    return { ok: false, status: 400 };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export function digestHash(value) {
+  return createHash("sha256").update(JSON.stringify([value.date, value.title, value.description, value.markdown])).digest("hex");
+}
+
+function topicsFor(markdown) {
+  const headings = [...markdown.matchAll(/^##\s+(.+)$/gm)].map(match => ({ depth: 2, text: match[1] }));
+  return JSON.stringify(digestTopics(headings));
+}
+
+export async function staticDigestIndex(context) {
+  const response = await context.env.ASSETS.fetch(new URL("/przeglad/index.json", context.request.url).href);
+  if (!response.ok) throw new Error("Static digest index unavailable");
+  const items = await response.json();
+  if (!Array.isArray(items)) throw new Error("Invalid static digest index");
+  return items.filter(item => item && validDate(item.id));
+}
+
+export async function listPublishedIssues(env) {
+  if (!env?.DIGEST_DB) return [];
+  const { results } = await env.DIGEST_DB.prepare(
+    "SELECT date,title,description,published_at,updated_at,topics FROM digest_submissions WHERE status='published' ORDER BY date DESC"
+  ).all();
+  return results.map(row => ({ id: row.date, date: row.date, title: row.title, description: row.description,
+    published_at: row.published_at, updated: row.updated_at, topics: JSON.parse(row.topics), runtime: true }));
+}
+
+export async function getPublishedIssue(env, date) {
+  if (!env?.DIGEST_DB || !validDate(date)) return null;
+  return env.DIGEST_DB.prepare(
+    "SELECT date,title,description,markdown,published_at,updated_at FROM digest_submissions WHERE date=? AND status='published'"
+  ).bind(date).first();
+}
+
+function receipt(row) {
+  return { ok: true, id: row.id, date: row.date, status: row.status,
+    ...(row.status === "published" ? { url: "https://bartek.lol/przeglad/" + row.date + "/" } : {}) };
+}
+
+async function submit(context, direct) {
+  const { request, env } = context;
+  const db = env.DIGEST_DB;
+  const body = await readBoundedRequest(request);
+  if (!body.ok) return json({ error: body.status === 413 ? "Request too large." : "Invalid body." }, body.status);
+  const parsed = parseDigestEnvelope(request.headers.get("content-type"), body.text);
+  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  const value = parsed.value;
+  const hash = digestHash(value);
+  const old = await db.prepare("SELECT " + META + " FROM digest_submissions WHERE content_hash=?").bind(hash).first();
+  if (old && (!direct || old.status === "published")) return json(receipt(old));
+  if (old?.status === "rejected") return json({ error: "Submission rejected." }, 409);
+  if ((await staticDigestIndex(context)).some(item => item.id === value.date)) {
+    return json({ error: "Issue already exists." }, 409);
+  }
+  const now = new Date().toISOString();
+  const id = old?.id || crypto.randomUUID();
+  try {
+    if (old) {
+      const result = await db.prepare(
+        "UPDATE digest_submissions SET status='published',updated_at=?,published_at=? WHERE id=? AND status='pending'"
+      ).bind(now, now, id).run();
+      if (!result.meta.changes) return json({ error: "Submission changed." }, 409);
+    } else {
+      const status = direct ? "published" : "pending";
+      const result = await db.prepare(
+        "INSERT INTO digest_submissions (id,date,title,description,markdown,content_hash,status,created_at,updated_at,published_at,topics) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published') AND (?='published' OR (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?)"
+      ).bind(id,value.date,value.title,value.description,value.markdown,hash,status,now,now,direct ? now : null,
+        topicsFor(value.markdown),value.date,status,MAX_PENDING).run();
+      if (!result.meta.changes) return json({ error: "Issue already exists or inbox full." }, 409);
+    }
+  } catch (error) {
+    if (!/unique constraint/i.test(String(error?.message))) throw error;
+    const duplicate = await db.prepare("SELECT " + META + " FROM digest_submissions WHERE content_hash=?").bind(hash).first();
+    if (duplicate && (!direct || duplicate.status === "published")) return json(receipt(duplicate));
+    return json({ error: "Issue already exists or submission changed." }, 409);
+  }
+  return json(receipt({ id, date: value.date, status: direct ? "published" : "pending" }), 201);
+}
+
+export async function digestApi(context) {
+  const { request, env } = context;
+  const path = new URL(request.url).pathname;
+  const token = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "")?.[1] || "";
+  const owner = secureCompare(token, env.DIGEST_PUBLISH_TOKEN);
+  const guest = secureCompare(token, env.DIGEST_SUBMIT_TOKEN);
+  if (!env.DIGEST_DB || !env.DIGEST_PUBLISH_TOKEN
+    || (env.DIGEST_SUBMIT_TOKEN && env.DIGEST_SUBMIT_TOKEN === env.DIGEST_PUBLISH_TOKEN)) {
+    return json({ error: "Publishing unavailable." }, 503);
+  }
+  try {
+    if (request.method === "POST" && path === "/api/przeglad/submissions") {
+      return owner || guest ? await submit(context, false) : json({ error: "Unauthorized." }, 401);
+    }
+    if (!owner) return json({ error: "Unauthorized." }, 401);
+    if (request.method === "POST" && path === "/api/przeglad/publish") return await submit(context, true);
+    const db = env.DIGEST_DB;
+    if (request.method === "GET" && path === "/api/przeglad/submissions") {
+      const { results } = await db.prepare("SELECT " + META + " FROM digest_submissions WHERE status='pending' ORDER BY created_at DESC LIMIT 100").all();
+      return json({ ok: true, submissions: results });
+    }
+    const match = /^\/api\/przeglad\/submissions\/([a-f0-9-]{36})(?:\/(approve|reject))?$/.exec(path);
+    if (!match) return json({ error: "Not found." }, 404);
+    const [, id, action] = match;
+    const row = await db.prepare("SELECT " + META + ",markdown FROM digest_submissions WHERE id=?").bind(id).first();
+    if (!row) return json({ error: "Not found." }, 404);
+    if (request.method === "GET" && !action) return json({ ok: true, submission: row });
+    if (request.method !== "POST" || !action) return json({ error: "Method not allowed." }, 405);
+    const status = action === "approve" ? "published" : "rejected";
+    if (row.status === status) return json(receipt(row));
+    if (row.status !== "pending") return json({ error: "Submission changed." }, 409);
+    if (status === "published" && (await staticDigestIndex(context)).some(item => item.id === row.date)) {
+      return json({ error: "Issue already exists." }, 409);
+    }
+    const now = new Date().toISOString();
+    try {
+      const result = await db.prepare(
+        "UPDATE digest_submissions SET status=?,updated_at=?,published_at=? WHERE id=? AND status='pending'"
+      ).bind(status, now, status === "published" ? now : null, id).run();
+      if (!result.meta.changes) return json({ error: "Submission changed." }, 409);
+    } catch (error) {
+      if (/unique constraint/i.test(String(error?.message))) return json({ error: "Issue already exists." }, 409);
+      throw error;
+    }
+    return json(receipt({ ...row, status }));
+  } catch {
+    return json({ error: "Publishing unavailable." }, 503);
+  }
+}
+
+export function renderDigestMarkdown(markdown) {
+  return micromark(markdown, { allowDangerousHtml: false, allowDangerousProtocol: false,
+    extensions: [gfm()], htmlExtensions: [gfmHtml()] });
+}
+
+export function markdownResponse(issue, headOnly = false) {
+  return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + "\n", {
+    headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store",
+      vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
+  });
+}

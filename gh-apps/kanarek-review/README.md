@@ -79,7 +79,7 @@ No CI inference, retries, production PR data, web search, or publication.
 | 0 | `node scripts/xai-probe.ts models` | Model visible; no inference |
 | 1 | `node scripts/xai-probe.ts text` | Plain Responses API returns OK |
 | 2 | `node scripts/xai-probe.ts json` | Small strict schema |
-| 3 | `node scripts/xai-probe.ts review` | Actual review schema; known synthetic defect |
+| 3 | `node scripts/xai-probe.ts review` | Review schema; synthetic defect |
 
 Each generation uses low reasoning and at most 1024 output tokens
 (2048 for review). Usage retained in sanitized stdout even on incomplete
@@ -89,7 +89,12 @@ before input and any provider fees. Not a guaranteed monetary ceiling.
 See [pricing](https://docs.x.ai/developers/models/grok-4.7) and
 [Responses API](https://docs.x.ai/developers/rest-api-reference/inference/responses).
 
-Do not advance on failure. Next gates, intentionally not implemented yet:
+Manual validation (2026-12-06): stages 0–3 passed. Synthetic custom-tool
+round and stateless continuation also passed after omitting both `tools`
+and `tool_choice` on the terminal request; empty tools plus choice
+`none` returned HTTP 400. Production remains disabled.
+
+Do not advance on failure. Remaining gates:
 
 - One custom read-only tool; then stateless tool continuation.
 - Tiny known PR via existing private RPC; verify findings and billing.

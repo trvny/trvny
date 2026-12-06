@@ -51,13 +51,35 @@ function checkAnswer(stage: Stage, payload: Json): boolean {
   try {
     const result = record(JSON.parse(text));
     if (stage === 'json') return result.ok === true && Object.keys(result).length === 1;
-    return Array.isArray(result.findings) && result.findings.some((item) => {
-      const finding = record(item);
-      return finding.path === 'math.js' && finding.line === 2 && finding.existing_code === 'return n - 1;';
-    });
+    return checkReview(result);
   } catch {
     return false;
   }
+}
+
+function checkReview(result: Json): boolean {
+  if (Object.keys(result).length !== 2 || typeof result.summary !== 'string'
+    || !Array.isArray(result.findings) || result.findings.length !== 1) return false;
+  const finding = record(result.findings[0]);
+  return Object.keys(finding).length === 6
+    && ['high', 'medium', 'low'].includes(String(finding.severity))
+    && finding.path === 'math.js' && finding.line === 2
+    && finding.existing_code === 'return n - 1;'
+    && typeof finding.title === 'string' && typeof finding.body === 'string';
+}
+
+function allowed(value: unknown, values: readonly string[]): string | null {
+  return typeof value === 'string' && values.includes(value) ? value : null;
+}
+
+function responseState(payload: Json) {
+  return {
+    responseStatus: allowed(payload.status, ['completed', 'incomplete', 'failed', 'in_progress', 'queued', 'cancelled']),
+    incompleteReason: allowed(record(payload.incomplete_details).reason,
+      ['max_output_tokens', 'content_filter', 'max_tool_calls']),
+    errorCode: allowed(record(payload.error).code,
+      ['server_error', 'rate_limit_exceeded', 'invalid_prompt', 'invalid_request_error']),
+  };
 }
 
 function nonnegative(value: unknown): number | null {
@@ -78,35 +100,43 @@ function usageSummary(payload: Json) {
 
 // Exactly one request per invocation. No production PR context or retries.
 export async function runXaiProbe(stage: Stage, apiKey: string | undefined, fetcher: typeof fetch = fetch) {
-  if (!apiKey?.trim()) return { stage, ok: false, reason: 'key_missing' };
+  const key = apiKey?.trim();
+  if (!key) return { stage, ok: false, reason: 'key_missing' };
   const request = probeRequest(stage);
   try {
     const response = await fetcher(endpoint + request.path, {
       method: request.body ? 'POST' : 'GET',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: request.body ? JSON.stringify(request.body) : undefined,
       redirect: 'error', signal: AbortSignal.timeout(60_000),
     });
     if (!response.ok) return { stage, ok: false, rejection: await grokRejectionDiagnostic(response) };
     const payload = record(await response.json());
     const usage = usageSummary(payload);
-    const ok = checkAnswer(stage, payload) && (usage.serverTools ?? 0) === 0;
-    return { stage, ok, status: response.status, completed: payload.status === 'completed', usage };
+    const ok = checkAnswer(stage, payload) && (stage === 'models' || usage.serverTools === 0);
+    return { stage, ok, status: response.status, ...responseState(payload), usage };
   } catch {
     return { stage, ok: false, reason: 'transport_or_response_failure' };
   }
 }
 
+function cliArgs(args: string[]) {
+  const live = args.at(-1) === '--live';
+  const positional = live ? args.slice(0, -1) : args;
+  const stage = positional[0] ?? 'models';
+  return positional.length <= 1 && stages.has(stage) ? { stage: stage as Stage, live } : null;
+}
+
 if (import.meta.main) {
-  const [stage = 'models', flag, ...rest] = process.argv.slice(2);
-  if (!stages.has(stage) || (flag !== undefined && flag !== '--live') || rest.length) {
-    console.error('Usage: node scripts/xai-probe.ts [models|text|json|review] [--live]');
+  const args = cliArgs(process.argv.slice(2));
+  if (!args) {
+    process.stderr.write('Usage: node scripts/xai-probe.ts [models|text|json|review] [--live]\n');
     process.exitCode = 2;
-  } else if (flag !== '--live') {
-    console.log(JSON.stringify({ stage, dryRun: true, request: probeRequest(stage as Stage) }, null, 2));
-  } else {
-    const result = await runXaiProbe(stage as Stage, process.env.XAI_API_KEY);
-    console.log(JSON.stringify(result));
+  } else if (args.live) {
+    const result = await runXaiProbe(args.stage, process.env.XAI_API_KEY);
+    process.stdout.write(JSON.stringify(result) + '\n');
     if (!result.ok) process.exitCode = 1;
+  } else {
+    process.stdout.write(JSON.stringify({ stage: args.stage, dryRun: true, request: probeRequest(args.stage) }, null, 2) + '\n');
   }
 }

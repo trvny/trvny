@@ -63,13 +63,16 @@ test("the article owns its shell; only explicit Polish requests need a language 
   class LanguageRewriter {
     on(selector, handler) {
       selectors.push(selector);
-      handler.element({ setAttribute(name, value) {
+      handler.element({ setAttribute: (name, value) => {
         assert.equal(name, "lang");
         assert.equal(value, "pl");
+        this.language = value;
       } });
       return this;
     }
-    transform(response) { return response; }
+    transform(response) {
+      return new Response(html.replace('<html lang="en">', `<html lang="${this.language}">`), response);
+    }
   }
   const original = globalThis.HTMLRewriter;
   globalThis.HTMLRewriter = LanguageRewriter;
@@ -77,12 +80,12 @@ test("the article owns its shell; only explicit Polish requests need a language 
   for (const path of [articlePath, articlePath.slice(0, -1), articlePath + "index.html"]) {
     for (const query of ["", "?lang=en", "?lang=pl"]) {
       const response = await onRequest({
-        request: new Request(origin + path + query),
+        request: new Request(`${origin}${path}${query}`),
         next: () => new Response(html, { headers: { "content-type": "text/html" } }),
       });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-language"), query === "?lang=pl" ? "pl" : "en");
-      assert.equal(await response.text(), html);
+      assert.equal(await response.text(), query === "?lang=pl" ? html.replace('<html lang="en">', '<html lang="pl">') : html);
     }
   }
   assert.deepEqual(selectors, ["html", "html", "html"]);

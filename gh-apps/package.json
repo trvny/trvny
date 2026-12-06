@@ -12,6 +12,11 @@
     "check": "npm run check --workspaces --if-present",
     "dedupe": "npm dedupe --package-lock-only --ignore-scripts --no-audit --no-fund"
   },
+  "overrides": {
+    "@astrojs/cloudflare": {
+      "@cloudflare/vite-plugin": "1.72.0"
+    }
+  },
   "devDependencies": {
     "js-yaml": "5.5.0"
   }

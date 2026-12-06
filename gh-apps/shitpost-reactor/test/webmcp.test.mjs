@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { runInNewContext } from 'node:vm';
-import worker from '../worker.mjs';
+import worker from './worker-fixture.mjs';
 import { WEBMCP_SCRIPT } from '../webmcp.mjs';
 
 test('Reactor exposes a read-only WebMCP tool with bounded public feed access', async () => {

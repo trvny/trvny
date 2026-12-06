@@ -9,7 +9,6 @@ import {
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
 import { PUBLIC_ORIGIN as SITE_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
-import { REACTOR_STYLE, reactorShell } from './presentation.mjs';
 
 const FEED_TITLE = 'Reactor';
 const FEED_DESCRIPTION = 'Komentarze i obserwacje z pogranicza technologii, kultury i codzienności.';
@@ -342,7 +341,7 @@ async function readPosts(env, limit = FEED_LIMIT) {
   return posts.filter(Boolean);
 }
 
-async function renderArchive(env, url) {
+async function renderArchive(env, url, renderPage) {
   const cursor = url.searchParams.get('cursor');
   if (cursor !== null && !/^gh-\d+-\d+$/u.test(cursor)) {
     return response('invalid cursor\n', 'text/plain; charset=utf-8', { status: 400, cache: 'no-store' });
@@ -359,30 +358,19 @@ async function renderArchive(env, url) {
   const start = anchor + 1;
   const entries = index.slice(start, start + ARCHIVE_PAGE_SIZE);
   const posts = (await Promise.all(entries.map((entry) => readPost(env, entry.id)))).filter(Boolean);
-  const articles = posts.map((post) => {
-    const summary = postSummary(post);
-    const image = postImageUrl(post);
-    const preview = image
-      ? `<a href="/posts/${escapeHtml(post.id)}"><img class="meme" src="${escapeHtml(image)}" alt="${escapeHtml(postAlt(post))}" loading="lazy"></a>`
-      : `<p>${escapeHtml(summary).replaceAll('\n', '<br>')}</p>`;
-    return `<article><h2><a href="/posts/${escapeHtml(post.id)}">${escapeHtml(postTitle(post))}</a></h2>${preview}<p class="meta">${escapeHtml(post.published_at)}</p></article>`;
-  }).join('');
-
   const olderCursor = start + entries.length < index.length ? entries.at(-1)?.id : null;
   const newerStart = Math.max(0, start - ARCHIVE_PAGE_SIZE);
   const newerCursor = newerStart > 0 ? index[newerStart - 1].id : null;
-  const older = olderCursor
-    ? `<a rel="next" href="/archive?cursor=${encodeURIComponent(olderCursor)}">Older 25 →</a>`
-    : '';
-  const newer = start > 0
-    ? `<a rel="prev" href="/archive${newerCursor ? `?cursor=${encodeURIComponent(newerCursor)}` : ''}">← Newer 25</a>`
-    : '';
-  const navigation = `<nav aria-label="Archive navigation" class="feeds"><a href="/archive">Newest</a>${newer}${older}</nav>`;
-  const canonical = cursor ? `${SITE_URL}/archive?cursor=${encodeURIComponent(cursor)}` : `${SITE_URL}/archive`;
-  const body = `<h2>Full archive</h2><p class="meta">Newest first · up to 25 entries per page</p>${articles || '<p>Nothing published yet.</p>'}${navigation}`;
+  const olderHref = olderCursor ? `/archive?cursor=${encodeURIComponent(olderCursor)}` : null;
+  const newerHref = start > 0
+    ? `/archive${newerCursor ? `?cursor=${encodeURIComponent(newerCursor)}` : ''}`
+    : null;
+  const canonicalUrl = cursor ? `${SITE_URL}/archive?cursor=${encodeURIComponent(cursor)}` : `${SITE_URL}/archive`;
   // Cursor pages only re-list posts; keep crawl paths, index posts and /archive instead.
-  const robots = cursor ? 'noindex,follow' : undefined;
-  return response(htmlPage(`${FEED_TITLE} archive`, body, canonical, undefined, undefined, undefined, undefined, robots), 'text/html; charset=utf-8');
+  return renderHtml(renderPage, pageView({
+    mode: 'archive', title: `${FEED_TITLE} archive`, posts, canonicalUrl, olderHref, newerHref,
+    robots: cursor ? 'noindex,follow' : undefined,
+  }));
 }
 
 function postSummary(post) {
@@ -415,12 +403,15 @@ function postAlt(post) {
   return `${template?.name || 'Meme'}: ${text}`;
 }
 
-function postHtml(post) {
-  const image = postImageUrl(post);
-  const content = image
-    ? `<figure><img class="meme" src="${escapeHtml(image)}" alt="${escapeHtml(postAlt(post))}" loading="eager"></figure>`
-    : `<div class="entry-body">${escapeHtml(postSummary(post)).replaceAll('\n', '<br>')}</div>`;
-  return `<article><h2>${escapeHtml(postTitle(post))}</h2>${content}<p class="meta"><time datetime="${escapeHtml(post.published_at)}">${escapeHtml(post.published_at)}</time></p></article>`;
+function postView(post) {
+  return {
+    href: `/posts/${post.id}`,
+    title: cleanXml(postTitle(post)),
+    summary: cleanXml(postSummary(post)),
+    image: postImageUrl(post),
+    alt: cleanXml(postAlt(post)),
+    published: cleanXml(post.published_at),
+  };
 }
 
 function feedContentHtml(post) {
@@ -647,54 +638,24 @@ function postStructuredData(post) {
   return `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`;
 }
 
-function htmlPage(title, body, canonicalUrl = `${SITE_URL}/`, socialImage = `${SITE_URL}/icon-512.png`, structuredData = '', description = FEED_DESCRIPTION, language = 'pl', robots = 'index,follow,max-image-preview:large') {
+function pageView({
+  mode, posts, title = FEED_TITLE, canonicalUrl = `${SITE_URL}/`,
+  socialImage = `${SITE_URL}/icon-512.png`, structuredData,
+  description = FEED_DESCRIPTION, language = 'pl', robots = 'index,follow,max-image-preview:large',
+  olderHref = null, newerHref = null,
+}) {
   const locale = { pl: 'pl_PL', en: 'en_US', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ru: 'ru_RU', ja: 'ja_JP', 'zh-Hans': 'zh_CN' }[language] || 'en_US';
-  return `<!doctype html><html lang="${escapeHtml(language)}"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title>
-<meta name="description" content="${escapeHtml(description)}">
-<meta name="robots" content="${robots}">
-<meta name="msvalidate.01" content="23A368B2C5F4DF3471A67EA6CB057149">
-<meta name="google-site-verification" content="Qu5-7v2tWoKtUYUVlQXisaFkGGVEImYlmycKDUg0QBw">
-<meta name="theme-color" content="#111111">
-<meta name="msapplication-TileColor" content="#111111">
-<meta name="msapplication-TileImage" content="/mstile-150x150.png">
-<meta property="og:locale" content="${locale}">
-<meta property="og:site_name" content="${escapeHtml(FEED_TITLE)}">
-<meta property="og:title" content="${escapeHtml(title)}">
-<meta property="og:description" content="${escapeHtml(description)}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="${escapeHtml(canonicalUrl)}">
-<meta property="og:image" content="${escapeHtml(socialImage)}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${escapeHtml(title)}">
-<meta name="twitter:description" content="${escapeHtml(description)}">
-<meta name="twitter:image" content="${escapeHtml(socialImage)}">
-<link rel="canonical" href="${escapeHtml(canonicalUrl)}">
-${structuredData || collectionStructuredData(canonicalUrl, title, description, language)}
-<link rel="alternate" type="text/plain" href="/llms.txt" title="${escapeHtml(FEED_TITLE)} llms.txt">
-<link rel="alternate" type="text/plain" href="/llms-full.txt" title="Reactor full LLM guide">
-<link rel="describedby" href="/llms.txt" title="${escapeHtml(FEED_TITLE)} llms.txt">
-<link rel="ard" href="/.well-known/ard.json" type="application/ard+json">
-<link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json">
-<link rel="alternate" type="application/rss+xml" title="${escapeHtml(FEED_TITLE)} RSS" href="/rss.xml">
-<link rel="alternate" type="application/atom+xml" title="${escapeHtml(FEED_TITLE)} Atom" href="/atom.xml">
-<link rel="alternate" type="application/feed+json" title="${escapeHtml(FEED_TITLE)} JSON Feed" href="/feed.json">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
-<link rel="shortcut icon" href="/favicon.ico">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="mask-icon" href="/favicon.svg" color="#f5e94e">
-<link rel="manifest" href="/site.webmanifest">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Reactor">
-<link rel="stylesheet" href="https://bartek.lol/assets/tokens.css">
-<style>${REACTOR_STYLE}</style>
-</head><body>${reactorShell(body, new URL(canonicalUrl).pathname)}<script src="/webmcp.js" defer></script></body></html>`;
+  return {
+    mode, posts: posts.map(postView), title: cleanXml(title), description: cleanXml(description),
+    canonicalUrl, socialImage, language, locale, robots, olderHref, newerHref,
+    structuredData: structuredData || collectionStructuredData(canonicalUrl, title, description, language),
+  };
+}
+
+async function renderHtml(renderPage, view, options = {}) {
+  const rendered = await renderPage(view);
+  if (!rendered.ok) return response(rendered.body, 'text/html; charset=utf-8', { status: rendered.status, cache: 'no-store' });
+  return response(rendered.body, 'text/html; charset=utf-8', options);
 }
 
 function response(body, contentType, { cache = 'public, max-age=300, stale-while-revalidate=600', status = 200, lastModified } = {}) {
@@ -944,7 +905,7 @@ async function reviewProposals(request, env, url) {
   return approveProposal(env, proposal, claims);
 }
 
-async function handleGet(url, env) {
+async function handleGet(url, env, renderPage) {
   const found = await discoveryResponse(new Request(url.href));
   if (found) return found;
   if (url.pathname === '/healthz') return response('ok\n', 'text/plain; charset=utf-8', { cache: 'no-store' });
@@ -969,14 +930,18 @@ async function handleGet(url, env) {
     return response(renderBrowserConfig(), 'application/xml; charset=utf-8', { cache: 'public, max-age=86400' });
   }
 
-  if (url.pathname === '/archive') return renderArchive(env, url);
+  if (url.pathname === '/archive') return renderArchive(env, url, renderPage);
 
   const match = url.pathname.match(/^\/posts\/(gh-\d+-\d+)$/u);
   if (match) {
     const post = await readPost(env, match[1]);
     if (!post) return response('not found\n', 'text/plain; charset=utf-8', { status: 404, cache: 'public, max-age=60' });
     const summary = postSummary(post);
-    return response(htmlPage(postTitle(post), postHtml(post), publicPostUrl(post), postImageUrl(post) || `${SITE_URL}/icon-512.png`, postStructuredData(post), shortTitle(summary), postLanguage(post) || 'pl'), 'text/html; charset=utf-8', { cache: 'public, max-age=300, stale-while-revalidate=600', lastModified: post.published_at });
+    return renderHtml(renderPage, pageView({
+      mode: 'post', posts: [post], title: postTitle(post), canonicalUrl: publicPostUrl(post),
+      socialImage: postImageUrl(post) || `${SITE_URL}/icon-512.png`, structuredData: postStructuredData(post),
+      description: shortTitle(summary), language: postLanguage(post) || 'pl',
+    }), { lastModified: post.published_at });
   }
 
   const aggregatePaths = new Set(['/', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml']);
@@ -1000,38 +965,32 @@ async function handleGet(url, env) {
   if (url.pathname === '/feed.json') {
     return response(renderJsonFeed(posts), 'application/feed+json; charset=utf-8', { lastModified: latest });
   }
-  const items = posts.slice(0, 20).map((post) => {
-    const summary = postSummary(post);
-    const image = postImageUrl(post);
-    const preview = image
-      ? `<a href="/posts/${escapeHtml(post.id)}"><img class="meme" src="${escapeHtml(image)}" alt="${escapeHtml(postAlt(post))}" loading="lazy"></a>`
-      : `<p>${escapeHtml(summary).replaceAll('\n', '<br>')}</p>`;
-    return `<article><h2><a href="/posts/${escapeHtml(post.id)}">${escapeHtml(postTitle(post))}</a></h2>${preview}<p class="meta">${escapeHtml(post.published_at)}</p></article>`;
-  }).join('');
-  return response(htmlPage(FEED_TITLE, items || '<p>Pierwsze wydanie w przygotowaniu.</p>'), 'text/html; charset=utf-8', { lastModified: latest });
+  return renderHtml(renderPage, pageView({ mode: 'home', posts: posts.slice(0, 20) }), { lastModified: latest });
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (request.method === 'POST' && url.pathname === '/api/publish') return publish(request, env);
-    if (url.pathname === '/api/submissions' && request.method === 'POST') return submitProposal(request, env);
-    if ((url.pathname === '/api/submissions' && request.method === 'GET') || url.pathname.startsWith('/api/submissions/')) {
-      return reviewProposals(request, env, url);
-    }
-    const discovery = await discoveryResponse(request);
-    if (discovery) return discovery;
-    if ((request.method === 'GET' || request.method === 'HEAD') && url.hostname === new URL(LEGACY_ORIGIN).hostname) {
-      const destination = new URL(SITE_URL);
-      destination.pathname = url.pathname;
-      destination.search = url.search;
-      return Response.redirect(destination.href, 301);
-    }
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return response('method not allowed\n', 'text/plain; charset=utf-8', { status: 405, cache: 'no-store' });
-    }
-    const result = await handleGet(url, env);
-    if (request.method === 'HEAD') return new Response(null, { status: result.status, headers: result.headers });
-    return result;
-  },
-};
+export function createWorker(renderPage) {
+  return {
+    async fetch(request, env, ctx) {
+      const url = new URL(request.url);
+      if (request.method === 'POST' && url.pathname === '/api/publish') return publish(request, env);
+      if (url.pathname === '/api/submissions' && request.method === 'POST') return submitProposal(request, env);
+      if ((url.pathname === '/api/submissions' && request.method === 'GET') || url.pathname.startsWith('/api/submissions/')) {
+        return reviewProposals(request, env, url);
+      }
+      const discovery = await discoveryResponse(request);
+      if (discovery) return discovery;
+      if ((request.method === 'GET' || request.method === 'HEAD') && url.hostname === new URL(LEGACY_ORIGIN).hostname) {
+        const destination = new URL(SITE_URL);
+        destination.pathname = url.pathname;
+        destination.search = url.search;
+        return Response.redirect(destination.href, 301);
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return response('method not allowed\n', 'text/plain; charset=utf-8', { status: 405, cache: 'no-store' });
+      }
+      const result = await handleGet(url, env, view => renderPage(request, view, env, ctx));
+      if (request.method === 'HEAD') return new Response(null, { status: result.status, headers: result.headers });
+      return result;
+    },
+  };
+}

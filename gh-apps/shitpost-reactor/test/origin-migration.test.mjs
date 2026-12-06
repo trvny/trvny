@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { test } from 'node:test';
-import worker, { renderAtom, renderJsonFeed, renderRss } from '../worker.mjs';
+import { afterEach, test, vi } from 'vitest';
+afterEach(() => vi.restoreAllMocks());
+import worker from './worker-fixture.mjs';
+import { renderAtom, renderJsonFeed, renderRss } from '../worker.mjs';
 
 const stable = 'https://shitpost.bartek.lol';
 const legacy = 'https://shitpost.trfny.com';
@@ -94,11 +96,11 @@ function bucket(records = []) {
   };
 }
 
-test('signed legacy-audience publishing works on both hosts; retries preserve old IDs', async (context) => {
+test('signed legacy-audience publishing works on both hosts; retries preserve old IDs', async () => {
   const issuer = 'https://token.actions.githubusercontent.com';
   const keyPair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const publicKey = { ...await crypto.subtle.exportKey('jwk', keyPair.publicKey), kid: 'migration-test' };
-  context.mock.method(globalThis, 'fetch', async (url) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     if (String(url) === `${issuer}/.well-known/openid-configuration`) {
       return Response.json({ issuer, jwks_uri: `${issuer}/.well-known/jwks` });
     }

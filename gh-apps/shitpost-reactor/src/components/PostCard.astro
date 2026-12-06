@@ -1,0 +1,15 @@
+---
+const { entry, detail = false } = Astro.props;
+const { title, href, image, alt, summary, published } = entry;
+const lines = summary.split('\n');
+---
+<article>
+  <h2>{detail ? title : <a href={href}>{title}</a>}</h2>
+  {image ? (detail
+    ? <figure><img class="meme" src={image} alt={alt} loading="eager" /></figure>
+    : <a href={href}><img class="meme" src={image} alt={alt} loading="lazy" /></a>)
+    : detail
+      ? <div class="entry-body">{lines.map((line, index) => <>{index > 0 && <br />}{line}</>)}</div>
+      : <p>{lines.map((line, index) => <>{index > 0 && <br />}{line}</>)}</p>}
+  <p class="meta">{detail ? <time datetime={published}>{published}</time> : published}</p>
+</article>

@@ -1,5 +1,6 @@
 // Workers Builds deploy command (`npm run deploy`): guarded deploy (newest-commit
 // fence, live /version + /archive probe, safe rollback) via ../core/worker-deploy.mjs.
+import { access } from 'node:fs/promises';
 import { guardedDeploy, poll } from '../core/worker-deploy.mjs';
 import { PUBLIC_ORIGIN } from './urls.mjs';
 
@@ -8,6 +9,9 @@ if (!/^[0-9a-f]{40}$/.test(sha)) {
   console.error('WORKERS_CI_COMMIT_SHA must be a 40-char commit SHA; refusing to deploy.');
   process.exit(1);
 }
+
+await access(new URL('./.wrangler/deploy/config.json', import.meta.url));
+await access(new URL('./dist/server/entry.mjs', import.meta.url));
 
 async function text(path) {
   const response = await fetch(`${PUBLIC_ORIGIN}${path}?deploy-check=${sha}`, { signal: AbortSignal.timeout(15_000) });

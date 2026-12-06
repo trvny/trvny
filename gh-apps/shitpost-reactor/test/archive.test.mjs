@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import worker, { ensureIndexed } from '../worker.mjs';
+import { test } from 'vitest';
+import worker from './worker-fixture.mjs';
+import { ensureIndexed } from '../worker.mjs';
 
 function post(n, publishedAt = new Date(Date.UTC(2026, 0, n)).toISOString()) {
   const id = `gh-${1000 + n}-1`;

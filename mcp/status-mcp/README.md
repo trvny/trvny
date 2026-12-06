@@ -2,21 +2,21 @@
 
 [![MCP](https://img.shields.io/badge/MCP-1C3C3C?logo=modelcontextprotocol&logoColor=white&style=flat-square)](https://modelcontextprotocol.io/) [![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/)
 
-> **Agent entry:** `src/index.ts` exposes one `status` MCP tool for TVPI, Feedseek, weather and Autka.
+> **Agent entry:** `src/index.ts` exposes one `status` MCP tool for TVPI, Feedseek, weather, Kanarek and Autka.
 > **Validate / run:** `cd mcp/status-mcp && npm ci && npm run check`.
 > **Boundary:** `STATUS_MCP_TOKEN` is required on public POST endpoints; service bindings themselves need no per-service token; `src/icon.ts` is generated.
 
 [![status-mcp](https://github.com/trvny/trvny/actions/workflows/status-mcp-ci.yml/badge.svg)](https://github.com/trvny/trvny/actions/workflows/status-mcp-ci.yml)
 
-One [MCP](https://modelcontextprotocol.io) server, one tool — health-checks all
-four TRAVNY ecosystem projects in a single call. Cloudflare Worker on the free tier: service bindings need no extra token;
+One [MCP](https://modelcontextprotocol.io) server, one health tool — health-checks all
+TRAVNY ecosystem projects in a single call. Cloudflare Worker on the free tier: service bindings need no extra token;
 the public MCP endpoint requires `STATUS_MCP_TOKEN`.
 
 ## Why one server, one tool
 
-`tvpi`, **Feedseek**, `weather`, and `autka` each have a health surface. Rather
-than four connectors and four tool calls, this is **one connector** exposing
-**one `status` tool** that fans out to all four in parallel and returns a compact
+`tvpi`, **Feedseek**, `weather`, `kanarek`, and `autka` each have a health surface. Rather
+than separate connectors and tool calls, this is **one connector** exposing
+**one `status` tool** that fans out to all services in parallel and returns a compact
 roll-up — a morning check in a single invocation.
 
 ## The tool
@@ -25,17 +25,18 @@ roll-up — a morning check in a single invocation.
 
 | arg | type | default | meaning |
 | --- | --- | --- | --- |
-| `project` | string | — | scope to one; omit for all four |
+| `project` | string | — | scope to one; omit for all services |
 | `deep` | boolean | `false` | probe TVPI channel redirects |
+| `detail` | boolean | `false` | include bounded per-service diagnostics |
 
-`project` accepts `tvpi`, `feeds`, `weather`, or `autka`. The `feeds` selector is
+`project` accepts `tvpi`, `feeds`, `weather`, `autka`, or `kanarek`. The `feeds` selector is
 kept as the compatibility key for **Feedseek** after the repository rename.
 
 - **tvpi** — reads `/playlist.m3u`'s `X-Source-*` headers: `live`/`cache` = ok,
   `kv`/`raw`/`r2` = degraded, absent = down.
 - **Feedseek** (`feeds`) — pipeline pass/fail from the `update-feeds.yml` badge
-  SVG in `trvny/feedseek`, plus a best-effort root `feeds.yaml`-vs-`feeds/`
-  cross-check for missing/tiny files.
+  SVG in `trvny/feedseek`; published Pages catalog, generated index metadata (6h freshness threshold for 3h pipeline), and bound proxy health. No Git contents API.
+- **Kanarek** — bound `/health`, Android and Worker CI. Device state is not checked.
 - **weather** — `/healthz` freshness, live source coverage, IMGW warning
   freshness, forecast cycle state, and entry count.
 - **autka** — backend `/health`, `/offers` count, `/sources`, and the
@@ -47,6 +48,10 @@ Production deploys from `trvny/trvny` through Cloudflare Workers Builds,
 rooted at `mcp/status-mcp` and watching `main`. The
 `.github/workflows/status-mcp-ci.yml` workflow only validates changes.
 Manual: `npm install && npx wrangler deploy` from this folder.
+
+## Skills over MCP
+
+Canonical `plugin/skills/trvny-service-health/SKILL.md` (Morning Check). Shared builder and adapter in `gh-apps/core/`. Authenticated `server/discover`, `skills/list`, `skills/get`, `resources/read`; legacy `status_skill` fallback. Native host support varies. `status` remains one operational call; default summary only, `detail: true` for diagnostics. No runtime source fetch.
 
 ## Authentication
 

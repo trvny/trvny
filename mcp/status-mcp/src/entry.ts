@@ -1,9 +1,13 @@
-import worker from "./index";
+import worker from "./index.ts";
+import { parseStatusArgs } from "./status-logic.ts";
+import { inspectRpc, validRpc } from "./rpc-protocol.ts";
 
 interface Env {
   TVPI: Fetcher;
   WEATHER: Fetcher;
   AUTKA: Fetcher;
+  KANAREK: Fetcher;
+  FEEDSEEK: Fetcher;
   // Shared secret the caller sends as `Authorization: Bearer <token>`. Set with
   // `wrangler secret put STATUS_MCP_TOKEN`. When it is missing every request is
   // rejected: this endpoint is reachable from the open internet and drives the
@@ -22,7 +26,6 @@ interface RpcRequest {
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_BATCH_SIZE = 16;
 const JSON_HEADERS = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
-const PROJECTS = new Set(["tvpi", "feeds", "weather", "autka"]);
 const pending = new Map<string, Promise<unknown | null>>();
 
 function rpcError(id: RpcRequest["id"], code: number, message: string) {
@@ -101,21 +104,19 @@ async function readTextLimited(request: Request): Promise<string> {
   }
 }
 
-function statusKey(payload: RpcRequest): { key: string; ttl: number } | null {
+function statusKey(request: Request, payload: RpcRequest): { key: string; ttl: number; version: string } | null {
   if (payload.method !== "tools/call" || payload.params?.name !== "status") return null;
 
-  const args = payload.params.arguments;
-  if (args !== undefined && (typeof args !== "object" || args === null || Array.isArray(args))) return null;
-
-  const values = (args ?? {}) as Record<string, unknown>;
-  const project = values.project;
-  if (project !== undefined && (typeof project !== "string" || !PROJECTS.has(project))) return null;
-  if (values.deep !== undefined && typeof values.deep !== "boolean") return null;
-
-  const deep = values.deep === true;
+  if (payload.jsonrpc !== "2.0" || (typeof payload.id !== "string" && !Number.isInteger(payload.id))) return null;
+  if (!validRpc(payload)) return null;
+  const protocol = inspectRpc(request, payload);
+  if (protocol.error) return null;
+  const args = parseStatusArgs(payload.params.arguments);
+  if (!args) return null;
   return {
-    key: `${project ?? "all"}:${deep ? "deep" : "normal"}`,
-    ttl: deep ? 300 : 60,
+    key: `v3:${protocol.version}:${args.project ?? "all"}:${args.deep ? "deep" : "normal"}:${args.detail ? "detail" : "summary"}`,
+    ttl: args.deep ? 300 : 60,
+    version: protocol.version,
   };
 }
 
@@ -154,6 +155,7 @@ async function getStatusResult(
 
     const payload = (await response.json()) as { result?: unknown };
     if (payload.result === undefined) return null;
+    if ((payload.result as { isError?: boolean }).isError) return payload.result;
 
     const stored = new Response(JSON.stringify(payload.result), {
       headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` },
@@ -212,11 +214,11 @@ export default {
     if (!payload || typeof payload !== "object") return runInner(request, body, env);
 
     const rpc = payload as RpcRequest;
-    const status = statusKey(rpc);
+    const status = statusKey(request, rpc);
     if (!status) return runInner(request, body, env);
 
     const result = await getStatusResult(status.key, status.ttl, request, body, env, ctx);
     if (result === null) return runInner(request, body, env);
-    return json({ jsonrpc: "2.0", id: rpc.id, result });
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result }), { headers: { ...JSON_HEADERS, "mcp-protocol-version": status.version } });
   },
 } satisfies ExportedHandler<Env>;

@@ -6,12 +6,20 @@ on:
     paths:
       - "mcp/status-mcp/**"
       - "!mcp/status-mcp/**/*.md"
+      - "mcp/status-mcp/plugin/skills/**"
+      - "gh-apps/core/build-mcp-skills.mjs"
+      - "gh-apps/core/mcp-skills.ts"
+      - "gh-apps/core/http-response.ts"
       - ".github/workflows/status-mcp-ci.yml"
   pull_request:
     branches: [main]
     paths:
       - "mcp/status-mcp/**"
       - "!mcp/status-mcp/**/*.md"
+      - "mcp/status-mcp/plugin/skills/**"
+      - "gh-apps/core/build-mcp-skills.mjs"
+      - "gh-apps/core/mcp-skills.ts"
+      - "gh-apps/core/http-response.ts"
       - ".github/workflows/status-mcp-ci.yml"
   workflow_dispatch:
 

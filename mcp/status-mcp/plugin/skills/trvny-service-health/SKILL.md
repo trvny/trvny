@@ -1,14 +1,18 @@
 ---
 name: trvny-service-health
-description: Check TRAVNY ecosystem service health through the existing read-only Status MCP, optionally focusing on a single project or using a deep TVPI probe.
+description: Morning check or TRAVNY service health sweep; read-only status, freshness, CI and routing.
 ---
 
-# TRAVNY service health
+# Morning check
 
-Use the existing `status` MCP tool for TRAVNY service health, not separate ad-hoc probes or another monitoring backend.
+Morning sweep: call `status` with no arguments. Service-specific request: pass `project`. Report every returned project, verdict, headline and checkedAt in one compact table. Unknown projects: report, don't invent routing. All green: stop. No fixes during the check.
 
-1. Call `status` without arguments for the four-service roll-up: `tvpi`, `feeds` (Feedseek compatibility selector), `weather`, and `autka`.
-2. When the request concerns one service, pass its `project` selector. Use `deep: true` only for an explicitly requested deep TVPI probe, since it performs additional channel checks.
-3. Report each project's `verdict` and `headline`, the returned `checkedAt` timestamp, and the overall assessment. Distinguish `degraded`, `down`, and `error`; do not convert an unreachable check into a healthy verdict.
-4. Use `structuredContent.projects` where available. The service returns live checks, not continuous monitoring or historical uptime.
-5. If the MCP connection is unavailable or unauthorized, say so. Never ask to paste a production token into a conversation, embed it in URLs, manifests, or logs, or bypass the authentication gate.
+Scope: `project` = `tvpi`, `feeds` (Feedseek), `weather`, `autka`, `kanarek`. Use detail=true for relevant failures; `deep: true` only for requested TVPI redirect probes.
+
+- TVPI: live/cache ok; mirror fallback degraded, not necessarily code bug. Route trvny/tvpi; residential pusher can be offline.
+- Feedseek: trvny/feedseek pipeline, published catalog/index freshness, proxy health. No GitHub main feeds/ inventory. Quiet source != broken generator.
+- Kanarek: travnie/Kanarek Worker + Android/Worker CI. Device widget not probed.
+- Weather: travnie/twojstar/weather-feed Worker, current/forecast/warning coverage.
+- Autka: travnie/Autka backend + offers/sources/CI. Ingest history requires authorized D1 access.
+
+If status unavailable/unauthorized, report unavailable; no separate probes. Never invent results or request/publish production tokens. Distinguish degraded/down/error from healthy; no historical uptime claims.

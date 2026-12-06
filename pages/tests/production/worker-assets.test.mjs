@@ -9,17 +9,17 @@ const ctx = { waitUntil() {}, passThroughOnException() {} };
 function env() {
   return {
     ASSETS: { async fetch(input) {
-      const request = new Request(input);
-      const path = new URL(request.url).pathname;
+      const assetRequest = new Request(input);
+      const path = new URL(assetRequest.url).pathname;
       if (path === '/' || path === '/index.html') {
         const html = await readFile(new URL('index.html', root), 'utf8');
-        return new Response(request.method === 'HEAD' ? null : html, { headers: { 'content-type': 'text/html' } });
+        return new Response(assetRequest.method === 'HEAD' ? null : html, { headers: { 'content-type': 'text/html' } });
       }
       if (!['/teksty/posts.json', '/przeglad/index.json', '/index.md'].includes(path)) {
         return new Response('not found', { status: 404 });
       }
       const contents = await readFile(new URL(path.slice(1), root), 'utf8');
-      return new Response(request.method === 'HEAD' ? null : contents);
+      return new Response(assetRequest.method === 'HEAD' ? null : contents);
     } },
     TVPI_SERVICE: { fetch: () => new Response(null, { status: 503 }) },
     WEATHER_SERVICE: { fetch: () => Response.json({ state: 'test' }) },

@@ -11,12 +11,17 @@ function env() {
     ASSETS: { async fetch(input) {
       const request = new Request(input);
       const path = new URL(request.url).pathname;
+      if (path === '/' || path === '/index.html') {
+        const html = await readFile(new URL('index.html', root), 'utf8');
+        return new Response(request.method === 'HEAD' ? null : html, { headers: { 'content-type': 'text/html' } });
+      }
       if (!['/teksty/posts.json', '/przeglad/index.json', '/index.md'].includes(path)) {
         return new Response('not found', { status: 404 });
       }
       const contents = await readFile(new URL(path.slice(1), root), 'utf8');
       return new Response(request.method === 'HEAD' ? null : contents);
     } },
+    TVPI_SERVICE: { fetch: () => new Response(null, { status: 503 }) },
     WEATHER_SERVICE: { fetch: () => Response.json({ state: 'test' }) },
     REACTOR_SERVICE: { fetch: () => Response.json({ items: [] }) },
   };
@@ -68,4 +73,32 @@ test('compiled router retains Atom, Markdown, legacy redirects and missing paths
   assert.equal(favicon.status, 302);
   assert.equal(favicon.headers.get('location'), 'https://bartek.lol/assets/icon-96.png');
   assert.equal((await request('/missing-test-route')).status, 404);
+});
+
+test('compiled router serves the Astro home through one combined rewrite', async t => {
+  const passes = [];
+  class RecordingRewriter {
+    selectors = [];
+    on(selector) {
+      this.selectors.push(selector);
+      return this;
+    }
+    transform(response) {
+      passes.push(this.selectors);
+      return response;
+    }
+  }
+  const original = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = RecordingRewriter;
+  t.after(() => { globalThis.HTMLRewriter = original; });
+  for (const path of ['/', '/index.html']) {
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-language'), 'pl');
+    assert.match(await response.text(), /id="featureRail"/);
+  }
+  assert.equal(passes.length, 2);
+  for (const selectors of passes) {
+    for (const required of ['.fastext', '#tvchips', '#wxtemp']) assert.ok(selectors.includes(required), required);
+  }
 });

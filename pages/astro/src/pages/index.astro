@@ -329,7 +329,6 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 </div></div>
 <script is:inline data-astro-rerun>
 (() => {
-const homeBody = document.body;
 const clock = document.getElementById("clk");
 const pad = n => String(n).padStart(2,"0");
 (function tick(){
@@ -364,6 +363,7 @@ async function tvFetchJson(path) {
   }
   try {
     const state = await tvFetchJson("/tv/api/status");
+    if (!clock.isConnected) return;
     const statuses = new Map((Array.isArray(state.channels) ? state.channels : [])
       .map(ch => [ch.slug, ch.manifest]));
     let fresh = 0;
@@ -376,6 +376,7 @@ async function tvFetchJson(path) {
     big.textContent = fresh + "/" + chips.length;
     count.textContent = fresh + "/" + chips.length + " ŚWIEŻYCH MANIFESTÓW";
   } catch {
+    if (!clock.isConnected) return;
     big.textContent = "—/" + chips.length;
     count.textContent = "STATUS NIEZNANY";
   }
@@ -396,7 +397,7 @@ function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a
       if(!r.ok) throw 0;
       s = await r.json();
     } finally { clearTimeout(wt); }
-    if (document.body !== homeBody) return;
+    if (!clock.isConnected) return;
     const e = s.ensemble||{};
     const t = e.tempC && e.tempC.median!=null ? Math.round(e.tempC.median) : null;
     document.getElementById("wxtemp").innerHTML = (t!=null?t:"&mdash;") + "&deg;";
@@ -418,7 +419,7 @@ function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a
       w.textContent="\u26a0 "+wns[0].event+(wns.length>1?" \u00b7 +"+(wns.length-1):"");
     }
   }catch(_){
-    if (document.body !== homeBody) return;
+    if (!clock.isConnected) return;
     document.getElementById("wxmeta").innerHTML="dane chwilowo niedost\u0119pne \u2014 kliknij, aby otworzy\u0107";
   }
 })();
@@ -480,7 +481,7 @@ async function grabFeed(f,signal){
 const NOW=Date.now();
 function rank(x){return Math.min(x.ts,NOW);}
 (window.requestIdleCallback||(fn=>setTimeout(fn,200)))(async()=>{
-  if (document.body !== homeBody) return;
+  if (!clock.isConnected) return;
   const el=document.getElementById("feedlist");
   const all=[],slides=[],seen=new Set();
   // Build slides with text nodes; feed content is untrusted.

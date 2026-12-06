@@ -37,14 +37,47 @@ test("Feedseek uses bounded item API and incremental slides with lazy images", (
   assert.doesNotMatch(home, /slice\(0,7\)/);
 });
 
-test("home inline script remains parseable", () => {
-  const script = [...home.matchAll(/<script\b[^>]*\bdata-astro-rerun(?:="")?[^>]*>([\s\S]*?)<\/script>/g)]
-    .find(match => match[1].includes("const homeBody"));
+function homeRuntime() {
+  const script = [...home.matchAll(/<script\b([^>]*\bdata-astro-rerun(?:="")?[^>]*)>([\s\S]*?)<\/script>/g)]
+    .find(match => match[2].includes("const clock") && match[2].includes("tvFetchJson"));
   assert.ok(script);
-  assert.doesNotThrow(() => new Script(script[1]));
+  assert.doesNotMatch(script[1], /\btype\s*=/i, "home runtime must be a classic executable script");
+  return new Script(script[2]);
+}
+
+test("home inline script remains executable and parseable", () => {
+  assert.doesNotThrow(homeRuntime);
   assert.doesNotMatch(home, /const CH = \[/);
   assert.match(home, /\/tv\/api\/status/);
   assert.match(home, /querySelectorAll\("#tvchips \.chip\[id\^='c-'\]"\)/);
+});
+
+test("home ignores late weather and TV results after client navigation", async () => {
+  const clock = { isConnected: true };
+  const big = {};
+  const count = {};
+  const requests = new Map();
+  let idle;
+  const document = {
+    getElementById(id) {
+      assert.ok(clock.isConnected, "detached home must not query the new page");
+      return { clk: clock, tvbig: big, tvcount: count }[id];
+    },
+    querySelectorAll: () => [{ id: "c-tvp1", classList: { add() { assert.fail("stale TV update"); } } }],
+  };
+  homeRuntime().runInNewContext({
+    document, AbortController, setTimeout: () => 1, clearTimeout() {},
+    window: { requestIdleCallback(callback) { idle = callback; } },
+    fetch: path => new Promise(resolve => requests.set(path, resolve)),
+  });
+  assert.equal(requests.size, 2);
+  clock.isConnected = false;
+  await idle();
+  requests.get("/weather")({ ok: true, json: async () => ({}) });
+  requests.get("/tv/api/status")({ ok: true, json: async () => ({ channels: [{ slug: "tvp1", manifest: "fresh" }] }) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(big.textContent, undefined);
+  assert.equal(count.textContent, undefined);
 });
 
 test("Weather is the default mobile feature and auto-rotation resumes after interaction", () => {

@@ -16,3 +16,11 @@ test('Pages build publishes the shared router and one radio player on native and
     assert.equal(html.match(player)?.[0], home.match(player)?.[0], path);
   }
 });
+
+test('native radio and article publish the exact verified Astro output', async () => {
+  const dist = new URL('../../astro/dist/', import.meta.url);
+  const site = new URL('../../site/', import.meta.url);
+  for (const path of ['radio/index.html', 'teksty/grass-mud-horse/index.html']) {
+    assert.equal(await readFile(new URL(path, site), 'utf8'), await readFile(new URL(path, dist), 'utf8'), path);
+  }
+});

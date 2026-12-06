@@ -451,10 +451,12 @@ export async function onRequest(context) {
       }
     }
   } else if (page === "grass-mud-horse") {
-    // Native Astro shell; preserve the explicit Polish document language.
+    // Native Astro shell; select the Polish edition even without JavaScript.
     if (pageLanguage === "pl") {
       transformed = new globalThis.HTMLRewriter()
         .on("html", new SetAttribute("lang", pageLanguage))
+        .on("#lang-en", { element: element => element.removeAttribute("checked") })
+        .on("#lang-pl", new SetAttribute("checked", ""))
         .transform(assetResponse);
     }
   } else if (page !== "texts" && !url.pathname.startsWith("/przeglad/inbox") && !isAstroShellPage(url.pathname)) {

@@ -61,17 +61,34 @@ test("the article owns its shell; only explicit Polish requests need a language 
   const html = await readFile(new URL("../astro/dist/teksty/grass-mud-horse/index.html", import.meta.url), "utf8");
   const selectors = [];
   class LanguageRewriter {
+    output = html;
     on(selector, handler) {
       selectors.push(selector);
-      handler.element({ setAttribute: (name, value) => {
-        assert.equal(name, "lang");
-        assert.equal(value, "pl");
-        this.language = value;
-      } });
+      const target = selector === "html" ? /<html\b[^>]*>/ : new RegExp('<input[^>]*id="' + selector.slice(1) + '"[^>]*>');
+      const tag = this.output.match(target)?.[0];
+      assert.ok(tag, selector);
+      let updated = tag;
+      handler.element({
+        setAttribute(name, value) {
+          if (name === "lang") {
+            assert.equal(value, "pl");
+            updated = tag.replace('lang="en"', 'lang="pl"');
+          } else {
+            assert.equal(name, "checked");
+            assert.equal(value, "");
+            updated = tag.replace(/>$/, ' checked="">');
+          }
+        },
+        removeAttribute(name) {
+          assert.equal(name, "checked");
+          updated = tag.replace(/\schecked(?:="")?/, "");
+        },
+      });
+      this.output = this.output.replace(tag, updated);
       return this;
     }
     transform(response) {
-      return new Response(html.replace('<html lang="en">', `<html lang="${this.language}">`), response);
+      return new Response(this.output, response);
     }
   }
   const original = globalThis.HTMLRewriter;
@@ -85,10 +102,17 @@ test("the article owns its shell; only explicit Polish requests need a language 
       });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-language"), query === "?lang=pl" ? "pl" : "en");
-      assert.equal(await response.text(), query === "?lang=pl" ? html.replace('<html lang="en">', '<html lang="pl">') : html);
+      const body = await response.text();
+      if (query === "?lang=pl") {
+        assert.match(body, /<html lang="pl">/);
+        assert.doesNotMatch(body, /id="lang-en"[^>]+checked/);
+        assert.match(body, /id="lang-pl"[^>]+checked/);
+      } else {
+        assert.equal(body, html);
+      }
     }
   }
-  assert.deepEqual(selectors, ["html", "html", "html"]);
+  assert.deepEqual(selectors, Array.from({ length: 3 }, () => ["html", "#lang-en", "#lang-pl"]).flat());
   assert.equal(html.match(/id="trvny-nav-toggle"/g)?.length, 1);
   assert.equal(html.match(/rel="alternate" type="application\/atom\+xml"/g)?.length, 1);
 });

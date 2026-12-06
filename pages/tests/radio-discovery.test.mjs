@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { onRequest } from "../functions/_middleware.js";
 
 function source(name) {
   return readFile(new URL("../site/" + name, import.meta.url), "utf8");
@@ -38,4 +39,24 @@ test("TRAVNY Radio discovery links to the existing public metadata API without a
     assert.ok(content.includes("get_travny_radio_now"));
   }
   assert.ok(!md.includes("POST /api/"));
+});
+
+test("radio HTML aliases retain their static shell and Markdown discovery headers", async () => {
+  const html = await readFile(new URL("../astro/dist/radio/index.html", import.meta.url), "utf8");
+  const headers = {
+    "content-type": "text/html",
+    "content-language": "en",
+    link: '</radio/index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"',
+  };
+  for (const path of ["/radio", "/radio/", "/radio/index.html"]) {
+    const response = await onRequest({
+      request: new Request(`https://bartek.lol${path}`),
+      next: () => new Response(html, { headers }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), html);
+    assert.equal(response.headers.get("content-language"), "en");
+    assert.equal(response.headers.get("link"), headers.link);
+    assert.match(response.headers.get("vary"), /Accept/i);
+  }
 });

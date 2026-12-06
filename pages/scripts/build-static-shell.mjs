@@ -58,7 +58,9 @@ export const STATIC_PAGES = [
     "file": "radio/index.html",
     "path": "/radio/",
     "lang": "en",
-    "markdown": "/radio/index.md"
+    "markdown": "/radio/index.md",
+    "source": "astro/dist/radio/index.html",
+    "nativeShell": true
   },
   {
     "file": "badges/index.html",
@@ -95,6 +97,7 @@ function inject(html, tag, content, marker = "hub-shell") {
 export function renderStaticShell(html, page) {
   const lang = /<html\b[^>]*\slang=["']([^"']+)["']/i.exec(html)?.[1];
   if (lang !== page.lang) throw new Error("Unexpected document language: " + page.file);
+  if (page.nativeShell) return html;
   const document = page.page === "token-worldcup" ? renderWorldcupPolish(html) : html;
   const source = document.replace(/<!-- hub-shell:head:start -->[\s\S]*?<!-- hub-shell:head:end -->/, "");
   const favicon = /<link\b[^>]*\brel=["'](?:shortcut )?icon["']/i.test(source) ? "" : '<link rel="icon" type="image/svg+xml" href="/favicon.svg">';
@@ -157,10 +160,7 @@ export async function writeStaticShell(dir) {
 }
 
 // Astro owns the player and bundles. Add that same shell to audited legacy pages.
-export const RADIO_PAGES = [
-  ...STATIC_PAGES.map(page => page.file),
-  "teksty/grass-mud-horse/index.html",
-];
+export const RADIO_PAGES = STATIC_PAGES.filter(page => !page.nativeShell).map(page => page.file);
 
 export function radioShell(html) {
   const head = /<head>([\s\S]*?)<\/head>/i.exec(html)?.[1];

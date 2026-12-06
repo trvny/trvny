@@ -450,6 +450,13 @@ export async function onRequest(context) {
         transformed = new Response(assetResponse.body, { status: assetResponse.status, headers });
       }
     }
+  } else if (page === "grass-mud-horse") {
+    // Native Astro shell; preserve the explicit Polish document language.
+    if (pageLanguage === "pl") {
+      transformed = new globalThis.HTMLRewriter()
+        .on("html", new SetAttribute("lang", pageLanguage))
+        .transform(assetResponse);
+    }
   } else if (page !== "texts" && !url.pathname.startsWith("/przeglad/inbox") && !isAstroShellPage(url.pathname)) {
     transformed = new globalThis.HTMLRewriter()
       .on("html", new SetAttribute("lang", pageLanguage))

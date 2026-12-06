@@ -11,7 +11,7 @@
 | Concern | Maintained source / output |
 | --- | --- |
 | Hub | `astro/src/pages/index.astro`, `site/assets/tokens.css`; native Astro homepage; shared radio component |
-| Radio discovery | `site/radio/index.html`, `site/radio/index.md`; radio station JSON-LD, sitemap, documented now-playing API and read-only shared WebMCP |
+| Radio discovery | `astro/src/pages/radio/index.astro`, `site/radio/index.md`; radio station JSON-LD, sitemap, documented now-playing API and read-only shared WebMCP |
 | Pages Functions / redirects | `functions/`; custom-domain aliases redirect to the canonical hub or Feedseek |
 | Astro Teksty, lab + digests | [`astro/`](astro/README.md); native `/teksty/` directory, additive `/lab/`, `/przeglad/`; published digests stay in `/przeglad/` and the shared `/teksty/feed.xml` Atom feed |
 | Token Worldcup | [`token-worldcup/*.qmd`](token-worldcup/README.md); Quarto HTML copied into `site/teksty/token-worldcup/` |
@@ -34,13 +34,13 @@ node --test tests/*.test.mjs
 
 `site/_routes.json`: bypass Functions for known static runtime assets and data.
 Build-time shell: Kraina, Universe, Token Worldcup, effort matrix,
-Papagenerator, TV, radio information and badges catalogue. `scripts/build-static-shell.mjs`
+Papagenerator, TV and badges catalogue. `scripts/build-static-shell.mjs`
 uses shared `functions/_shared/page-shell.js`, writes navigation, SEO and
 static `_headers`; exact document aliases bypass Functions.
 Run `sh build.sh` before serving `site/` locally; generated shell and route
 headers are build output. CI rejects committed shell markers in tracked HTML.
 The canonical About page lives at `/about/` (privacy at `#privacy`); old Lab About and privacy routes redirect.
-Lab and digest layouts also render the shared shell in Astro. Middleware
+Lab, digest layouts, radio information and Grass Mud Horse render the shared shell in Astro. Middleware
 negotiates Markdown, sets headers and preserves aliases; no HTML rewrite for
 these layouts. Generated Markdown: Lab, About, tokenizer, digest archive and
 published dated issues. Turndown + GFM convert the published main content;

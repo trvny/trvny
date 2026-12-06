@@ -23,8 +23,8 @@ test("the Grass Mud Horse catalog and sitemap expose one bilingual publication",
   assert.doesNotMatch(trail, /grass-mud-horse-pl/u);
 });
 
-test("the shared HTML retains both complete narratives and native radio switching", async () => {
-  const html = await readFile(new URL("teksty/grass-mud-horse/index.html", root), "utf8");
+test("the native Astro HTML retains both complete narratives and language switching", async () => {
+  const html = await readFile(new URL("../astro/dist/teksty/grass-mud-horse/index.html", import.meta.url), "utf8");
   const css = await readFile(new URL("assets/grass-mud-horse.css", root), "utf8");
   assert.match(html, /<link rel="canonical" href="https:\/\/bartek\.lol\/teksty\/grass-mud-horse\/">/u);
   assert.match(html, /"inLanguage":\["en","pl"\]/u);
@@ -55,4 +55,37 @@ test("old Polish URLs permanently redirect to the single article in Polish", asy
       assert.equal(response.headers.get("location"), origin + articlePath + "?utm_source=bookmark&lang=pl");
     }
   }
+});
+
+test("the article owns its shell; only explicit Polish requests need a language rewrite", async t => {
+  const html = await readFile(new URL("../astro/dist/teksty/grass-mud-horse/index.html", import.meta.url), "utf8");
+  const selectors = [];
+  class LanguageRewriter {
+    on(selector, handler) {
+      selectors.push(selector);
+      handler.element({ setAttribute(name, value) {
+        assert.equal(name, "lang");
+        assert.equal(value, "pl");
+      } });
+      return this;
+    }
+    transform(response) { return response; }
+  }
+  const original = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = LanguageRewriter;
+  t.after(() => { globalThis.HTMLRewriter = original; });
+  for (const path of [articlePath, articlePath.slice(0, -1), articlePath + "index.html"]) {
+    for (const query of ["", "?lang=en", "?lang=pl"]) {
+      const response = await onRequest({
+        request: new Request(origin + path + query),
+        next: () => new Response(html, { headers: { "content-type": "text/html" } }),
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-language"), query === "?lang=pl" ? "pl" : "en");
+      assert.equal(await response.text(), html);
+    }
+  }
+  assert.deepEqual(selectors, ["html", "html", "html"]);
+  assert.equal(html.match(/id="trvny-nav-toggle"/g)?.length, 1);
+  assert.equal(html.match(/rel="alternate" type="application\/atom\+xml"/g)?.length, 1);
 });

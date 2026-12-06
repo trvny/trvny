@@ -68,6 +68,35 @@ The model is selected by the private router. The automation RPC is not
 an HTTP endpoint; it accepts the validated Grok model name from that trusted
 binding, without mirroring another provider-model allowlist.
 
+### Grok recovery gates (disabled in production)
+
+Run from `gh-apps/kanarek-companion` on Node 24. One stage per invocation;
+dry-run unless `--live` is explicit. Key via existing environment only.
+No CI inference, retries, production PR data, web search, or publication.
+
+| Stage | Command (append `--live` only for an authorized probe) | Pass |
+| --- | --- | --- |
+| 0 | `node scripts/xai-probe.ts models` | Model visible; no inference |
+| 1 | `node scripts/xai-probe.ts text` | Plain Responses API returns OK |
+| 2 | `node scripts/xai-probe.ts json` | Small strict schema |
+| 3 | `node scripts/xai-probe.ts review` | Actual review schema; known synthetic defect |
+
+Each generation uses low reasoning and at most 1024 output tokens
+(2048 for review). Usage retained in sanitized stdout even on incomplete
+output. Rejection metadata only; no raw provider body. At current Grok
+4.7 output rates, token caps correspond to about $0.006/$0.012 output
+before input and any provider fees. Not a guaranteed monetary ceiling.
+See [pricing](https://docs.x.ai/developers/models/grok-4.7) and
+[Responses API](https://docs.x.ai/developers/rest-api-reference/inference/responses).
+
+Do not advance on failure. Next gates, intentionally not implemented yet:
+
+- One custom read-only tool; then stateless tool continuation.
+- Tiny known PR via existing private RPC; verify findings and billing.
+- Bound total session input/output, rounds, and cost before enabling agents.
+- Durable per-head paid receipt; no replay after ambiguous submission.
+- Keep quip xAI disabled; restore review queue only after successful gates.
+
 ## How it is called
 
 The public GitHub webhook lands in `kanarek-companion`. Review-eligible PRs are

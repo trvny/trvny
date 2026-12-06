@@ -35,109 +35,84 @@ function repoPath(args: Args): { owner: string; base: string } {
   return { owner, base: `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` };
 }
 
-const repoProps = {
-  owner: { type: 'string', description: 'Repository owner, e.g. trvny or travnie.' },
-  repo: { type: 'string', description: 'Repository name.' },
-} as const;
+const repoProps = { owner: { type: 'string' }, repo: { type: 'string' } } as const;
+const id = { type: 'integer' } as const;
+const text = { type: 'string' } as const;
 
+const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+const idempotent = { ...write, idempotentHint: true };
 
+function schema(properties: Record<string, unknown>, required: string[]) {
+  return {
+    type: 'object',
+    properties: { ...repoProps, ...properties },
+    required: ['owner', 'repo', ...required],
+    additionalProperties: false,
+  };
+}
+
+// Lean on purpose: names, descriptions and schemas load into every session.
+// Workflow and conventions: skills/claudiusz, loaded on demand.
 export const TOOLS = [
   {
     name: 'whoami',
-    description: 'Show the bot identity, app permissions and installations. Use to verify setup.',
+    description: 'Bot identity, app permissions, installations.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    annotations: read,
   },
   {
     name: 'comment',
-    description: 'Post a comment on an issue or pull request conversation as claudiusz69[bot].',
-    inputSchema: {
-      type: 'object',
-      properties: { ...repoProps, number: { type: 'integer', description: 'Issue or PR number.' }, body: { type: 'string' } },
-      required: ['owner', 'repo', 'number', 'body'],
-      additionalProperties: false,
-    },
+    description: 'Comment on an issue or PR conversation.',
+    inputSchema: schema({ number: id, body: text }, ['number', 'body']),
     annotations: write,
   },
   {
     name: 'edit_comment',
-    description: 'Edit an issue/PR conversation comment previously posted by the bot.',
-    inputSchema: {
-      type: 'object',
-      properties: { ...repoProps, comment_id: { type: 'integer' }, body: { type: 'string' } },
-      required: ['owner', 'repo', 'comment_id', 'body'],
-      additionalProperties: false,
-    },
-    annotations: { ...write, idempotentHint: true },
+    description: 'Edit a bot issue/PR conversation comment.',
+    inputSchema: schema({ comment_id: id, body: text }, ['comment_id', 'body']),
+    annotations: idempotent,
   },
   {
     name: 'react',
-    description:
-      'Add an emoji reaction. target=issue (issue or PR itself, needs number), issue_comment or ' +
-      'review_comment (needs comment_id), node (any GraphQL node id, e.g. a discussion or discussion comment).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...repoProps,
+    description: 'Add a reaction. target issue: number (issue/PR); issue_comment|review_comment: comment_id; node: node_id.',
+    inputSchema: schema(
+      {
         target: { type: 'string', enum: ['issue', 'issue_comment', 'review_comment', 'node'] },
-        number: { type: 'integer' },
-        comment_id: { type: 'integer' },
-        node_id: { type: 'string' },
+        number: id,
+        comment_id: id,
+        node_id: text,
         content: { type: 'string', enum: [...REACTIONS] },
       },
-      required: ['owner', 'repo', 'target', 'content'],
-      additionalProperties: false,
-    },
-    annotations: { ...write, idempotentHint: true },
+      ['target', 'content'],
+    ),
+    annotations: idempotent,
   },
   {
     name: 'reply_review_comment',
-    description: 'Reply in a pull request review thread, identified by any comment id in that thread.',
-    inputSchema: {
-      type: 'object',
-      properties: { ...repoProps, pull_number: { type: 'integer' }, comment_id: { type: 'integer' }, body: { type: 'string' } },
-      required: ['owner', 'repo', 'pull_number', 'comment_id', 'body'],
-      additionalProperties: false,
-    },
+    description: 'Reply in a PR review thread; comment_id: any comment in it.',
+    inputSchema: schema({ pull_number: id, comment_id: id, body: text }, ['pull_number', 'comment_id', 'body']),
     annotations: write,
   },
   {
     name: 'review',
-    description: 'Submit a pull request review (APPROVE, REQUEST_CHANGES or COMMENT).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        ...repoProps,
-        pull_number: { type: 'integer' },
-        event: { type: 'string', enum: ['APPROVE', 'REQUEST_CHANGES', 'COMMENT'] },
-        body: { type: 'string', description: 'Required for REQUEST_CHANGES and COMMENT.' },
-      },
-      required: ['owner', 'repo', 'pull_number', 'event'],
-      additionalProperties: false,
-    },
+    description: 'Submit a PR review; body required unless APPROVE.',
+    inputSchema: schema(
+      { pull_number: id, event: { type: 'string', enum: ['APPROVE', 'REQUEST_CHANGES', 'COMMENT'] }, body: text },
+      ['pull_number', 'event'],
+    ),
     annotations: write,
   },
   {
     name: 'resolve_thread',
-    description: 'Resolve or unresolve a pull request review thread by its GraphQL thread id (PRRT_...).',
-    inputSchema: {
-      type: 'object',
-      properties: { ...repoProps, thread_id: { type: 'string' }, unresolve: { type: 'boolean' } },
-      required: ['owner', 'repo', 'thread_id'],
-      additionalProperties: false,
-    },
-    annotations: { ...write, idempotentHint: true },
+    description: 'Resolve or unresolve a PR review thread (PRRT_ id).',
+    inputSchema: schema({ thread_id: text, unresolve: { type: 'boolean' } }, ['thread_id']),
+    annotations: idempotent,
   },
   {
     name: 'discussion_comment',
-    description: 'Comment on a GitHub Discussion by number; reply_to_id (DC_... node id) posts a threaded reply.',
-    inputSchema: {
-      type: 'object',
-      properties: { ...repoProps, number: { type: 'integer' }, body: { type: 'string' }, reply_to_id: { type: 'string' } },
-      required: ['owner', 'repo', 'number', 'body'],
-      additionalProperties: false,
-    },
+    description: 'Comment on a Discussion; reply_to_id (DC_ id) threads it.',
+    inputSchema: schema({ number: id, body: text, reply_to_id: text }, ['number', 'body']),
     annotations: write,
   },
 ] as const;

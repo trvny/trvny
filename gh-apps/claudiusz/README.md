@@ -18,7 +18,23 @@ Manufact runtime therefore act as the same `claudiusz69[bot]` installation.
 
 `whoami`, `comment`, `edit_comment`, `react` (issue, issue/review comment, any
 GraphQL node), `reply_review_comment`, `review`, `resolve_thread`,
-`discussion_comment`.
+`discussion_comment`, `skill`.
+
+Descriptions and schemas stay minimal: they load into every session. Workflow
+and conventions live in the skill, loaded on demand.
+
+## Skills over MCP
+
+`skills/claudiusz/SKILL.md` (`skill://claudiusz/SKILL.md`): review-thread loop
+(reply, 👍, resolve), identity split, text/PR style, merge gate. Served via
+[SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) through
+the shared `../core/mcp-skills.ts`: `skills/list`, `skills/get`,
+`resources/read`; `initialize` advertises the extension plus short
+`instructions`. Hosts without native skills: `skill` tool (no `uri` = catalog).
+
+`npm run build:skills` (also pretest, pretypecheck and the Wrangler build
+command) generates `.cache/mcp-skills.ts` with SHA-256 digests and sizes. Edit
+only the Markdown; any change revokes host approval of the manifest.
 
 Every posted body (comment, edit, review reply, review, discussion comment)
 gets a Claude badge on top (`src/badge.ts`). Skipped when the body already

@@ -1,6 +1,8 @@
 import { ToolError, type GitHubEnv } from './github.ts';
 import { TOOLS, callTool } from './tools.ts';
 import { MCP_PATH, challenge, handleOAuth, validAccessToken } from './oauth.ts';
+import { InvalidToolArgumentsError, withMcpSkills } from '../../core/mcp-skills.ts';
+import { entries, files } from '../.cache/mcp-skills.ts';
 
 export interface Env extends GitHubEnv {
   // Shared secret: the OAuth access code and token-signing key, plus legacy
@@ -25,6 +27,36 @@ const SERVER_INFO = {
   version: '1.0.0',
   description: 'Comments, reactions and reviews on GitHub as claudiusz69[bot].',
 };
+const SKILL_TOOL = 'skill';
+const INSTRUCTIONS =
+  'GitHub comments, reactions, review replies, reviews, thread resolve and discussions as claudiusz69[bot]; ' +
+  'commits and PRs are not here. Load skill claudiusz first (fallback: skill tool).';
+const CAPABILITIES = { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } };
+
+// Shared SEP-2640 surface (gh-apps/core): native skills/* + resources/*, and the
+// `skill` tool for hosts without native skill support. Only tool metadata is
+// used here; GitHub tool calls stay in tools.ts.
+const SKILLS = withMcpSkills(
+  {
+    serverInfo: {},
+    instructions: INSTRUCTIONS,
+    tools: () => [...TOOLS],
+    hasTool: (name) => TOOLS.some((tool) => tool.name === name),
+    callTool: () => Promise.reject(new Error('GitHub tools are dispatched by tools.ts')),
+  },
+  SKILL_TOOL,
+  entries,
+  files,
+);
+
+// Only legacy revisions are negotiated here (no server/discover), so the
+// 2026-07-28 cache envelope never applies.
+function legacyResult(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
+  const { resultType: _type, ttlMs: _ttl, cacheScope: _scope, ...rest } = result as Record<string, unknown>;
+  return rest;
+}
+
 function iconUrl(appId: string, size: number): string {
   return `https://avatars.githubusercontent.com/in/${encodeURIComponent(appId)}?s=${size}&v=4`;
 }
@@ -132,7 +164,12 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
         typeof requested === 'string' && PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0];
       return ok(
         req.id,
-        { protocolVersion, capabilities: { tools: {} }, serverInfo: serverInfo(origin, env.CLAUDIUSZ_APP_ID) },
+        {
+          protocolVersion,
+          capabilities: CAPABILITIES,
+          serverInfo: serverInfo(origin, env.CLAUDIUSZ_APP_ID),
+          instructions: INSTRUCTIONS,
+        },
         origin,
         env.CLAUDIUSZ_APP_ID,
       );
@@ -145,14 +182,24 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
     case 'tools/list':
       return ok(
         req.id,
-        { tools: TOOLS.map((tool) => ({ ...tool, icons: serverIcons(origin, env.CLAUDIUSZ_APP_ID) })) },
+        { tools: SKILLS.tools().map((tool) => ({ ...tool, icons: serverIcons(origin, env.CLAUDIUSZ_APP_ID) })) },
         origin,
         env.CLAUDIUSZ_APP_ID,
       );
     case 'tools/call': {
       const name = typeof req.params?.name === 'string' ? req.params.name : '';
-      if (!TOOLS.some((tool) => tool.name === name)) return err(req.id, -32602, `Unknown tool: ${name}`);
+      if (!SKILLS.hasTool(name)) return err(req.id, -32602, `Unknown tool: ${name}`);
       const rawArgs = req.params?.arguments;
+      if (name === SKILL_TOOL) {
+        try {
+          return ok(req.id, await SKILLS.callTool(name, rawArgs), origin, env.CLAUDIUSZ_APP_ID);
+        } catch (error) {
+          if (!(error instanceof InvalidToolArgumentsError)) console.error(JSON.stringify({ tool: name, error: String(error) }));
+          const text =
+            error instanceof InvalidToolArgumentsError ? 'invalid skill arguments: uri must be a listed skill file' : 'internal error';
+          return ok(req.id, { content: [{ type: 'text', text }], isError: true }, origin, env.CLAUDIUSZ_APP_ID);
+        }
+      }
       const args =
         rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {};
       try {
@@ -178,8 +225,17 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
         );
       }
     }
-    default:
+    default: {
+      const skill = SKILLS.skills?.rpc(req.method, req.params);
+      if (skill && req.id !== undefined) {
+        if ('error' in skill) {
+          const error = skill.error as { code: number; message: string };
+          return err(req.id, error.code, error.message);
+        }
+        return ok(req.id, legacyResult(skill.result), origin, env.CLAUDIUSZ_APP_ID);
+      }
       return req.id === undefined ? null : err(req.id, -32601, `Method not found: ${req.method}`);
+    }
   }
 }
 

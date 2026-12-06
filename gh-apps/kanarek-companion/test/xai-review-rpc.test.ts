@@ -270,7 +270,7 @@ test('Grok diagnostics keep only allowlisted metadata, never upstream message', 
   }, { status: 403, headers: { 'x-request-id': 'private-text' } }));
   assert.deepEqual(unknown, { status: 403, code: null, field: null, reason: 'unknown', requestId: null });
   const oversized = await grokRejectionDiagnostic(Response.json({
-    code: 'invalid-argument', error: 'Invalid model: ' + 'x'.repeat(20_000),
+    code: 'invalid-argument', error: `Invalid model: ${'x'.repeat(20_000)}`,
   }, { status: 400 }));
   assert.equal(oversized.reason, 'unknown');
   assert.equal(oversized.code, null);
@@ -286,7 +286,7 @@ test('Grok diagnostics return promptly even when reading or cancelling stalls', 
   let cancelled = false;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) { controller.enqueue(new TextEncoder().encode('{')); },
-    cancel() { cancelled = true; return new Promise<void>(() => {}); },
+    cancel() { cancelled = true; return new Promise<void>(() => { /* Simulate stalled cancellation. */ }); },
   });
   const start = Date.now();
   const result = await grokRejectionDiagnostic(new Response(stream, { status: 429 }));

@@ -158,9 +158,11 @@ async function icon(appId: string): Promise<Response> {
 }
 
 async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = false): Promise<object | null> {
-  if (!req || typeof req !== 'object' || typeof req.method !== 'string') {
+  if (!req || typeof req !== 'object' || req.jsonrpc !== '2.0' || typeof req.method !== 'string') {
     return err(null, -32600, 'Invalid request');
   }
+  // Notifications (no id) never get a reply and never run tools.
+  if (req.id === undefined) return null;
   // Modern results carry resultType; legacy ones stay unchanged.
   const result = (value: object) => (modern ? complete(value) : value);
   switch (req.method) {
@@ -308,7 +310,7 @@ export default {
     if (Array.isArray(payload)) {
       if (payload.length > MAX_BATCH) return json(err(null, -32600, 'Batch too large'), 413);
       // 2026-07-28 has no JSON-RPC batching.
-      if (payload.some((entry) => isModernRequest(request, entry as RpcRequest, PROTOCOL_VERSIONS))) {
+      if (payload.some((entry) => isModernRequest(request, entry, PROTOCOL_VERSIONS))) {
         return json(err(null, -32600, 'Batch not supported in modern MCP'), 400);
       }
       const responses = (await Promise.all(payload.map((entry) => handleRpc(entry as RpcRequest, env, origin)))).filter(
@@ -318,17 +320,19 @@ export default {
     }
 
     const rpc = payload as RpcRequest;
-    const modern = Boolean(rpc) && typeof rpc === 'object' && isModernRequest(request, rpc, PROTOCOL_VERSIONS);
+    const modern = isModernRequest(request, rpc, PROTOCOL_VERSIONS);
+    const versionHeader: Record<string, string> = modern ? { 'MCP-Protocol-Version': MODERN_MCP_VERSION } : {};
     if (modern) {
-      const invalid = modernRequestError(request, rpc, [MODERN_MCP_VERSION]);
+      const invalid = modernRequestError(request, rpc, [MODERN_MCP_VERSION], SUPPORTED_VERSIONS);
       if (invalid) {
         const { status, code, message, data } = invalid;
-        return json({ jsonrpc: '2.0', id: rpc.id ?? null, error: { code, message, ...(data ? { data } : {}) } }, status);
+        const body = { jsonrpc: '2.0', id: rpc.id ?? null, error: { code, message, ...(data ? { data } : {}) } };
+        return json(body, status, versionHeader);
       }
     }
     const response = await handleRpc(rpc, env, origin, modern);
-    if (!response) return new Response(null, { status: 202, headers: JSON_HEADERS });
+    if (!response) return new Response(null, { status: 202, headers: { ...JSON_HEADERS, ...versionHeader } });
     const notFound = modern && 'error' in response && (response.error as { code?: number }).code === -32601;
-    return json(response, notFound ? 404 : 200);
+    return json(response, notFound ? 404 : 200, versionHeader);
   },
 } satisfies ExportedHandler<Env>;

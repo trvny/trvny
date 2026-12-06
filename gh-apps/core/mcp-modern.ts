@@ -5,7 +5,6 @@
 export const MODERN_MCP_VERSION = '2026-07-28';
 
 const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
-const MODERN_FIELDS = ['resultType', 'ttlMs', 'cacheScope'] as const;
 
 export interface McpRpc {
   jsonrpc?: unknown;
@@ -30,8 +29,8 @@ function metaVersion(rpc: McpRpc): unknown {
 }
 
 /** Modern unless the request is `initialize` or names a legacy version (or none). */
-export function isModernRequest(request: Request, rpc: McpRpc, legacyVersions: readonly string[]): boolean {
-  if (rpc.method === 'initialize') return false;
+export function isModernRequest(request: Request, rpc: unknown, legacyVersions: readonly string[]): boolean {
+  if (!record(rpc) || rpc.method === 'initialize') return false;
   if (rpc.method === 'server/discover' || metaVersion(rpc) !== undefined) return true;
   const header = request.headers.get('mcp-protocol-version');
   return header !== null && !legacyVersions.includes(header);
@@ -54,22 +53,26 @@ function headerMismatch(message: string): ModernRequestError {
   return { status: 400, code: -32020, message };
 }
 
-/** Server validation for a modern request: version, Mcp-Method, Mcp-Name. */
+/**
+ * Server validation for a modern request: version, Mcp-Method, Mcp-Name.
+ * `advertised` (default `modern`) is what -32022 lists, legacy fallbacks included.
+ */
 export function modernRequestError(
   request: Request,
   rpc: McpRpc,
-  supported: readonly string[] = [MODERN_MCP_VERSION],
+  modern: readonly string[] = [MODERN_MCP_VERSION],
+  advertised: readonly string[] = modern,
 ): ModernRequestError | null {
   const header = request.headers.get('mcp-protocol-version');
   if (!header || header !== metaVersion(rpc)) {
     return headerMismatch('MCP-Protocol-Version header must match _meta protocolVersion');
   }
-  if (!supported.includes(header)) {
+  if (!modern.includes(header)) {
     return {
       status: 400,
       code: -32022,
       message: 'Unsupported protocol version',
-      data: { supported: [...supported], requested: header },
+      data: { supported: [...advertised], requested: header },
     };
   }
   if (request.headers.get('mcp-method') !== rpc.method) return headerMismatch('Mcp-Method header must match method');
@@ -90,9 +93,8 @@ export function complete<T extends object>(result: T): T & { resultType: 'comple
 /** Legacy results: drop modern-only envelope fields. */
 export function withoutModernFields(result: unknown): unknown {
   if (!record(result)) return result;
-  const copy = { ...result };
-  for (const field of MODERN_FIELDS) delete copy[field];
-  return copy;
+  const { resultType: _resultType, ttlMs: _ttlMs, cacheScope: _cacheScope, ...rest } = result;
+  return rest;
 }
 
 export function discoverResult(options: {

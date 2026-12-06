@@ -95,10 +95,13 @@ test('unsupported modern version lists supported ones', async () => {
   const { status, body } = await modern('tools/list', {}, { version: '2099-01-01' });
   assert.equal(status, 400);
   assert.equal(body.error.code, -32022);
-  assert.deepEqual(body.error.data, { supported: [VERSION], requested: '2099-01-01' });
+  assert.deepEqual(body.error.data, {
+    supported: [VERSION, '2025-11-25', '2025-06-18', '2025-03-26'],
+    requested: '2099-01-01',
+  });
 });
 
-test('unknown modern method and modern initialize return 404 / -32601', async () => {
+test('unknown modern method is 404 / -32601; initialize always takes the legacy path', async () => {
   for (const method of ['prompts/list', 'initialize']) {
     const request = new Request('https://claudiusz-mcp.test/mcp', {
       method: 'POST',
@@ -107,8 +110,10 @@ test('unknown modern method and modern initialize return 404 / -32601', async ()
     });
     const response = await worker.fetch(request, env);
     if (method === 'initialize') {
-      // initialize always takes the legacy path.
       assert.equal(response.status, 200);
+      const result = ((await response.json()) as Body).result;
+      assert.equal(result.protocolVersion, '2025-11-25');
+      assert.ok(!('resultType' in result));
       continue;
     }
     assert.equal(response.status, 404);
@@ -134,9 +139,55 @@ test('legacy initialize and results stay unchanged', async () => {
 test('batches with modern entries are rejected', async () => {
   const request = new Request('https://claudiusz-mcp.test/mcp', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'MCP-Protocol-Version': VERSION },
+    headers: { Authorization: `Bearer ${TOKEN}`, 'MCP-Protocol-Version': VERSION, 'Mcp-Method': 'ping' },
     body: JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'ping', params: { _meta: meta() } }]),
   });
   const response = await worker.fetch(request, env);
   assert.equal(response.status, 400);
+  assert.match(((await response.json()) as { error: { message: string } }).error.message, /Batch not supported/);
+});
+
+test('malformed batch entries get invalid-request replies, not a crash', async () => {
+  const request = new Request('https://claudiusz-mcp.test/mcp', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify([null, 7, { jsonrpc: '2.0', id: 2, method: 'ping' }]),
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 200);
+  const replies = (await response.json()) as { id: unknown; error?: { code: number } }[];
+  assert.deepEqual(
+    replies.map((reply) => reply.error?.code ?? 'ok'),
+    [-32600, -32600, 'ok'],
+  );
+});
+
+test('modern replies echo the protocol version; envelopes need jsonrpc 2.0', async () => {
+  const request = new Request('https://claudiusz-mcp.test/mcp', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'MCP-Protocol-Version': VERSION, 'Mcp-Method': 'ping' },
+    body: JSON.stringify({ id: 1, method: 'ping', params: { _meta: meta() } }),
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.headers.get('MCP-Protocol-Version'), VERSION);
+  assert.equal(((await response.json()) as Body).error.code, -32600);
+});
+
+test('notifications get 202 and never run tools', async () => {
+  const request = new Request('https://claudiusz-mcp.test/mcp', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      'MCP-Protocol-Version': VERSION,
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': 'comment',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'tools/call',
+      params: { name: 'comment', arguments: { owner: 'trvny', repo: 'trvny', number: 1, body: 'x' }, _meta: meta() },
+    }),
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 202);
 });

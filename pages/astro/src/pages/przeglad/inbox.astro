@@ -39,7 +39,7 @@ function initInbox() {
     return data;
   }
   async function run(task: () => Promise<void>) {
-    if (busy) return;
+    if (busy) { result.textContent = 'Wait for the current request.'; return; }
     busy = true;
     result.textContent = 'Working…';
     try { await task(); } catch (error) { result.textContent = error instanceof Error ? error.message : 'Request failed.'; }

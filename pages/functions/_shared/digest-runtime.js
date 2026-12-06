@@ -33,7 +33,7 @@ export function validateDigestMetadata(value) {
   }
   if (!validDate(value.date)) return { ok: false, error: "Invalid date." };
   for (const [field, max] of [["title", 160], ["description", 500]]) {
-    if (typeof value[field] !== "string" || !value[field].trim() || value[field].length > max
+    if (typeof value[field] !== "string" || !value[field].trim() || [...value[field]].length > max
       || [...value[field]].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return { ok: false, error: `Invalid ${field}.` };
   }
   if (typeof value.markdown !== "string" || !value.markdown.trim()
@@ -95,7 +95,8 @@ export function digestHash(value) {
 }
 
 function topicsFor(markdown) {
-  const headings = [...markdown.matchAll(/^##\s+(.+)$/gm)].map(match => ({ depth: 2, text: match[1] }));
+  const headings = [...renderDigestMarkdown(markdown).matchAll(/<h2>([\s\S]*?)<\/h2>/g)]
+    .map(match => ({ depth: 2, text: match[1].replace(/<[^>]*>/g, "") }));
   return JSON.stringify(digestTopics(headings));
 }
 
@@ -145,7 +146,11 @@ async function submit(context, direct) {
     return json({ error: "Issue already exists." }, 409);
   }
   const occupied = await db.prepare("SELECT id FROM digest_submissions WHERE date=? AND status='published'").bind(value.date).first();
-  if (occupied) return json({ error: "Issue already exists." }, 409);
+  if (occupied) {
+    const current = await lookup();
+    if (current?.status === "published") return json(receipt(current));
+    return json({ error: "Issue already exists." }, 409);
+  }
   if (old && !direct) return json(receipt(old));
   const now = new Date().toISOString();
   const id = old?.id || crypto.randomUUID();
@@ -235,9 +240,11 @@ export function renderDigestMarkdown(markdown) {
   return micromark(markdown, { allowDangerousHtml: false, allowDangerousProtocol: false,
     extensions: [gfm()], htmlExtensions: [gfmHtml()] })
     // Link external images instead of causing a reader-side request.
-    .replace(/<img\b[^>]*>/gi, image => {
-      const src = /\bsrc="([^"]*)"/i.exec(image)?.[1];
-      const alt = /\balt="([^"]*)"/i.exec(image)?.[1] || "Image";
+    .replace(/<a\b[^>]*>[\s\S]*?<\/a>|<img\b[^>]*>/gi, fragment => {
+      const altText = image => /\balt="([^"]*)"/i.exec(image)?.[1] || "Image";
+      if (fragment.startsWith("<a")) return fragment.replace(/<img\b[^>]*>/gi, altText);
+      const src = /\bsrc="([^"]*)"/i.exec(fragment)?.[1];
+      const alt = altText(fragment);
       return src && /^https?:\/\//i.test(src)
         ? `<a href="${src}" rel="noreferrer noopener">${alt}</a>` : alt;
     });

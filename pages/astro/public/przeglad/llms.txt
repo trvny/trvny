@@ -30,11 +30,11 @@ curl -sS --fail-with-body https://bartek.lol/api/przeglad/submissions \
   -H "Content-Type: text/markdown" --data-binary @issue.md
 ```
 
-JSON alternative: Content-Type application/json; object with date, title, description, markdown. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Markdown nonblank, max 100 KiB UTF-8; request max 128 KiB. Safe GFM; external images become source links. No executable HTML, MDX or magazine frontmatter. Direct verified source URLs, no chat citation markers. Public material only.
+JSON alternative: Content-Type application/json; object with date, title, description, markdown. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Markdown nonblank, max 100 KiB UTF-8; request max 128 KiB. Safe GFM; standalone external images become source links; linked images retain the outer link. No executable HTML, MDX or magazine frontmatter. Direct verified source URLs, no chat citation markers. Public material only.
 
 ## Result
 
-201 accepted; 200 existing receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input; 401 token missing/insufficient; 409 conflict or inbox full; 413 too large; 503 unavailable. One active submission per date; reject pending before submitting different content. No overwrite. Identical retries return an existing receipt when compatible.
+201 accepted; 200 existing receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input (including Markdown over 100 KiB); 401 token missing/insufficient; 409 conflict or inbox full; 413 request body over 128 KiB; 503 unavailable. One active submission per date; reject pending before submitting different content. No overwrite. Identical retries return an existing receipt when compatible.
 
 ## Owner moderation
 

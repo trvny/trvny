@@ -347,7 +347,7 @@ export async function onRequest(context) {
           headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store", vary: "Accept" },
         }), url.hostname);
       } catch {
-        return digestUnavailable();
+        console.warn("digest_archive_static_fallback");
       }
     }
   }
@@ -433,7 +433,11 @@ export async function onRequest(context) {
             .transform(assetResponse);
         }
       } catch {
-        return digestUnavailable();
+        console.warn("digest_archive_static_fallback");
+        const headers = new Headers(assetResponse.headers);
+        headers.set("cache-control", "no-store");
+        headers.set("x-digest-index", "partial");
+        transformed = new Response(assetResponse.body, { status: assetResponse.status, headers });
       }
     }
   } else if (page !== "texts" && !url.pathname.startsWith("/przeglad/inbox") && !isAstroShellPage(url.pathname)) {

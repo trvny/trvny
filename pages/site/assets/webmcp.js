@@ -351,8 +351,20 @@
     annotations: { readOnlyHint: false },
     execute(input = {}) {
       const envelope = input?.envelope;
-      if (typeof envelope !== "string" || !/^coczydziennik-v1\r?\n/.test(envelope) || new TextEncoder().encode(envelope).length > 131072) {
+      const encoder = new TextEncoder();
+      const parts = typeof envelope === "string" && /^coczydziennik-v1\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(envelope);
+      if (!parts || encoder.encode(envelope).length > 131072 || !parts[2].trim() || encoder.encode(parts[2]).length > 102400) {
         return { ok: false, error: "Invalid digest envelope." };
+      }
+      try {
+        const meta = JSON.parse(parts[1]);
+        if (!meta || Object.keys(meta).length !== 3 || !/^\d{4}-\d{2}-\d{2}$/.test(meta.date)
+          || !["title", "description"].every((key, index) => typeof meta[key] === "string" && meta[key].trim()
+            && [...meta[key]].length <= [160, 500][index])) {
+          return { ok: false, error: "Invalid digest metadata." };
+        }
+      } catch {
+        return { ok: false, error: "Invalid digest metadata." };
       }
       const field = document.getElementById?.("digest-envelope");
       if (!field) return { ok: false, error: "Open /przeglad/inbox/ first." };

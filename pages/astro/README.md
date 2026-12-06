@@ -30,8 +30,9 @@ No new Worker, feed pipeline or duplicated source of truth.
 New issues: D1 `coczydziennik`, one record per submission, atomic status change.
 No content commits, PR, build or second feed. Existing Astro issues: immutable
 historical sources; original paths and Atom IDs retained. Never add duplicate dates.
-Never add digests to posts.json. One latest issue on home and Teksty;
-featured article rules unchanged.
+Never add digests to site/teksty/posts.json. One latest issue on home and Teksty;
+featured articles remain pinned in posts.json. Static dates are frozen at cutover;
+new dates enter only via D1. Historical files are not a publishing path.
 
 ### Send
 

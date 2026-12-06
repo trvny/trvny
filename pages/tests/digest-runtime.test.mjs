@@ -47,6 +47,8 @@ test('envelope validation and safe GFM rendering',()=>{
   assert.doesNotMatch(html,/<script|href="javascript:/i);
   assert.match(html,/<table>/);
   assert.doesNotMatch(renderDigestMarkdown('![Example](https://example.com/image.png)'),/<img/i);
+  assert.match(renderDigestMarkdown('[![Cover](https://example.com/cover.png)](https://example.com/article)'), /<a href="https:\/\/example\.com\/article">Cover<\/a>/);
+  assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...payload,title:'🌍'.repeat(160)})).ok,true);
 });
 
 test('scoped credentials, moderation privacy, idempotency, date uniqueness',async()=>{
@@ -128,11 +130,28 @@ test('published runtime metadata, historic priority and unavailable index', asyn
     assert.deepEqual(issues.map(issue=>issue.id),['2026-12-06','2026-11-02']);
     assert.equal(issues[0].runtime,true);
     assert.equal('markdown' in issues[0],false);
+    env.ASSETS.fetch=async()=>Response.json([
+      {id:'2026-11-02',title:'Historic',description:'Original',date:'2026-11-02T00:00:00Z'},
+      {id:payload.date,title:'Historic overlap',description:'Original',date:payload.date+'T00:00:00Z'}
+    ]);
+    const overlap=(await getDigestPosts({request,env})).sort(latestFirst);
+    assert.equal(overlap[0].title,'Historic overlap');
+    assert.equal(overlap.filter(post=>post.slug===payload.date).length,1);
+    env.ASSETS.fetch=async()=>Response.json([{id:'2026-11-02',title:'Historic',description:'Original',date:'2026-11-02T00:00:00Z'}]);
     const posts=(await getDigestPosts({request,env})).sort(latestFirst);
     assert.equal(posts[0].slug,payload.date);
     const md=await onRequest({request:new Request('https://bartek.lol/przeglad/2026-12-06/index.md'),env});
     assert.match(await md.text(),/## AI i technologie/);
     env.DIGEST_DB.prepare=()=>{throw new Error('D1 unavailable');};
     assert.equal((await onRequest({request,env})).status,503);
+  } finally { sqlite.close(); }
+});
+
+test('topics follow rendered headings, not code fences', async () => {
+  const {env,call,sqlite}=fixture();
+  try {
+    const markdown='  ## AI i technologie\n\n```md\n## Muzyka\n```';
+    assert.equal((await call('publish','owner',{...payload,markdown})).status,201);
+    assert.deepEqual((await listPublishedIssues(env))[0].topics,['ai']);
   } finally { sqlite.close(); }
 });

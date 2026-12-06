@@ -358,9 +358,12 @@
       }
       try {
         const meta = JSON.parse(parts[1]);
-        if (!meta || Object.keys(meta).length !== 3 || !/^\d{4}-\d{2}-\d{2}$/.test(meta.date)
+        const date = typeof meta?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(meta.date)
+          ? new Date(meta.date + "T00:00:00Z") : null;
+        if (!meta || Object.keys(meta).length !== 3 || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== meta.date
           || !["title", "description"].every((key, index) => typeof meta[key] === "string" && meta[key].trim()
-            && [...meta[key]].length <= [160, 500][index])) {
+            && [...meta[key]].length <= [160, 500][index]
+            && ![...meta[key]].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
           return { ok: false, error: "Invalid digest metadata." };
         }
       } catch {

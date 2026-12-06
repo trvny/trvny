@@ -29,8 +29,16 @@ and conventions live in the skill, loaded on demand.
 (reply, 👍, resolve), identity split, text/PR style, merge gate. Served via
 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) through
 the shared `../core/mcp-skills.ts`: `skills/list`, `skills/get`,
-`resources/read`; `initialize` advertises the extension plus short
-`instructions`. Hosts without native skills: `skill` tool (no `uri` = catalog).
+`resources/read`; `server/discover` and `initialize` advertise the extension
+plus short `instructions`. Hosts without native skills: `skill` tool (no `uri` =
+catalog).
+
+## Protocol
+
+Dual-era via `../core/mcp-modern.ts`: 2026-07-28 requests (per-request `_meta`,
+`Mcp-Method`/`Mcp-Name` validated, `resultType` on results, no batches) and
+legacy `initialize` sessions (2025-11-25, 2025-06-18, 2025-03-26), chosen per
+request.
 
 `npm run build:skills` (also pretest, pretypecheck and the Wrangler build
 command) generates `.cache/mcp-skills.ts` with SHA-256 digests and sizes. Edit

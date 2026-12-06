@@ -3,6 +3,14 @@ import { TOOLS, callTool } from './tools.ts';
 import { MCP_PATH, challenge, handleOAuth, validAccessToken } from './oauth.ts';
 import { InvalidToolArgumentsError, withMcpSkills } from '../../core/mcp-skills.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
+import {
+  MODERN_MCP_VERSION,
+  complete,
+  discoverResult,
+  isModernRequest,
+  modernRequestError,
+  withoutModernFields,
+} from '../../core/mcp-modern.ts';
 
 export interface Env extends GitHubEnv {
   // Shared secret: the OAuth access code and token-signing key, plus legacy
@@ -20,7 +28,10 @@ interface RpcRequest {
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_BATCH = 16;
+// Dual-era: 2026-07-28 per-request _meta (server/discover) plus legacy
+// initialize sessions.
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
+const SUPPORTED_VERSIONS = [MODERN_MCP_VERSION, ...PROTOCOL_VERSIONS];
 const SERVER_INFO = {
   name: 'claudiusz-mcp',
   title: 'Claudiusz69',
@@ -49,13 +60,6 @@ const SKILLS = withMcpSkills(
   files,
 );
 
-// Only legacy revisions are negotiated here (no server/discover), so the
-// 2026-07-28 cache envelope never applies.
-function legacyResult(result: unknown): unknown {
-  if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
-  const { resultType: _type, ttlMs: _ttl, cacheScope: _scope, ...rest } = result as Record<string, unknown>;
-  return rest;
-}
 
 function iconUrl(appId: string, size: number): string {
   return `https://avatars.githubusercontent.com/in/${encodeURIComponent(appId)}?s=${size}&v=4`;
@@ -153,11 +157,25 @@ async function icon(appId: string): Promise<Response> {
   });
 }
 
-async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<object | null> {
+async function handleRpc(req: RpcRequest, env: Env, origin: string, modern = false): Promise<object | null> {
   if (!req || typeof req !== 'object' || typeof req.method !== 'string') {
     return err(null, -32600, 'Invalid request');
   }
+  // Modern results carry resultType; legacy ones stay unchanged.
+  const result = (value: object) => (modern ? complete(value) : value);
   switch (req.method) {
+    case 'server/discover':
+      return ok(
+        req.id,
+        discoverResult({
+          supportedVersions: SUPPORTED_VERSIONS,
+          capabilities: CAPABILITIES,
+          serverInfo: serverInfo(origin, env.CLAUDIUSZ_APP_ID),
+          instructions: INSTRUCTIONS,
+        }),
+        origin,
+        env.CLAUDIUSZ_APP_ID,
+      );
     case 'initialize': {
       const requested = req.params?.protocolVersion;
       const protocolVersion =
@@ -178,39 +196,41 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
     case 'notifications/cancelled':
       return null;
     case 'ping':
-      return ok(req.id, {}, origin, env.CLAUDIUSZ_APP_ID);
-    case 'tools/list':
+      return ok(req.id, result({}), origin, env.CLAUDIUSZ_APP_ID);
+    case 'tools/list': {
+      const tools = SKILLS.tools().map((tool) => ({ ...tool, icons: serverIcons(origin, env.CLAUDIUSZ_APP_ID) }));
       return ok(
         req.id,
-        { tools: SKILLS.tools().map((tool) => ({ ...tool, icons: serverIcons(origin, env.CLAUDIUSZ_APP_ID) })) },
+        modern ? complete({ tools, ttlMs: 300_000, cacheScope: 'private' }) : { tools },
         origin,
         env.CLAUDIUSZ_APP_ID,
       );
+    }
     case 'tools/call': {
       const name = typeof req.params?.name === 'string' ? req.params.name : '';
       if (!SKILLS.hasTool(name)) return err(req.id, -32602, `Unknown tool: ${name}`);
       const rawArgs = req.params?.arguments;
       if (name === SKILL_TOOL) {
         try {
-          return ok(req.id, await SKILLS.callTool(name, rawArgs), origin, env.CLAUDIUSZ_APP_ID);
+          return ok(req.id, result(await SKILLS.callTool(name, rawArgs)), origin, env.CLAUDIUSZ_APP_ID);
         } catch (error) {
           if (!(error instanceof InvalidToolArgumentsError)) console.error(JSON.stringify({ tool: name, error: String(error) }));
           const text =
             error instanceof InvalidToolArgumentsError ? 'invalid skill arguments: uri must be a listed skill file' : 'internal error';
-          return ok(req.id, { content: [{ type: 'text', text }], isError: true }, origin, env.CLAUDIUSZ_APP_ID);
+          return ok(req.id, result({ content: [{ type: 'text', text }], isError: true }), origin, env.CLAUDIUSZ_APP_ID);
         }
       }
       const args =
         rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {};
       try {
-        const result = await callTool(env, name, args);
+        const output = await callTool(env, name, args);
         return ok(
           req.id,
-          {
-            content: [{ type: 'text', text: JSON.stringify(result) }],
-            structuredContent: result,
+          result({
+            content: [{ type: 'text', text: JSON.stringify(output) }],
+            structuredContent: output,
             isError: false,
-          },
+          }),
           origin,
           env.CLAUDIUSZ_APP_ID,
         );
@@ -219,7 +239,7 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
         if (!(error instanceof ToolError)) console.error(JSON.stringify({ tool: name, error: String(error) }));
         return ok(
           req.id,
-          { content: [{ type: 'text', text: message }], isError: true },
+          result({ content: [{ type: 'text', text: message }], isError: true }),
           origin,
           env.CLAUDIUSZ_APP_ID,
         );
@@ -232,7 +252,7 @@ async function handleRpc(req: RpcRequest, env: Env, origin: string): Promise<obj
           const error = skill.error as { code: number; message: string };
           return err(req.id, error.code, error.message);
         }
-        return ok(req.id, legacyResult(skill.result), origin, env.CLAUDIUSZ_APP_ID);
+        return ok(req.id, modern ? skill.result : withoutModernFields(skill.result), origin, env.CLAUDIUSZ_APP_ID);
       }
       return req.id === undefined ? null : err(req.id, -32601, `Method not found: ${req.method}`);
     }
@@ -246,7 +266,8 @@ export default {
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version',
+          'Access-Control-Allow-Headers':
+            'Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version, Mcp-Method, Mcp-Name',
           'Access-Control-Max-Age': '86400',
         },
       });
@@ -286,13 +307,28 @@ export default {
 
     if (Array.isArray(payload)) {
       if (payload.length > MAX_BATCH) return json(err(null, -32600, 'Batch too large'), 413);
+      // 2026-07-28 has no JSON-RPC batching.
+      if (payload.some((entry) => isModernRequest(request, entry as RpcRequest, PROTOCOL_VERSIONS))) {
+        return json(err(null, -32600, 'Batch not supported in modern MCP'), 400);
+      }
       const responses = (await Promise.all(payload.map((entry) => handleRpc(entry as RpcRequest, env, origin)))).filter(
         (entry): entry is object => entry !== null,
       );
       return responses.length ? json(responses) : new Response(null, { status: 202, headers: JSON_HEADERS });
     }
 
-    const response = await handleRpc(payload as RpcRequest, env, origin);
-    return response ? json(response) : new Response(null, { status: 202, headers: JSON_HEADERS });
+    const rpc = payload as RpcRequest;
+    const modern = Boolean(rpc) && typeof rpc === 'object' && isModernRequest(request, rpc, PROTOCOL_VERSIONS);
+    if (modern) {
+      const invalid = modernRequestError(request, rpc, [MODERN_MCP_VERSION]);
+      if (invalid) {
+        const { status, code, message, data } = invalid;
+        return json({ jsonrpc: '2.0', id: rpc.id ?? null, error: { code, message, ...(data ? { data } : {}) } }, status);
+      }
+    }
+    const response = await handleRpc(rpc, env, origin, modern);
+    if (!response) return new Response(null, { status: 202, headers: JSON_HEADERS });
+    const notFound = modern && 'error' in response && (response.error as { code?: number }).code === -32601;
+    return json(response, notFound ? 404 : 200);
   },
 } satisfies ExportedHandler<Env>;

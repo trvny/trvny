@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "trvny-status",
   "version": "0.1.0",
-  "description": "Read-only health checks for TVPI, Feedseek, weather and autka through the existing Status MCP.",
+  "description": "Read-only health checks for TVPI, Feedseek, weather, Kanarek and Autka through the existing Status MCP.",
   "author": {
     "name": "trvny",
     "url": "https://github.com/trvny"
@@ -22,7 +22,7 @@
       "interface": {
         "displayName": "TRAVNY Status",
         "shortDescription": "TRAVNY service health",
-        "longDescription": "Check TVPI, Feedseek, weather and autka health in one read-only call, with a scoped or deep TVPI check when requested. Uses the existing protected Status MCP Worker.",
+        "longDescription": "Check TVPI, Feedseek, weather, Kanarek and Autka health in one read-only call, with a scoped or deep TVPI check when requested. Uses the existing protected Status MCP Worker.",
         "developerName": "trvny",
         "category": "Developer Tools",
         "capabilities": [
@@ -33,7 +33,7 @@
         "composerIcon": "./assets/icon.svg",
         "logo": "./assets/icon.svg",
         "defaultPrompt": [
-          "Check the current health of all four TRAVNY services.",
+          "Check the current health of all supported TRAVNY services.",
           "Check why Feedseek is degraded.",
           "Run a deep TVPI health check."
         ]

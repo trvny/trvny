@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, relative, sep } from 'node:path';
-import { load, JSON_SCHEMA } from 'js-yaml';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
 
-const [root, output] = process.argv.slice(2);
-if (!root || !output) throw new Error('Usage: build-mcp-skills <skills-root> <output>');
+const [root, output, consumerDir = process.cwd()] = process.argv.slice(2);
+if (!root || !output) throw new Error('Usage: build-mcp-skills <skills-root> <output> [consumer-dir]');
+// Consumer package owns the build dependency; optional explicit root for external cwd.
+const { load, JSON_SCHEMA } = createRequire(resolve(consumerDir, 'package.json'))('js-yaml');
 const mime = {
   '.md': 'text/markdown', '.json': 'application/json', '.yaml': 'application/yaml', '.yml': 'application/yaml',
   '.txt': 'text/plain', '.csv': 'text/csv', '.html': 'text/html', '.css': 'text/css',

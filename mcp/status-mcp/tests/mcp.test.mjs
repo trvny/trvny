@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import entry from "../src/entry.ts";
+
+const token = "test-token";
+const uri = "skill://trvny-service-health/SKILL.md";
+const modern = "2026-07-28";
+const env = { STATUS_MCP_TOKEN: token };
+const ctx = { waitUntil() { /* No cache writes in discovery tests. */ } };
+async function rpc(method, params = {}, { version = modern, auth = token, headers = {}, id = 1 } = {}) {
+  const request = new Request("https://status.example/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${auth}`,
+      "mcp-protocol-version": version,
+      ...(version === modern && method !== "initialize" ? {
+        "mcp-method": method,
+        ...(params.uri || params.name ? { "mcp-name": params.uri || params.name } : {}),
+      } : {}),
+      ...headers,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method,
+      params: version === modern && method !== "initialize"
+        ? { _meta: { "io.modelcontextprotocol/protocolVersion": version }, ...params } : params }),
+  });
+  const response = await entry.fetch(request, env, ctx);
+  return { status: response.status, body: await response.json() };
+}
+
+test("protected native manifest matches canonical Morning Check", async () => {
+  assert.equal((await rpc("initialize", {protocolVersion:"2099-01-01"}, {version:"2025-11-25"})).body.result.protocolVersion, "2025-11-25");
+  const discover = (await rpc("server/discover")).body.result;
+  assert.equal(discover.resultType, "complete");
+  assert.deepEqual(discover.capabilities.extensions["io.modelcontextprotocol/skills"], {});
+  const list = (await rpc("skills/list")).body.result;
+  assert.equal(list.cacheScope, "private");
+  assert.equal(list.skills.length, 1);
+  const bytes = await readFile(new URL("../plugin/skills/trvny-service-health/SKILL.md", import.meta.url));
+  const skill = list.skills[0];
+  assert.equal(skill.uri, uri);
+  assert.deepEqual(skill.resources, [{ uri, digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, size: bytes.length }]);
+  assert.deepEqual((await rpc("skills/get", { uri })).body.result.skill, skill);
+  const resource = (await rpc("resources/read", { uri })).body.result.contents[0];
+  assert.deepEqual(Buffer.from(resource.text), bytes);
+  const old = "2025-11-25";
+  assert.deepEqual((await rpc("skills/list", {}, {version: old})).body.result, {skills:[skill]});
+  assert.deepEqual((await rpc("skills/get", {uri}, {version: old})).body.result, {skill});
+  assert.deepEqual((await rpc("resources/read", {uri}, {version: old})).body.result, {contents:[resource]});
+  const fallback = (await rpc("tools/call", {name:"status_skill", arguments:{uri}}, {version:old})).body.result;
+  assert.deepEqual(fallback.content, [{type:"text", text: resource.text}]);
+});
+
+test("authentication and malformed RPC fail closed", async () => {
+  for (const method of ["server/discover", "skills/list", "skills/get", "resources/read", "tools/call"]) {
+    assert.equal((await rpc(method, {uri, name:"status"}, {auth:"wrong"})).status, 401);
+  }
+  assert.equal((await rpc("resources/read", {uri:"file:///etc/passwd"})).body.error.code,-32602);
+  assert.equal((await rpc("skills/list", {cursor:"bad"})).body.error.code,-32602);
+  assert.equal((await rpc("tools/call", {name:"status", arguments:{extra:true}})).body.error.code,-32602);
+  assert.equal((await rpc("tools/call", {name:"status"}, {headers:{"mcp-method":"ping"}})).body.error.code,-32020);
+  assert.equal((await rpc("resources/read", {uri}, {headers:{"mcp-name":"other"}})).body.error.code,-32020);
+  assert.equal((await rpc("unsupported/method")).status,404);
+  for (const id of [null, 1.5]) assert.equal((await rpc("ping", {}, {id})).body.error.code,-32600);
+  const batch = await entry.fetch(new Request("https://status.example/mcp", {
+    method:"POST", headers:{authorization:`Bearer ${token}`, "mcp-protocol-version":"2025-06-18"},
+    body: JSON.stringify([{jsonrpc:"2.0",id:1,method:"ping"}]),
+  }), env,ctx);
+  assert.equal(batch.headers.get("mcp-protocol-version"), "2025-06-18");
+  assert.deepEqual(await batch.json(), [{jsonrpc:"2.0",id:1,result:{}}]);
+});
+
+test("legacy batches reject native requests before dispatch", async () => {
+  const request = new Request("https://status.example/mcp", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+    body: JSON.stringify([
+      { jsonrpc: "2.0", id: 1, method: "ping" },
+      { jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: modern } },
+    ]),
+  });
+  const result = await entry.fetch(request, env, ctx);
+  assert.equal(result.status, 400);
+  assert.equal((await result.json()).error.code, -32600);
+  assert.equal((await rpc("initialize", { protocolVersion: modern })).body.result.protocolVersion, modern);
+});
+
+test("morning sweep returns all services; details and protocol cache stay isolated", async () => {
+  const originalFetch = globalThis.fetch;
+  const cacheDescriptor = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  const cached = new Map();
+  const response = value => Response.json(value);
+  let workerCalls = 0;
+  const bound = handler => ({ fetch: input => {
+    workerCalls += 1;
+    return Promise.resolve(handler(new URL(input).pathname));
+  } });
+  const healthyEnv = {
+    ...env,
+    TVPI: bound(() => new Response("#EXTM3U", {headers: {
+      "X-Source-Live":"tvp1,tvp2,tvpinfo,tvpsport,tvpdokument,tvpnauka,tvprozrywka,tvphistoria,tvpmuzyka",
+    }})),
+    WEATHER: bound(() => response({ok:true, current:{ok:true,sources:["a","b"],warningsFresh:["a","b"]}, forecast:{ok:true},currentAgeMs:1000,entries:4})),
+    AUTKA: bound(path => path === "/offers" ? response({count:12}) :
+      path === "/sources" ? response({sources:[{id:"source",enabled:true}]}) : response({ok:true})),
+    KANAREK: bound(() => response({ok:true})),
+    FEEDSEEK: bound(() => response({status:"ok"})),
+  };
+  globalThis.fetch = input => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/badge.svg")) return Promise.resolve(new Response("<svg><title>CI - passing</title></svg>"));
+    if (url.pathname.endsWith("/model-feeds.json")) return Promise.resolve(response({feed_count:2,feeds:[{key:"one",entry_count:2},{key:"quiet",entry_count:0}]}));
+    if (url.pathname.endsWith("/feedseek-search-index.json")) return Promise.resolve(response({generated_at:new Date().toISOString(),item_count:2,items:[]}));
+    throw new Error(`Unexpected probe: ${url}`);
+  };
+  Object.defineProperty(globalThis, "caches", {configurable:true,value:{default:{
+    match(key) { return Promise.resolve(cached.get(key.url)?.clone()); },
+    put(key,value) { cached.set(key.url,value.clone()); return Promise.resolve(); },
+  }}});
+  const run = async (args, version = modern, methodHeader = "tools/call") => {
+    const req = new Request("https://status.example/mcp", {
+      method:"POST",
+      headers:{authorization:`Bearer ${token}`,"content-type":"application/json","mcp-protocol-version":version,
+        "mcp-method":methodHeader,"mcp-name":"status"},
+      body:JSON.stringify({jsonrpc:"2.0",id:2,method:"tools/call",params:{
+        ...(version === modern ? {_meta:{"io.modelcontextprotocol/protocolVersion":version}} : {}),
+        name:"status",arguments:args,
+      }}),
+    });
+    const res = await entry.fetch(req,healthyEnv,ctx);
+    return res.json();
+  };
+  try {
+    const summary = (await run({})).result;
+    assert.equal(summary.structuredContent.overall,"ok");
+    assert.deepEqual(Object.keys(summary.structuredContent.projects),["tvpi","feeds","weather","autka","kanarek"]);
+    assert.deepEqual(Object.keys(summary.structuredContent.projects.feeds),["verdict","headline"]);
+    const firstCalls = workerCalls;
+    assert.deepEqual((await run({})).result,summary);
+    assert.equal(workerCalls,firstCalls);
+    assert.equal((await run({},modern,"ping")).error.code,-32020);
+    assert.equal(workerCalls,firstCalls);
+    const detail = (await run({detail:true})).result;
+    assert.equal(detail.structuredContent.projects.feeds.itemCount,2);
+    assert.equal(detail.structuredContent.projects.feeds.emptyCount,1);
+    assert.equal(detail.structuredContent.projects.feeds.verdict,"ok");
+    assert.equal(detail.structuredContent.projects.kanarek.deviceWidget,"not checked");
+    assert.ok(workerCalls>firstCalls);
+    const legacy = (await run({},"2025-11-25")).result;
+    assert.ok(!Object.hasOwn(legacy,"resultType"));
+    assert.equal(legacy.structuredContent.overall,"ok");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (cacheDescriptor) Object.defineProperty(globalThis,"caches",cacheDescriptor);
+    else Reflect.deleteProperty(globalThis,"caches");
+  }
+});

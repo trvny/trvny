@@ -53,7 +53,7 @@
 | 📄 **[Docbench](https://github.com/travnie/twojstar/tree/main/benches/docbench)** | [docbench.bartek.lol](https://docbench.bartek.lol) | Local-first document and PDF studio for editing, previewing, validating, merging, page operations, and bookmarks. |
 | 🏠 **[TRAVNY hub](pages/)** | [bartek.lol](https://bartek.lol) | Public hub: TV page, weather, feeds and texts; Cloudflare Worker `bartek` built from `pages/`. |
 | 🌦️ **[weather-feed](https://github.com/travnie/twojstar/tree/main/weather-feed)** | [weather.bartek.lol](https://weather.bartek.lol) | Multi-source weather and IMGW alerts for Kościelec/Chrzanów, exposed as Atom and JSON. |
-| 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | One tool for aggregate health checks of TVPI, Feedseek, Weather, and Autka. |
+| 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | One read-only health roll-up for TVPI, Feedseek, Weather, Kanarek, and Autka. |
 | 🐾 **[Pet Dispatcher](mcp/pet-dispatcher/)** | local MCP + Worker | Workspace-confined development-machine tools with an outbound-only Cloudflare control plane. |
 | 🌀 **[Loopling](https://github.com/travnie/twojstar/tree/main/pets/loopling)** | ChatGPT/Codex pet | Procedurally generated desktop pet, installers, previews, and validation assets. |
 | 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | Public AI configuration core + private profile, archive, and project skills. |

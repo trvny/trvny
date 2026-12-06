@@ -2,7 +2,7 @@
 
 [![Consumer CI](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Dependency-free runtime modules shared by **two or more** Workers under `gh-apps/`. Import relatively; no package, independent build or app-to-app `src/` imports. Each consumer runs its own `npm run check`.
+Dependency-free runtime modules shared by **two or more** Workers under `gh-apps/` and `mcp/status-mcp/`. Import relatively; no package, independent build or app-to-app `src/` imports. Each consumer runs its own `npm run check`.
 
 | Module | Consumers / contract |
 | --- | --- |
@@ -13,9 +13,9 @@ Dependency-free runtime modules shared by **two or more** Workers under `gh-apps
 | `review-cooldown-store.ts` | Companion Durable Object; Review tests |
 | `worker-deploy.mjs` | Companion and Reactor Workers Builds: newest-main fence, activation, verification, rollback |
 | `deploy-lock.mjs` | Shared D1 `deploy-locks` lease (15 min TTL), used by deploy and credential sync |
-| `mcp-skills.ts` | Gremlin and Companion MCP surface contract; native skill delivery (Gremlin, Claudiusz). |
+| `mcp-skills.ts` | Gremlin, Companion, Claudiusz and Status MCP. MCP surface contract and native skills. |
 | `mcp-modern.ts` | Claudiusz (dual-era transport), Companion (result envelopes, `server/discover`). MCP 2026-07-28: era detection, header/version validation (`-32020`/`-32022`), `resultType`. |
-| `build-mcp-skills.mjs` | Gremlin, Claudiusz; planned: Status MCP. Build-only YAML dependency; bounded scripts/assets; canonical files stay with consumer. |
+| `build-mcp-skills.mjs` | Gremlin, Claudiusz and Status MCP. Build-only YAML dependency; bounded scripts/assets; canonical files stay with consumer. |
 
 ## Change rules
 

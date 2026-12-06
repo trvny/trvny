@@ -1,21 +1,14 @@
-/**
- * status-mcp — one MCP tool that health-checks four trvny projects in a
- * single call: tvpi (IPTV Worker), feeds (hourly RSS/Atom generators), weather
- * (forecast Worker), and autka (used-car aggregator backend).
- *
- * One tool, `status`. Omit `project` to check all four in parallel (the
- * morning-check), or pass one of "tvpi" | "feeds" | "weather" | "autka" to
- * scope it. The point is a single tool invocation, not four — the heavy fetching/parsing
- * happens here at the edge and the model gets a compact roll-up.
- *
- * tvpi, weather, and autka are same-account Workers reached via service bindings;
- * feeds reads GitHub (raw + badge SVG + best-effort contents API). No token — free.
- */
+/** One protected, read-only health sweep. Service bindings + published GitHub Pages data. */
 
-import { ICON_BYTES } from "./icon";
-import { autkaVerdict, feedVerdict, type HealthVerdict } from "./status-logic";
+import { ICON_BYTES } from "./icon.ts";
+import { withMcpSkills, InvalidToolArgumentsError } from "../../../gh-apps/core/mcp-skills.ts";
+import { isObject, boundedJson, type JsonObject } from "../../../gh-apps/core/http-response.ts";
+import { entries, files } from "../.cache/skills.ts";
+import { LATEST, LEGACY, SUPPORTED, inspectRpc, validRpc, type RpcRequest } from "./rpc-protocol.ts";
+import { autkaVerdict, feedVerdict, inspectCatalog, parseIndexHeader, parseStatusArgs, PROJECTS, type Project, type HealthVerdict } from "./status-logic.ts";
 
-const PROTOCOL_VERSION = "2025-06-18";
+const INSTRUCTIONS = "Read-only morning check: status without arguments. detail for diagnostics; deep for requested TVPI probes. Skill: trvny-service-health (fallback status_skill).";
+const CAPABILITIES = { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } };
 // Everything a client shows about this server comes from here, in the reply to
 // `initialize` — a connector list has nothing else to go on. Without `icons` it
 // falls back to a letter avatar; the favicon of this host is never consulted.
@@ -23,7 +16,7 @@ const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_INFO = {
   name: "status-mcp",
   version: "1.0.0",
-  description: "Health-checks the tvpi, feeds, weather and autka projects and reports one verdict each.",
+  description: "One read-only health sweep of TRAVNY services.",
   websiteUrl: "https://github.com/trvny/trvny/tree/main/mcp/status-mcp",
   icons: [{ src: "https://status-mcp.travny.workers.dev/icon.png", mimeType: "image/png", sizes: ["512x512"] }],
 };
@@ -39,6 +32,8 @@ interface Env {
   TVPI: Fetcher;
   WEATHER: Fetcher;
   AUTKA: Fetcher;
+  KANAREK: Fetcher;
+  FEEDSEEK: Fetcher;
 }
 
 const timeout = (ms: number) => AbortSignal.timeout(ms);
@@ -60,7 +55,7 @@ async function mapWithConcurrency<T, R>(items: readonly T[], limit: number, fn: 
 /** pass/fail from an Actions status-badge SVG (CDN — no API rate limit). */
 async function badgeStatus(owner: string, repo: string, workflow: string): Promise<string> {
   try {
-    const res = await fetch(`https://github.com/${owner}/${repo}/actions/workflows/${workflow}/badge.svg`, {
+    const res = await fetch(`https://github.com/${owner}/${repo}/actions/workflows/${workflow}/badge.svg?branch=main`, {
       headers: { "User-Agent": UA },
       signal: timeout(FETCH_TIMEOUT_MS),
     });
@@ -110,7 +105,10 @@ async function probeTvpi(env: Env, slug: string): Promise<boolean> {
 
 async function checkTvpi(env: Env, deep: boolean): Promise<ProjectResult> {
   try {
-    const res = await env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) });
+    const [res, ci] = await Promise.all([
+      env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) }),
+      badgeStatus("trvny", "tvpi", "worker-ci.yml"),
+    ]);
     const sources = res.ok ? parseTvpiHeaders(res.headers) : new Map<string, TvpiSource>();
     const slugs = Array.from(new Set([...TVPI_SLUGS, ...sources.keys()])).sort();
 
@@ -127,7 +125,7 @@ async function checkTvpi(env: Env, deep: boolean): Promise<ProjectResult> {
     const degraded = channels.filter((c) => c.verdict === "degraded").length;
     const down = channels.filter((c) => c.verdict === "down").length;
     const probeFail = channels.filter((c) => c.probe === false).length;
-    const verdict: Verdict = down ? "down" : degraded || probeFail ? "degraded" : "ok";
+    const verdict: Verdict = down ? "down" : degraded || probeFail || ci !== "passing" ? "degraded" : "ok";
 
     const lines = channels.map(
       (c) => `    ${c.slug.padEnd(12)} ${c.verdict}${c.source !== "unknown" ? ` (${c.source})` : ""}${c.probe === false ? " probe=FAIL" : ""}`,
@@ -135,9 +133,9 @@ async function checkTvpi(env: Env, deep: boolean): Promise<ProjectResult> {
     return {
       project: "tvpi",
       verdict,
-      headline: `${ok}/${channels.length} ok, ${degraded} degraded, ${down} down`,
+      headline: `${ok}/${channels.length} ok, ${degraded} degraded, ${down} down; CI ${ci}`,
       lines,
-      data: { channels },
+      data: { channels, ci },
     };
   } catch (e) {
     return errorResult("tvpi", e);
@@ -150,106 +148,84 @@ async function checkTvpi(env: Env, deep: boolean): Promise<ProjectResult> {
 
 const FEEDS_OWNER = "trvny";
 const FEEDS_REPO = "feedseek";
-// Feedseek now lives at the repository root.
-const FEEDS_PREFIX = "";
-const FEEDS_RAW = `https://raw.githubusercontent.com/${FEEDS_OWNER}/${FEEDS_REPO}/main`;
-const FEEDS_API = `https://api.github.com/repos/${FEEDS_OWNER}/${FEEDS_REPO}`;
-const FEEDS_WORKFLOW = "update-feeds.yml";
-const TINY_BYTES = 200;
+const FEEDS_PAGES = "https://trvny.github.io/feedseek";
+const INDEX_HEADER_BYTES = 64 * 1024;
+const INDEX_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
-function parseRegistryNames(yaml: string): string[] {
-  const names: string[] = [];
-  let inFeeds = false;
-  let skip = false;
-  let indent = 0;
-  for (const line of yaml.split("\n")) {
-    if (/^feeds:\s*$/.test(line)) { inFeeds = true; continue; }
-    if (!inFeeds) continue;
-    const key = line.match(/^( {2})("?[\w]+"?|"[^"]+"):\s*$/);
-    if (key) { skip = false; indent = key[1].length; names.push(key[2].replace(/"/g, "")); continue; }
-    if (!skip && /^\s+enabled:\s*false\b/.test(line) && line.search(/\S/) > indent) { skip = true; names.pop(); }
-  }
-  return names;
-}
-
-interface FeedInventory {
-  files: Array<{ name: string; size: number }> | null;
-  error?: string;
-}
-
-async function listFeedFiles(): Promise<FeedInventory> {
+// Only read the metadata prefix of the compact index, never its article bodies.
+async function indexHeader(): Promise<ReturnType<typeof parseIndexHeader>> {
+  const response = await fetch(`${FEEDS_PAGES}/feedseek-search-index.json`, {
+    headers: { Range: `bytes=0-${INDEX_HEADER_BYTES - 1}` }, signal: timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok || !response.body) return null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let prefix = "", bytes = 0;
   try {
-    const res = await fetch(`${FEEDS_API}/contents/${FEEDS_PREFIX}feeds?ref=main`, {
-      headers: { "User-Agent": UA, Accept: "application/vnd.github+json" },
-      signal: timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) return { files: null, error: `HTTP ${res.status}` };
-    const json = (await res.json()) as Array<{ name: string; size: number; type: string }>;
-    return {
-      files: json.filter((f) => f.type === "file" && f.name.endsWith(".xml")).map((f) => ({ name: f.name, size: f.size })),
-    };
-  } catch (error) {
-    return { files: null, error: error instanceof Error ? error.message : String(error) };
+    while (bytes < INDEX_HEADER_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value.subarray(0, INDEX_HEADER_BYTES - bytes);
+      bytes += chunk.byteLength;
+      prefix += decoder.decode(chunk, { stream: true });
+      const parsed = parseIndexHeader(prefix);
+      if (parsed) return parsed;
+    }
+    return parseIndexHeader(prefix + decoder.decode());
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }
 
-async function checkFeeds(): Promise<ProjectResult> {
-  try {
-    const [yamlRes, inventory, pipeline] = await Promise.all([
-      fetch(`${FEEDS_RAW}/${FEEDS_PREFIX}feeds.yaml`, { signal: timeout(FETCH_TIMEOUT_MS) }),
-      listFeedFiles(),
-      badgeStatus(FEEDS_OWNER, FEEDS_REPO, FEEDS_WORKFLOW),
-    ]);
-    const registryAvailable = yamlRes.ok;
-    const registered = registryAvailable ? parseRegistryNames(await yamlRes.text()) : [];
-    const files = inventory.files;
-    const inventoryAvailable = files !== null;
-    const name = (f: string) => f.replace(/^feed_/, "").replace(/\.xml$/, "");
+async function checkFeeds(env: Env): Promise<ProjectResult> {
+  const [catalog, index, pipeline, proxy] = await Promise.all([
+    fetch(`${FEEDS_PAGES}/model-feeds.json`, { signal: timeout(FETCH_TIMEOUT_MS) })
+      .then(async r => r.ok ? await boundedJson(r, 1024 * 1024, "invalid_catalog", "catalog_too_large") : null).catch(() => null),
+    indexHeader().catch(() => null),
+    badgeStatus(FEEDS_OWNER, FEEDS_REPO, "update-feeds.yml"),
+    env.FEEDSEEK.fetch("https://rss.bartek.lol/health", { signal: timeout(FETCH_TIMEOUT_MS) })
+      .then(r => r.ok).catch(() => false),
+  ]);
+  const checked = inspectCatalog(catalog);
+  const present = checked?.present ?? null;
+  const inventoryAvailable = checked !== null;
+  const catalogCount = checked?.count ?? null;
+  const missing = checked?.mismatch ?? 0;
+  const empty = checked?.empty ?? [];
+  const ageMs = index ? Date.now() - Date.parse(index.generated_at) : null;
+  const indexFresh = ageMs !== null && ageMs >= -60_000 && ageMs <= INDEX_MAX_AGE_MS;
+  const verdict: Verdict = !proxy || (present === 0 && inventoryAvailable) ? "down" : feedVerdict({
+    pipelineOk: pipeline === "passing", pipelineKnown: pipeline === "passing" || pipeline === "failing",
+    registryAvailable: inventoryAvailable, inventoryAvailable, missing, tiny: 0, indexFresh,
+  });
+  const age = ageMs !== null && Number.isFinite(ageMs) ? `${Math.round(ageMs / 60_000)} min` : "unknown";
+  const headline = `pipeline ${pipeline}, ${present ?? "?"} published, index ${age}, proxy ${proxy ? "ok" : "down"}`;
+  return {
+    project: "feeds", verdict, headline,
+    lines: [
+      `    catalog: ${present ?? "unavailable"} feeds; ${empty.length} empty (informational); ${missing} catalog count mismatch`,
+      `    index: ${age}; ${index?.item_count ?? "?"} entries; ${indexFresh ? "fresh" : "stale/unavailable"}`,
+      `    pipeline: ${pipeline}; proxy: ${proxy ? "healthy" : "unavailable"}`,
+      ...(empty.length ? [`    EMPTY: ${empty.slice(0, 20).join(", ")}${empty.length > 20 ? " …" : ""}`] : []),
+    ],
+    data: { pipeline, catalogCount, present, inventoryAvailable,
+      missingCount: missing, emptyCount: empty.length, empty: empty.slice(0, 20),
+      indexAgeMs: ageMs, indexFresh, itemCount: index?.item_count ?? null, proxyHealthy: proxy },
+  };
+}
 
-    let missing: string[] = [];
-    let tiny: string[] = [];
-    let present = 0;
-    if (files) {
-      const map = new Map(files.map((f) => [name(f.name), f.size]));
-      present = map.size;
-      missing = registered.filter((n) => !map.has(n)).sort();
-      tiny = files.filter((f) => f.size < TINY_BYTES).map((f) => name(f.name)).sort();
-    }
-
-    const verdict: Verdict = feedVerdict({
-      pipelineOk: pipeline === "passing", registryAvailable, inventoryAvailable,
-      missing: missing.length, tiny: tiny.length,
-    });
-
-    const lines: string[] = [
-      `    pipeline: ${pipeline}`,
-      `    registry: ${registryAvailable ? `${registered.length} feeds` : `unavailable (HTTP ${yamlRes.status})`}`,
-    ];
-    if (files) {
-      lines.push(`    files: ${registryAvailable ? `${present}/${registered.length} present` : `${present} files seen (registry unavailable)`}`);
-      if (registryAvailable && missing.length) lines.push(`    MISSING: ${missing.join(", ")}`);
-      if (tiny.length) lines.push(`    TINY: ${tiny.join(", ")}`);
-    } else {
-      lines.push(`    files: inventory unavailable${inventory.error ? ` (${inventory.error})` : ""}`);
-    }
-    const fileHeadline = files
-      ? registryAvailable ? `${present} files, ${missing.length} missing` : `${present} files seen`
-      : "inventory unavailable";
-    return {
-      project: "feeds",
-      verdict,
-      headline: `pipeline ${pipeline}, ${registryAvailable ? `${registered.length} registered` : "registry unavailable"}, ${fileHeadline}`,
-      lines,
-      data: {
-        pipeline, registered: registryAvailable ? registered.length : null, registryAvailable,
-        present: inventoryAvailable ? present : null,
-        missing: registryAvailable && inventoryAvailable ? missing : null,
-        tiny: inventoryAvailable ? tiny : null, inventoryAvailable, inventoryError: inventory.error ?? null,
-      },
-    };
-  } catch (e) {
-    return errorResult("feeds", e);
-  }
+async function checkKanarek(env: Env): Promise<ProjectResult> {
+  const [healthy, ci, workerCi] = await Promise.all([
+    env.KANAREK.fetch("https://kanarek/health", { signal: timeout(FETCH_TIMEOUT_MS) })
+      .then(async r => r.ok && (await r.json() as { ok?: boolean }).ok === true).catch(() => false),
+    badgeStatus("travnie", "Kanarek", "android-ci.yml"),
+    badgeStatus("travnie", "Kanarek", "worker-ci.yml"),
+  ]);
+  const verdict: Verdict = !healthy ? "down" : ci !== "passing" || workerCi !== "passing" ? "degraded" : "ok";
+  const headline = `worker ${healthy ? "ok" : "down"}, Android CI ${ci}, Worker CI ${workerCi}`;
+  return { project: "kanarek", verdict, headline, lines: [`    ${headline}`],
+    data: { healthy, ci, workerCi, deviceWidget: "not checked" } };
 }
 
 // ===========================================================================
@@ -346,7 +322,8 @@ async function checkAutka(env: Env): Promise<ProjectResult> {
       }
     }
 
-    const verdict: Verdict = autkaVerdict({ healthy, offersAvailable, sourcesAvailable, offers });
+    const backendVerdict = autkaVerdict({ healthy, offersAvailable, sourcesAvailable, offers });
+    const verdict: Verdict = backendVerdict === "ok" && ci !== "passing" ? "degraded" : backendVerdict;
     const unavailable = (response: Response | null) => response ? `HTTP ${response.status}` : "request failed";
     const lines = [
       `    backend: ${healthy ? "healthy" : "DOWN"}`,
@@ -373,29 +350,28 @@ function errorResult(project: string, e: unknown): ProjectResult {
   return { project, verdict: "error", headline: `check failed: ${msg}`, lines: [`    ${msg}`], data: { error: msg } };
 }
 
-const ALL = ["tvpi", "feeds", "weather", "autka"] as const;
-type Project = (typeof ALL)[number];
-
-async function runStatus(env: Env, project: Project | undefined, deep: boolean): Promise<{ text: string; structured: object }> {
-  const wanted: Project[] = project ? [project] : [...ALL];
+async function runStatus(env: Env, project: Project | undefined, deep: boolean, detail: boolean): Promise<{ text: string; structured: object }> {
+  const wanted: Project[] = project ? [project] : [...PROJECTS];
   const runners: Record<Project, () => Promise<ProjectResult>> = {
     tvpi: () => checkTvpi(env, deep),
-    feeds: () => checkFeeds(),
+    feeds: () => checkFeeds(env),
     weather: () => checkWeather(env),
     autka: () => checkAutka(env),
+    kanarek: () => checkKanarek(env),
   };
-  const results = await Promise.all(wanted.map((p) => runners[p]()));
-
-  const icon = (v: Verdict) => (v === "ok" ? "OK" : v === "degraded" ? "DEGRADED" : v === "down" ? "DOWN" : "ERROR");
+  const results = await Promise.all(wanted.map(async p => {
+    try { return await runners[p](); } catch (error) { return errorResult(p, error); }
+  }));
   const checkedAt = new Date().toISOString();
-  const summary = results.map((r) => `${r.project}: ${icon(r.verdict)}`).join("  |  ");
-  const blocks = results.map((r) => [`  [${icon(r.verdict)}] ${r.project} — ${r.headline}`, ...r.lines].join("\n"));
-  const text = [`status — ${summary}  (${checkedAt})`, "", ...blocks].join("\n");
-
+  const summary = results.map(r => `${r.project}: ${r.verdict.toUpperCase()}`).join(" | ");
+  const blocks = results.map(r => [`${r.project}: ${r.headline}`, ...(detail || deep ? r.lines : [])].join("\n"));
+  const text = [`status | ${summary} (${checkedAt})`, ...blocks].join("\n");
   const structured = {
     checkedAt,
-    overall: results.every((r) => r.verdict === "ok") ? "ok" : "attention",
-    projects: Object.fromEntries(results.map((r) => [r.project, { verdict: r.verdict, headline: r.headline, ...(r.data as object) }])),
+    overall: results.every(r => r.verdict === "ok") ? "ok" : "attention",
+    projects: Object.fromEntries(results.map(r => [r.project, {
+      verdict: r.verdict, headline: r.headline, ...(detail || deep ? r.data as object : {}),
+    }])),
   };
   return { text, structured };
 }
@@ -407,18 +383,14 @@ async function runStatus(env: Env, project: Project | undefined, deep: boolean):
 const TOOLS = [
   {
     name: "status",
-    description:
-      "Health-check the trvny projects in one call. Omit project to check " +
-      "ALL FOUR in parallel (tvpi IPTV playlist, feeds RSS/Atom pipeline, " +
-      "weather forecast Worker, autka car-aggregator backend) and get a compact roll-up — use this for " +
-      "a morning check instead of invoking four separate tools. Pass project " +
-      "to scope to one. deep=true adds per-channel HLS probes for tvpi. All " +
-      "reads are public and free.",
+    title: "TRAVNY health",
+    description: "Read-only health roll-up. Omit project for all services. detail adds diagnostics; deep adds TVPI redirect probes.",
     inputSchema: {
       type: "object",
       properties: {
-        project: { type: "string", enum: ["tvpi", "feeds", "weather", "autka"], description: "Scope to one project. Omit for all four." },
-        deep: { type: "boolean", description: "tvpi only: also probe each channel's .m3u8 redirect. Default false." },
+        project: { type: "string", enum: PROJECTS, description: "One service; omit for all." },
+        deep: { type: "boolean", description: "Probe TVPI channel redirects." },
+        detail: { type: "boolean", description: "Include bounded diagnostics." },
       },
       additionalProperties: false,
     },
@@ -430,35 +402,68 @@ const TOOLS = [
 // JSON-RPC 2.0 over stateless Streamable HTTP
 // ===========================================================================
 
-interface RpcRequest { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
 const ok = (id: RpcRequest["id"], result: unknown) => ({ jsonrpc: "2.0" as const, id, result });
-const err = (id: RpcRequest["id"], code: number, message: string) => ({ jsonrpc: "2.0" as const, id, error: { code, message } });
+const err = (id: RpcRequest["id"] | null, code: number, message: string, data?: object) => ({ jsonrpc: "2.0" as const, id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 
-async function handleRpc(req: RpcRequest, env: Env): Promise<object | null> {
+function surface(env: Env) {
+  return withMcpSkills({
+    serverInfo: SERVER_INFO, instructions: INSTRUCTIONS,
+    tools: () => [...TOOLS],
+    hasTool: name => name === "status",
+    async callTool(name, raw) {
+      if (name !== "status") throw new InvalidToolArgumentsError("name");
+      const args = parseStatusArgs(raw);
+      if (!args) throw new InvalidToolArgumentsError("arguments");
+      const { text, structured } = await runStatus(env, args.project, args.deep, args.detail);
+      return { content: [{ type: "text", text }], structuredContent: structured, isError: false };
+    },
+  }, "status_skill", entries, files);
+}
+
+function complete(result: JsonObject, modern: boolean) {
+  return modern ? { resultType: "complete", ...result } : result;
+}
+
+async function handleRpc(req: unknown, env: Env, request: Request): Promise<{ body: object | null; status: number; version: string }> {
+  if (!validRpc(req)) return { body: err(null, -32600, "Invalid Request"), status: 400, version: LEGACY };
+  const ctx = inspectRpc(request, req);
+  const wrap = (body: object | null, status = 200) => ({ body, status, version: ctx.version });
+  if (ctx.error) return wrap(err(req.id, ctx.error.code, ctx.error.message, ctx.error.data), 400);
+  if (req.id === undefined) return wrap(null, 202);
+  const mcp = surface(env);
+  const result = (value: JsonObject) => wrap(ok(req.id, complete(value, ctx.modern)));
   switch (req.method) {
+    case "server/discover":
+      return result({ supportedVersions: [...SUPPORTED], capabilities: CAPABILITIES,
+        _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO }, instructions: INSTRUCTIONS,
+        ttlMs: 300_000, cacheScope: "private" });
     case "initialize":
-      return ok(req.id, { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: SERVER_INFO });
-    case "notifications/initialized":
-    case "notifications/cancelled":
-      return null;
+      return result({ protocolVersion: ctx.version, capabilities: CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
     case "ping":
-      return ok(req.id, {});
+      return result({});
     case "tools/list":
-      return ok(req.id, { tools: TOOLS });
+      return result({ tools: mcp.tools(), ...(ctx.modern ? { ttlMs: 300_000, cacheScope: "private" } : {}) });
     case "tools/call": {
-      const name = (req.params?.name as string) ?? "";
-      const args = (req.params?.arguments as Record<string, unknown>) ?? {};
-      if (name !== "status") return err(req.id, -32602, `Unknown tool: ${name}`);
+      const name = req.params?.name;
+      if (typeof name !== "string" || !mcp.hasTool(name)) return wrap(err(req.id, -32602, "Unknown tool"), ctx.modern ? 400 : 200);
       try {
-        const { text, structured } = await runStatus(env, args.project as Project | undefined, args.deep === true);
-        return ok(req.id, { content: [{ type: "text", text }], structuredContent: structured, isError: false });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        return ok(req.id, { content: [{ type: "text", text: `status failed: ${msg}` }], isError: true });
+        return result(await mcp.callTool(name, req.params?.arguments));
+      } catch (error) {
+        if (error instanceof InvalidToolArgumentsError) return wrap(err(req.id, -32602, "Invalid tool arguments"), ctx.modern ? 400 : 200);
+        return result({ content: [{ type: "text", text: "Status check failed" }], isError: true });
       }
     }
-    default:
-      return err(req.id, -32601, `Method not found: ${req.method}`);
+    default: {
+      const skill = mcp.skills?.rpc(req.method, req.params);
+      if (skill) {
+        if (isObject(skill.error)) return wrap({ jsonrpc: "2.0", id: req.id, error: skill.error }, ctx.modern ? 400 : 200);
+        if (!isObject(skill.result)) return wrap(err(req.id, -32603, "Internal error"), ctx.modern ? 500 : 200);
+        const output = { ...skill.result };
+        if (!ctx.modern) { delete output.resultType; delete output.ttlMs; delete output.cacheScope; }
+        return result(output);
+      }
+      return wrap(err(req.id, -32601, "Method not found"), ctx.modern ? 404 : 200);
+    }
   }
 }
 
@@ -475,7 +480,7 @@ export default {
           // client only sends the bearer token if the preflight advertises it.
           // Leaving it out would make the token requirement unsatisfiable from
           // a browser: the preflight passes, the POST never leaves.
-          "Access-Control-Allow-Headers": "Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version",
+          "Access-Control-Allow-Headers": "Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version, Mcp-Method, Mcp-Name",
           "Access-Control-Max-Age": "86400",
         },
       });
@@ -506,11 +511,19 @@ export default {
       return new Response(JSON.stringify(err(null, -32700, "Parse error")), { status: 200, headers: JSON_HEADERS });
     }
 
+    const versionHeader = request.headers.get("mcp-protocol-version");
     if (Array.isArray(payload)) {
-      const responses = (await Promise.all(payload.map((p) => handleRpc(p as RpcRequest, env)))).filter((r): r is object => r !== null);
-      return new Response(responses.length ? JSON.stringify(responses) : "", { status: responses.length ? 200 : 202, headers: JSON_HEADERS });
+      if (versionHeader === LATEST || (versionHeader && !SUPPORTED.has(versionHeader)) ||
+        payload.length === 0 || payload.length > 16 ||
+        payload.some(item => validRpc(item) && inspectRpc(request, item).modern)) {
+        return new Response(JSON.stringify(err(null, -32600, "Invalid batch")), { status: 400, headers: JSON_HEADERS });
+      }
+      const responses = (await Promise.all(payload.map(p => handleRpc(p, env, request)))).map(r => r.body).filter(r => r !== null);
+      return new Response(responses.length ? JSON.stringify(responses) : null, { status: responses.length ? 200 : 202, headers: { ...JSON_HEADERS, "mcp-protocol-version": versionHeader ?? LEGACY } });
     }
-    const response = await handleRpc(payload as RpcRequest, env);
-    return new Response(response ? JSON.stringify(response) : "", { status: response ? 200 : 202, headers: JSON_HEADERS });
+    const response = await handleRpc(payload, env, request);
+    return new Response(response.body ? JSON.stringify(response.body) : null, {
+      status: response.status, headers: { ...JSON_HEADERS, "mcp-protocol-version": response.version },
+    });
   },
 } satisfies ExportedHandler<Env>;

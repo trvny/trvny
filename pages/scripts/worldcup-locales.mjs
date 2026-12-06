@@ -536,5 +536,5 @@ export function decorateWorldcup(html) {
   const end = "      render();\n    })();";
   if (!html.includes(method) || !html.includes(end) || !html.includes("<!-- worldcup-schema:start -->")) throw new Error("Worldcup renderer structure changed");
   const runtime = START + "\n(" + mountWorldcupLocale.toString() + ")(data, " + JSON.stringify(WORLD_CUP_TRANSLATIONS).replaceAll("<", "\\u003c") + ", " + createWorldcupTranslator.toString() + ");\n";
-  return html.replace(method, "document.querySelector('.method-card:last-child')").replace(end, "      render();\n" + runtime + "    })();").replace("<!-- worldcup-schema:start -->", CSS + "<!-- worldcup-schema:start -->");
+  return html.replace(method, "document.querySelector('.method-card:last-child')").replace(end, () => "      render();\n" + runtime + "    })();").replace("<!-- worldcup-schema:start -->", CSS + "<!-- worldcup-schema:start -->");
 }

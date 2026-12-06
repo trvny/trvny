@@ -47,10 +47,7 @@
           "gemini-standard",
           "ollama",
           "vercel",
-          "groq",
-          "aihubmix",
-          "orcarouter",
-          "openrouter"
+          "groq"
         ],
         "review": [
           "aihubmix",
@@ -58,8 +55,7 @@
           "openrouter",
           "groq",
           "vercel",
-          "gemini-standard",
-          "ollama"
+          "gemini-standard"
         ],
         "judge": [
           "orcarouter",
@@ -71,8 +67,8 @@
           "gemini-standard"
         ],
         "shitpost": [
+          "openrouter",          
           "aihubmix",
-          "openrouter",
           "orcarouter",
           "gemini-standard",
           "vercel",
@@ -189,7 +185,8 @@
             "recursive/flint-v1.1:free",
             "baidu/ernie-5.5-flash-preview:free",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
-            "nvidia/nemotron-3.5-super-vl:free"
+            "nvidia/nemotron-3.5-super-vl:free",
+            "openrouter/free"
           ],
           "judge": [
             "nvidia/nemotron-3.5-lightning:free",
@@ -199,7 +196,8 @@
           "shitpost": [
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "baidu/ernie-5.5-flash-preview:free",
-            "nvidia/nemotron-3.5-super-vl:free"
+            "nvidia/nemotron-3.5-super-vl:free,
+            "openrouter/free"
           ],
           "general": [
             "recursive/flint-v1.1:free",
@@ -220,10 +218,10 @@
             "tencent/hy4-flash"
           ],
           "review": [
+            "alibaba/qwen3.8-omni-flash",
             "recursive/flint-v1.1",
             "tencent/hy4-flash",
             "xiaomi/mimo-v2.6-flash",
-            "alibaba/qwen3.8-omni-flash",
             "alibaba/qwen3-coder-30b-a3b"
           ],
           "judge": [

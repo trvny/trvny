@@ -53,33 +53,45 @@ test("home inline script remains executable and parseable", () => {
   assert.match(home, /querySelectorAll\("#tvchips \.chip\[id\^='c-'\]"\)/);
 });
 
-test("home ignores late weather and TV results after client navigation", async () => {
-  const clock = { isConnected: true };
-  const big = {};
-  const count = {};
-  const requests = new Map();
-  let idle;
-  const document = {
-    getElementById(id) {
-      assert.ok(clock.isConnected, "detached home must not query the new page");
-      return { clk: clock, tvbig: big, tvcount: count }[id];
-    },
-    querySelectorAll: () => [{ id: "c-tvp1", classList: { add() { assert.fail("stale TV update"); } } }],
-  };
-  homeRuntime().runInNewContext({
-    document, AbortController, setTimeout: () => 1, clearTimeout() {},
-    window: { requestIdleCallback(callback) { idle = callback; } },
-    fetch: path => new Promise(resolve => requests.set(path, resolve)),
+for (const fails of [false, true]) {
+  test(`home cancels requests and ignores late ${fails ? "errors" : "results"}`, async () => {
+    const clock = { isConnected: true };
+    const big = {};
+    const count = {};
+    const requests = new Map();
+    const weather = {};
+    let staleQueries = 0;
+    let staleUpdates = 0;
+    let idle, beforeSwap;
+    const document = {
+      getElementById(id) {
+        if (!clock.isConnected) staleQueries++;
+        return { clk: clock, tvbig: big, tvcount: count }[id] ?? weather;
+      },
+      querySelectorAll: () => [{ id: "c-tvp1", classList: { add() { staleUpdates++; } } }],
+      addEventListener(name, callback) {
+        if (name === "astro:before-swap") beforeSwap = callback;
+      },
+    };
+    homeRuntime().runInNewContext({
+      document, AbortController, setTimeout: () => 1, clearTimeout() {},
+      window: { requestIdleCallback(callback) { idle = callback; } },
+      fetch: (path, { signal }) => new Promise(resolve => requests.set(path, { resolve, signal })),
+    });
+    assert.equal(requests.size, 2);
+    beforeSwap();
+    for (const { signal } of requests.values()) assert.equal(signal.aborted, true);
+    clock.isConnected = false;
+    await idle();
+    requests.get("/weather").resolve({ ok: !fails, json: async () => ({}) });
+    requests.get("/tv/api/status").resolve({ ok: !fails, json: async () => ({ channels: [{ slug: "tvp1", manifest: "fresh" }] }) });
+    await setImmediate();
+    assert.equal(staleQueries, 0);
+    assert.equal(staleUpdates, 0);
+    assert.equal(big.textContent, undefined);
+    assert.equal(count.textContent, undefined);
   });
-  assert.equal(requests.size, 2);
-  clock.isConnected = false;
-  await idle();
-  requests.get("/weather")({ ok: true, json: async () => ({}) });
-  requests.get("/tv/api/status")({ ok: true, json: async () => ({ channels: [{ slug: "tvp1", manifest: "fresh" }] }) });
-  await setImmediate();
-  assert.equal(big.textContent, undefined);
-  assert.equal(count.textContent, undefined);
-});
+}
 
 test("Weather is the default mobile feature and auto-rotation resumes after interaction", () => {
   assert.ok(home.indexOf('class="panel wx"') < home.indexOf('class="panel tv"'));

@@ -330,6 +330,10 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 <script is:inline data-astro-rerun>
 (() => {
 const clock = document.getElementById("clk");
+const pending = new Set();
+document.addEventListener("astro:before-swap", () => {
+  for (const controller of pending) controller.abort();
+}, {once:true});
 const pad = n => String(n).padStart(2,"0");
 (function tick(){
   if (!clock.isConnected) return;
@@ -341,6 +345,7 @@ const pad = n => String(n).padStart(2,"0");
 // Home chips come from TVPI's canonical catalog via Pages middleware.
 async function tvFetchJson(path) {
   const controller = new AbortController();
+  pending.add(controller);
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(path, { cache: "no-store", signal: controller.signal });
@@ -348,6 +353,7 @@ async function tvFetchJson(path) {
     return await response.json();
   } finally {
     clearTimeout(timer);
+    pending.delete(controller);
   }
 }
 (async () => {
@@ -390,13 +396,13 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>"&#"+c.charCod
 function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a]; if(a<=80) return ["mid",a]; return ["bad",a]; }
 (async()=>{
   try{
-    const ac=new AbortController(); const wt=setTimeout(()=>ac.abort(), 6000);
+    const ac=new AbortController(); pending.add(ac); const wt=setTimeout(()=>ac.abort(), 6000);
     let s;
     try{
       const r = await fetch("/weather",{cache:"no-store",signal:ac.signal});
       if(!r.ok) throw 0;
       s = await r.json();
-    } finally { clearTimeout(wt); }
+    } finally { clearTimeout(wt); pending.delete(ac); }
     if (!clock.isConnected) return;
     const e = s.ensemble||{};
     const t = e.tempC && e.tempC.median!=null ? Math.round(e.tempC.median) : null;

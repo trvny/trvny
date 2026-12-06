@@ -4,7 +4,7 @@
 
 export const MODERN_MCP_VERSION = '2026-07-28';
 
-const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
+const MODERN_FIELDS = new Set(['resultType', 'ttlMs', 'cacheScope']);
 
 export interface McpRpc {
   jsonrpc?: unknown;
@@ -25,7 +25,9 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function metaVersion(rpc: McpRpc): unknown {
-  return record(rpc.params) && record(rpc.params._meta) ? rpc.params._meta[META_VERSION] : undefined;
+  if (!record(rpc.params) || !record(rpc.params._meta)) return undefined;
+  const { 'io.modelcontextprotocol/protocolVersion': version } = rpc.params._meta;
+  return version;
 }
 
 /** Modern unless the request is `initialize` or names a legacy version (or none). */
@@ -38,7 +40,7 @@ export function isModernRequest(request: Request, rpc: unknown, legacyVersions: 
 
 /** Header value, with the `=?base64?…?=` sentinel decoded; null when malformed. */
 export function decodeHeaderValue(value: string | null): string | null {
-  if (value === null || !value.startsWith('=?base64?')) return value;
+  if (!value?.startsWith('=?base64?')) return value;
   const match = /^=\?base64\?([A-Za-z0-9+/]+={0,2})\?=$/.exec(value);
   if (!match) return null;
   try {
@@ -93,8 +95,7 @@ export function complete<T extends object>(result: T): T & { resultType: 'comple
 /** Legacy results: drop modern-only envelope fields. */
 export function withoutModernFields(result: unknown): unknown {
   if (!record(result)) return result;
-  const { resultType: _resultType, ttlMs: _ttlMs, cacheScope: _cacheScope, ...rest } = result;
-  return rest;
+  return Object.fromEntries(Object.entries(result).filter(([key]) => !MODERN_FIELDS.has(key)));
 }
 
 export function discoverResult(options: {

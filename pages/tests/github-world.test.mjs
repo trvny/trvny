@@ -9,7 +9,7 @@ const root = new URL('../site/teksty/githubowa-kraina/', import.meta.url);
 
 test('atlas regions, cards and generated guide stay in sync', async () => {
   const data = JSON.parse(await readFile(new URL('atlas.json', root), 'utf8'));
-  const html = await readFile(new URL('index.html', root), 'utf8');
+  const html = await readFile(new URL('../astro/dist/teksty/githubowa-kraina/index.html', import.meta.url), 'utf8');
   const explorer = await readFile(new URL('explore.js', root), 'utf8');
   const generator = await readFile(new URL('../scripts/github-world-guide.mjs', import.meta.url), 'utf8');
   assert.ok(explorer.trim(), 'atlas interaction script is empty');
@@ -37,7 +37,7 @@ test('atlas regions, cards and generated guide stay in sync', async () => {
 test('all language dictionaries cover the atlas without duplicating destinations', async () => {
   const catalog = JSON.parse(await readFile(new URL('atlas.json', root), 'utf8'));
   const locales = JSON.parse(await readFile(new URL('locales.json', root), 'utf8'));
-  const html = await readFile(new URL('index.html', root), 'utf8');
+  const html = await readFile(new URL('../astro/dist/teksty/githubowa-kraina/index.html', import.meta.url), 'utf8');
   const languages = ['pl', 'en', 'ru', 'zh'];
   for (const key of ['explore', 'command', 'infrastructure', 'regionsCount', 'metaDescription']) assert.ok(html.includes(locales.pl[key]), `Polish fallback: ${key}`);
   assert.deepEqual(Object.keys(locales).sort(), [...languages].sort());

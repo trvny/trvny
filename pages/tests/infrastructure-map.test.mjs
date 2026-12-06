@@ -57,7 +57,7 @@ test('invalid optional atlas entries leave the infrastructure and valid projects
 });
 
 test('infrastructure map keeps the diagram and directory alongside a lazy WebGL control', async () => {
-  const html = await readFile(new URL('universe.html', root), 'utf8');
+  const html = await readFile(new URL('../astro/dist/teksty/githubowa-kraina/universe/index.html', import.meta.url), 'utf8');
   assert.match(html, /<summary>Browse nodes/);
   assert.match(html, /id="graph"/);
   assert.match(html, /id="map-webgl" hidden/);

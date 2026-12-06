@@ -23,6 +23,8 @@ cat astro/node_modules/sigma/LICENSE.txt astro/node_modules/graphology/LICENSE.t
 cp astro/dist/universe-webgl.1.js site/assets/vendor/universe-webgl.1.js
 cp astro/dist/index.html site/index.html
 cp astro/dist/teksty/index.html site/teksty/index.html
+cp astro/dist/teksty/githubowa-kraina/index.html site/teksty/githubowa-kraina/index.html
+cp astro/dist/teksty/githubowa-kraina/universe/index.html site/teksty/githubowa-kraina/universe.html
 mkdir -p site/teksty/grass-mud-horse site/radio
 cp astro/dist/teksty/grass-mud-horse/index.html site/teksty/grass-mud-horse/index.html
 cp astro/dist/radio/index.html site/radio/index.html

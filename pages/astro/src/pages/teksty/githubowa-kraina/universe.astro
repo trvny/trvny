@@ -1,3 +1,8 @@
+---
+import RadioRouter from '../../../components/RadioRouter.astro';
+import RadioDock from '../../../components/RadioDock.astro';
+import { NAV_BODY, pageShellHead } from '../../../../../functions/_shared/page-shell.js';
+---
 <!doctype html>
 <html lang="en">
 <head>
@@ -11,7 +16,7 @@
 <meta property="og:description" content="Interactive map of the TRVNY and TRAVNIE GitHub and Cloudflare projects.">
 <meta property="og:url" content="https://bartek.lol/teksty/githubowa-kraina/universe">
 <meta property="og:image" content="https://bartek.lol/assets/og.png">
-<style>
+<style is:inline>
 :root{color-scheme:dark;--bg:#090b10;--panel:#11151d;--card:#171c26;--text:#eef2f7;--muted:#9aa6b6;--border:#2b3442;--accent:#60a5fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 main{max-width:1500px;margin:auto;padding:20px}.top{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
@@ -46,6 +51,9 @@ h1{margin:.25rem 0;font-size:clamp(26px,4vw,44px);line-height:1.03}p{margin:.35r
 aside a,.footer a,#map-error a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.edge,.node{transition:none}}
 </style>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <RadioRouter />
+  <Fragment set:html={pageShellHead('/teksty/githubowa-kraina/universe')} />
 </head>
 <body>
 <main>
@@ -59,7 +67,7 @@ aside a,.footer a,#map-error a{color:var(--accent)}
 
   <p id="map-loading" role="status">Loading map…</p>
   <p id="map-error" hidden>Map unavailable. <a href="./">Open the project atlas</a> or <a href="./infrastructure.json">view the snapshot JSON</a>.</p>
-  <noscript><style>#map-loading{display:none}</style><p><a href="./">Project atlas</a> · <a href="./infrastructure.json">Infrastructure snapshot JSON</a></p></noscript>
+  <noscript><style is:inline>#map-loading{display:none}</style><p><a href="./">Project atlas</a> · <a href="./infrastructure.json">Infrastructure snapshot JSON</a></p></noscript>
   <div class="controls" hidden aria-label="Graph controls">
     <button type="button" data-preset="all" class="active">Everything</button>
     <button type="button" data-preset="kanarek">Kanarek network</button>
@@ -110,6 +118,8 @@ aside a,.footer a,#map-error a{color:var(--accent)}
   </div>
 </main>
 
-<script type="module" src="/assets/universe-map.js"></script>
+<script is:inline type="module" src="/assets/universe-map.js"></script>
+  <RadioDock />
+  <Fragment set:html={NAV_BODY} />
 </body>
 </html>

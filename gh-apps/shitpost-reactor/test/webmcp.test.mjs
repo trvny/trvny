@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { runInNewContext } from 'node:vm';
 import worker from './worker-fixture.mjs';
-import { WEBMCP_SCRIPT } from '../webmcp.mjs';
 
 test('Reactor exposes a read-only WebMCP tool with bounded public feed access', async () => {
   const script = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/webmcp.js'), {});
@@ -19,7 +18,7 @@ test('Reactor exposes a read-only WebMCP tool with bounded public feed access', 
       return Response.json({ items: Array.from({ length: 7 }, () => ({ title: 'satire', summary: 'x'.repeat(300), url: 'https://example.test/post' })) });
     },
   };
-  runInNewContext(WEBMCP_SCRIPT, sandbox);
+  runInNewContext(await script.text(), sandbox);
   assert.equal(tools.length, 2);
   const { tool, options } = tools[0];
   const proposal = tools[1].tool;

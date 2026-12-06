@@ -32,7 +32,7 @@ test('shared shell serves local WOFF2 subsets and retains font licenses', async 
 });
 
 test('font consumers no longer request Google Fonts', async () => {
-  for (const path of ['layouts/DigestLayout.astro', 'legacy/home.html', 'legacy/texts.html', 'pages/tv/index.astro', 'styles/lab.css']) {
+  for (const path of ['layouts/DigestLayout.astro', 'legacy/home.html', 'pages/teksty/index.astro', 'styles/texts.css', 'pages/tv/index.astro', 'styles/lab.css']) {
     const source = await readFile(new URL(`../astro/src/${path}`, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /fonts\.(?:googleapis|gstatic)\.com/, path);
   }

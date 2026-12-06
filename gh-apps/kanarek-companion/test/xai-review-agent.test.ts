@@ -73,7 +73,7 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
   const fetcher = (async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     requests.push(body);
-    if (body.tool_choice !== 'none') {
+    if ('tools' in body) {
       return Response.json({
         status: 'completed',
         usage: { input_tokens: 100, output_tokens: 20 },
@@ -98,8 +98,8 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
   assert.equal(requests.length, 6);
   assert.equal(toolsCalled, 5);
   assert.equal(requests[0]?.tool_choice, 'required');
-  assert.equal(requests[requests.length - 1]?.tool_choice, 'none');
-  assert.deepEqual(requests[requests.length - 1]?.tools, []);
+  assert.ok(!('tool_choice' in requests[requests.length - 1]));
+  assert.ok(!('tools' in requests[requests.length - 1]));
   const finalRequest = requests[requests.length - 1] as { text?: { format?: { type?: string } } };
   assert.equal(finalRequest.text?.format?.type, 'json_schema');
   const parsed = JSON.parse((result.payload.choices as Array<{ message: { content: string } }>)[0].message.content);
@@ -112,7 +112,7 @@ test('Grok stops tool execution at budget and still returns a review', async () 
   const fetcher = (async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     requests.push(body);
-    if (body.tool_choice === 'none') {
+    if (!('tools' in body)) {
       return Response.json({ status: 'completed',
         usage: { input_tokens: 40, output_tokens: 20 },
         output: [{ type: 'message', role: 'assistant',
@@ -135,6 +135,6 @@ test('Grok stops tool execution at budget and still returns a review', async () 
   assert.equal(requests.length, 2);
   assert.equal(executed, 0);
   assert.equal(requests[0]?.parallel_tool_calls, false);
-  assert.equal(requests[1]?.tool_choice, 'none');
-  assert.deepEqual(requests[1]?.tools, []);
+  assert.ok(!('tool_choice' in requests[1]));
+  assert.ok(!('tools' in requests[1]));
 });

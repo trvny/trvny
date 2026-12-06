@@ -128,8 +128,8 @@ export async function runGrokAgentSession(
           max_output_tokens: request.max_output_tokens,
           parallel_tool_calls: false,
           input: history,
-          tools: finalize ? [] : TOOL_DEFS,
-          tool_choice: finalize ? 'none' : round === 0 ? 'required' : 'auto',
+          // xAI rejects tool_choice when tools is empty; omit both on the final round.
+          ...(finalize ? {} : { tools: TOOL_DEFS, tool_choice: round === 0 ? 'required' : 'auto' }),
           text: { format: { type: 'json_schema', name: 'kanarek_code_review',
             strict: true, schema: GROK_REVIEW_SCHEMA } },
         }),

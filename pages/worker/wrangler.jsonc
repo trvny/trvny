@@ -4,6 +4,14 @@
   "compatibility_date": "2026-11-16",
   "workers_dev": true,
   "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DIGEST_DB",
+      "database_name": "coczydziennik",
+      "database_id": "61569642-716c-450a-b113-8c333db9ba7b",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "enabled": true,
     "redact_query_string": true,

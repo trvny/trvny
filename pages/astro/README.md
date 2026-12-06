@@ -2,9 +2,9 @@
 
 [![travny pages CI](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml) [![Astro](https://img.shields.io/badge/Astro-BC52EE?logo=astro&logoColor=white&style=flat-square)](https://astro.build/) [![MDX](https://img.shields.io/badge/MDX-F9AC00?logo=mdx&logoColor=white&style=flat-square)](https://mdxjs.com/)
 
-> **Agent entry:** `src/content/digests/YYYY-MM-DD.md` is the only maintained source for each digest; `src/pages/` renders Astro routes.
+> **Agent entry:** New issues: runtime inbox API. Historical issues: `src/content/digests/`. See publishing contract below.
 > **Validate:** `cd pages/astro && npm ci && npm run build` (or `npm run check` for Astro types).
-> **Boundary:** additive output to the existing Worker hub, **one** shared `/teksty/feed.xml`; content-only digest commits can go directly to `main` when permitted.
+> **Boundary:** additive output to the existing Worker hub, **one** shared `/teksty/feed.xml`; no Git commits for new digest content.
 
 Incremental Astro 7 + MDX lab pages under **/lab/** and Markdown CoCzyDziennik issues under **/przeglad/**, both served by Worker `bartek`. Quarto renders remain on the existing pipeline. Astro renders Lab navigation and English `lang`; the compiled Functions router preserves `Content-Language`.
 
@@ -27,47 +27,34 @@ No new Worker, feed pipeline or duplicated source of truth.
 
 ## CoCzyDziennik publishing
 
-This is the maintained publishing contract. Each issue has **one source file** in Astro's `digests` content collection. Astro renders the issue permalink `/przeglad/YYYY-MM-DD/` and the historical `/przeglad/` archive. The published issues remain in the `/przeglad/` archive with dated permalinks. The shared Functions router includes digest issues in the shared `/teksty/feed.xml` Atom feed alongside articles and Reactor entries, subject to its 100 most recently updated entries. On the hub home, only the newest digest and newest Shitpost appear: the CoCzyDziennik label links to `/przeglad/`, the issue title to its dated permalink, and the P500 header to `/teksty/`. The `/teksty/` directory pre-renders the latest published digest from the same collection, with separate archive and title links; no repeated issue list. Featured articles remain pinned separately.
+New issues: D1 `coczydziennik`, one record per submission, atomic status change.
+No content commits, PR, build or second feed. Existing Astro issues: immutable
+historical sources; original paths and Atom IDs retained. Never add duplicate dates.
+Never add digests to site/teksty/posts.json. One latest issue on home and Teksty;
+featured articles remain pinned in posts.json. Static dates are frozen at cutover;
+new dates enter only via D1. Historical files are not a publishing path.
 
-The primary digest reader is `/przeglad/`, and the shared subscription surface remains `/teksty/feed.xml`. The archive is not a parallel feed. Never duplicate issues in `posts.json`, build a second digest syndication feed, or add a separate publishing pipeline.
+### Send
 
-Add one UTF-8 Markdown file per public issue under `src/content/digests/`, named `YYYY-MM-DD.md`:
+Canonical public contract: [agent guide](public/przeglad/llms.txt),
+[OpenAPI 3.1](public/przeglad/openapi.json). Live endpoints:
+[guide](https://bartek.lol/przeglad/llms.txt),
+[OpenAPI](https://bartek.lol/przeglad/openapi.json).
 
-```md
----
-title: "CoCzyDziennik — 2026-01-01"
-description: "A short, accurate summary of this issue."
-date: 2026-01-01
-draft: false
----
+### One-time deployment
 
-## News
+Existing Worker `bartek`, binding `DIGEST_DB`. Apply all SQL migrations in
+`pages/worker/migrations/` before deployment.
+Set distinct high-entropy Worker secrets `DIGEST_PUBLISH_TOKEN` (owner) and
+`DIGEST_SUBMIT_TOKEN` (optional guest, moderation only). Never put secrets in
+content, repo, URL or model prompt. API fails closed without owner token.
+No anonymous submissions. Rotate tokens independently. One active submission per date; reject it before submitting different content.
 
-A verified summary with a [direct source](https://example.com/).
-```
+Verify permalink, archive, JSON/Markdown, latest home and Teksty card, shared
+Atom feed (latest 100 by update). No per-issue sitemap entries. Preserve
+historical Astro source files and shared feed. Code/schema changes retain PR gates.
 
-Use real, stable HTTP(S) source links, not ChatGPT citation tokens, chat UI components or raw HTML. Only publish material intended for a public audience: omit private preferences, personal search criteria and account-specific details. Verify dates and time-limited offers; never present stale offers as current. Do not publish unverified claims.
-
-Required frontmatter: `title`, `description`, `date`. `draft` is optional, defaults to `false`, and should be set explicitly for editorial clarity. Set `draft: true` to exclude an issue from the archive, generated routes, unified directory and Atom feed. On a substantive revision, set or advance optional `updated: 2026-01-01T12:00:00Z` (real ISO timestamp) so Atom subscribers detect the change; otherwise the original `date` supplies the update timestamp. Update the file for an existing date rather than creating a duplicate.
-
-After the digest reaches `main` and Workers Builds deploys, verify its permalink and listing under `/przeglad/`; verify the `/teksty/feed.xml` entry only when the issue falls within the feed's 100 newest items by update time. Verify the homepage displays only the latest issue and Shitpost, with separate archive and title links. `/teksty/` retains its articles and latest Reactor entry; verify exactly one latest digest card with separate archive and title links. The hub build copies `dist/przeglad/` additively; old article URLs and Atom IDs remain unchanged.
-
-Featured articles are selected with `featured: true` in `site/teksty/posts.json`. That JSON is the legacy-article catalog, **not** the complete list of publications. Do not maintain duplicate indexes of digest issues by hand.
-
-### Publish a digest
-
-Content-only additions or revisions: GPTomek `commit_files` directly to
-`main`, one digest Markdown file, guarded by the live main SHA. Use the
-existing native Workers Builds trigger. Verify the public permalink and shared
-directory/feed after deployment; an accepted commit is not publication proof.
-
-No PR, external code review or pre-merge CI for ordinary digest content when
-branch protection permits. Existing CI on main stays enabled. Site code,
-schema, workflow and infrastructure changes retain normal PR checks/reviews.
-If branch protection requires a PR, follow the normal PR gate; never
-weaken protection. Roll back via the last verified Worker version if needed.
-
-### Visual magazine (optional frontmatter)
+### Historical magazine format
 
 Keep one Markdown file. Add structured data; Astro owns rendering. Legacy issues
 without `magazine` remain unchanged. Supported media: verified HTTPS images,
@@ -162,4 +149,4 @@ References: [YouTube](https://developers.google.com/youtube/player_parameters),
 [TikTok](https://developers.tiktok.com/docs/en/embed-player),
 [Spotify](https://developer.spotify.com/documentation/embeds/tutorials/creating-an-embed).
 
-One Markdown commit per edition; no per-issue code, CSS, workflow or feed changes.
+Historical sources only. New issues: API, no per-issue Git changes.

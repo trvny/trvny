@@ -33,14 +33,14 @@ node --test tests/*.test.mjs
 ## Static routing
 
 `site/_routes.json`: bypass Functions for known static runtime assets and data.
-Build-time shell: Kraina, Universe, Token Worldcup, effort matrix,
+Build-time shell: Token Worldcup, effort matrix,
 Papagenerator, TV and badges catalogue. `scripts/build-static-shell.mjs`
 uses shared `functions/_shared/page-shell.js`, writes navigation, SEO and
 static `_headers`; exact document aliases bypass Functions.
 Run `sh build.sh` before serving `site/` locally; generated shell and route
 headers are build output. CI rejects committed shell markers in tracked HTML.
 The canonical About page lives at `/about/` (privacy at `#privacy`); old Lab About and privacy routes redirect.
-Lab, digest layouts, radio information and Grass Mud Horse render the shared
+Lab, digest layouts, radio information, Grass Mud Horse, Kraina and Universe render the shared
 shell in Astro. Middleware negotiates Markdown, sets headers and preserves
 aliases. Explicit Polish article GETs still select the Polish language and radio input;
 no runtime shell injection for these layouts. Generated Markdown: Lab, About, tokenizer, digest archive and

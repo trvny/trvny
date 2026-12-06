@@ -11,12 +11,16 @@ export const STATIC_PAGES = [
     "path": "/teksty/githubowa-kraina/",
     "page": "githubowa-kraina",
     "lang": "pl",
-    "markdown": "/teksty/githubowa-kraina/index.md"
+    "markdown": "/teksty/githubowa-kraina/index.md",
+    "source": "astro/dist/teksty/githubowa-kraina/index.html",
+    "nativeShell": true
   },
   {
     "file": "teksty/githubowa-kraina/universe.html",
     "path": "/teksty/githubowa-kraina/universe",
-    "lang": "en"
+    "lang": "en",
+    "source": "astro/dist/teksty/githubowa-kraina/universe/index.html",
+    "nativeShell": true
   },
   {
     "file": "teksty/token-worldcup/index.html",

@@ -189,6 +189,40 @@ test('notifications get 202 and never run tools', async () => {
       params: { name: 'comment', arguments: { owner: 'trvny', repo: 'trvny', number: 1, body: 'x' }, _meta: meta() },
     }),
   });
+  const realFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = (async () => {
+    upstreamCalls += 1;
+    return new Response('{}');
+  }) as typeof fetch;
+  try {
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 202);
+    assert.equal(await response.text(), '');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(upstreamCalls, 0);
+});
+
+test('modern notifications skip header validation and get 202', async () => {
+  const request = new Request('https://claudiusz-mcp.test/mcp', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'MCP-Protocol-Version': VERSION, 'Mcp-Method': 'other' },
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { _meta: meta() } }),
+  });
+  assert.equal((await worker.fetch(request, env)).status, 202);
+});
+
+test('legacy version in _meta stays legacy when the header agrees', async () => {
+  const request = new Request('https://claudiusz-mcp.test/mcp', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'MCP-Protocol-Version': '2025-11-25' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: meta('2025-11-25') } }),
+  });
   const response = await worker.fetch(request, env);
-  assert.equal(response.status, 202);
+  assert.equal(response.status, 200);
+  const { result } = (await response.json()) as Body;
+  assert.ok(!('resultType' in result));
+  assert.equal(response.headers.get('MCP-Protocol-Version'), null);
 });

@@ -329,7 +329,9 @@ export default {
     const rpc = payload as RpcRequest;
     const modern = isModernRequest(request, rpc, PROTOCOL_VERSIONS);
     const versionHeader: Record<string, string> = modern ? { 'MCP-Protocol-Version': MODERN_MCP_VERSION } : {};
-    if (modern) {
+    // 2026-07-28 defines no header requirements for notification POSTs; they
+    // only ever get 202 (handleRpc never dispatches without an id).
+    if (modern && rpc.id !== undefined) {
       const invalid = modernRequestError(request, rpc, [MODERN_MCP_VERSION], SUPPORTED_VERSIONS);
       if (invalid) {
         const { status, code, message, data } = invalid;

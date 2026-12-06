@@ -1,5 +1,5 @@
 ---
-import { radioPanel } from '../lib/radio-panel.mjs';
+import RadioPanel from './RadioPanel.astro';
 ---
 <details class="hub-radio-dock" data-radio-dock lang="en">
   <summary>
@@ -9,5 +9,5 @@ import { radioPanel } from '../lib/radio-panel.mjs';
     </svg>
     Radio
   </summary>
-  <Fragment set:html={radioPanel} />
+  <RadioPanel />
 </details>

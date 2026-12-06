@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { gremlinMcpManifest, handleGremlinMcp } from '../src/mcp-runtime.ts';
+import { entries, files } from '../.cache/mcp-skills.ts';
 
 const ORIGIN = 'https://gremlin.internal';
 
-test('Gremlin assembles and dispatches its authenticated MCP surface', async () => {
+test('Gremlin assembles and dispatches its authenticated MCP surface', async (t) => {
   let operatorCalls = 0;
   let feedseekCalls = 0;
   const fetcher: typeof fetch = async (input, init) => {
@@ -35,20 +36,20 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
     return Response.json({ ok: true });
   };
 
-  async function rpc(method: string, params: object = {}) {
+  async function rpc(method: string, params: object = {}, version = '2026-07-28') {
     const response = await handleGremlinMcp(new Request(ORIGIN + '/mcp', {
       method: 'POST',
       headers: {
         authorization: 'Bearer mock-gremlin-token',
         'content-type': 'application/json',
-        'mcp-protocol-version': '2026-07-28',
+        'mcp-protocol-version': version,
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }), { FEEDSEEK_SERVICE: { fetch: fetcher } } as never, invoke, fetcher);
     assert.ok(response);
     assert.equal(response.status, 200);
     return await response.json() as {
-      result?: { instructions?: string; serverInfo?: { name: string; icons?: unknown }; _meta?: { 'io.modelcontextprotocol/serverInfo'?: { icons?: unknown } }; tools?: Array<{ name: string }>; isError?: boolean };
+      result?: { capabilities?: { extensions?: Record<string, unknown> }; skills?: unknown; skill?: unknown; contents?: unknown; instructions?: string; serverInfo?: { name: string; icons?: unknown }; _meta?: { 'io.modelcontextprotocol/serverInfo'?: { icons?: unknown } }; tools?: Array<{ name: string }>; isError?: boolean };
       error?: { code: number };
     };
   }
@@ -59,11 +60,32 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async () 
   assert.deepEqual(initialize.result?.serverInfo?.icons, icons);
   const discovery = await rpc('server/discover');
   assert.deepEqual(discovery.result?._meta?.['io.modelcontextprotocol/serverInfo']?.icons, icons);
-  assert.equal(initialize.result?.instructions, 'Guarded GPTomek workflows and Feedseek. Use direct provider apps for ordinary calls.');
+  assert.match(initialize.result?.instructions ?? '', /gremlin_skill/);
+  assert.deepEqual(discovery.result?.capabilities?.extensions, { 'io.modelcontextprotocol/skills': {} });
+  assert.deepEqual(initialize.result?.capabilities?.extensions, { 'io.modelcontextprotocol/skills': {} });
 
   const listed = await rpc('tools/list');
   assert.deepEqual(listed.result?.tools?.map((tool) => tool.name).sort(), gremlinMcpManifest(ORIGIN).toolNames);
-  assert.equal(listed.result?.tools?.length, 21);
+  assert.equal(listed.result?.tools?.length, 22);
+  const toolBytes = Buffer.byteLength(JSON.stringify(listed.result?.tools));
+  t.diagnostic(`Gremlin tools/list: ${toolBytes} bytes`);
+  assert.ok(listed.result?.tools?.some(tool => tool.name === 'gremlin_skill'));
+  const skillUri = 'skill://gremlin/SKILL.md';
+  const native = await rpc('skills/list');
+  const legacyResource = await rpc('resources/read', { uri: skillUri }, '2025-11-25');
+  assert.ok(legacyResource.result && !Object.hasOwn(legacyResource.result, 'resultType'));
+  assert.ok(legacyResource.result && !Object.hasOwn(legacyResource.result, 'ttlMs'));
+  assert.ok(Object.hasOwn(native.result ?? {}, 'resultType'));
+  const legacySkill = await rpc('skills/get', { uri: skillUri }, '2025-11-25');
+  assert.ok(Object.hasOwn(legacySkill.result ?? {}, 'resultType'));
+  assert.deepEqual(native.result?.skills, entries);
+  assert.deepEqual((await rpc('skills/get', { uri: skillUri })).result?.skill, entries[0]);
+  const primary = files.find(file => file.uri === skillUri);
+  assert.ok(primary);
+  assert.deepEqual((await rpc('resources/read', { uri: skillUri })).result?.contents, [primary]);
+  assert.deepEqual(legacyResource.result?.contents, [primary]);
+  assert.equal((await rpc('tools/call', { name: 'gremlin_skill', arguments: { uri: skillUri } })).result?.isError, false);
+  assert.equal((await rpc('resources/read', { uri: 'file:///etc/passwd' })).error?.code, -32602);
 
   assert.equal((await rpc('tools/call', { name: 'getOperatorCapabilities' })).result?.isError, false);
   assert.equal((await rpc('tools/call', { name: 'feedseek_recent', arguments: { limit: 1 } })).result?.isError, false);

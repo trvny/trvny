@@ -1,6 +1,8 @@
 import { authorizeOperator } from '../action-auth.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 import { isObject, type JsonObject } from '../tools/common.ts';
+import { InvalidToolArgumentsError, type McpSurface } from '../../../core/mcp-skills.ts';
+export { InvalidToolArgumentsError, type McpSurface } from '../../../core/mcp-skills.ts';
 
 export const MCP_PATH = '/mcp';
 export const MCP_PROTOCOL_VERSION = '2026-07-28';
@@ -15,17 +17,6 @@ interface RpcRequest {
   method?: unknown;
   params?: unknown;
 }
-
-export interface McpSurface {
-  serverInfo: JsonObject;
-  instructions: string;
-  serializeBatchToolCalls?: boolean;
-  tools(): JsonObject[];
-  hasTool(name: string): boolean;
-  callTool(name: string, args: unknown): Promise<JsonObject>;
-}
-
-export class InvalidToolArgumentsError extends Error {}
 
 function id(value: unknown): RpcId {
   return typeof value === 'string' || typeof value === 'number' || value === null ? value : null;
@@ -77,16 +68,21 @@ function complete(version: string, result: JsonObject): JsonObject {
   return isCurrent(version) ? { resultType: 'complete', ...result } : result;
 }
 
+function capabilities(surface: McpSurface): JsonObject {
+  return { tools: { listChanged: false }, ...(surface.skills ? { resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } } : {}) };
+}
+
 function discoverResult(surface: McpSurface): JsonObject {
   return {
     resultType: 'complete',
     supportedVersions: [MCP_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
-    capabilities: { tools: { listChanged: false } },
+    capabilities: capabilities(surface),
     _meta: {
       'io.modelcontextprotocol/serverInfo': surface.serverInfo,
     },
     ttlMs: 300_000,
     cacheScope: 'private',
+    ...(surface.skills ? { instructions: surface.instructions } : {}),
   };
 }
 
@@ -94,7 +90,7 @@ function initializeResult(version: string, surface: McpSurface): JsonObject {
   const negotiated = version === LEGACY_PROTOCOL_VERSION ? version : MCP_PROTOCOL_VERSION;
   return {
     protocolVersion: negotiated,
-    capabilities: { tools: { listChanged: false } },
+    capabilities: capabilities(surface),
     serverInfo: surface.serverInfo,
     instructions: surface.instructions,
   };
@@ -114,6 +110,10 @@ function mirroredHeaderMismatch(request: Request, rpc: RpcRequest): string | nul
   if (rpc.method === 'tools/call' && isObject(rpc.params) && typeof rpc.params.name === 'string') {
     const name = request.headers.get('mcp-name');
     if (name && name !== rpc.params.name) return 'mcp_name_header_mismatch';
+  }
+  if (rpc.method === 'resources/read' && isObject(rpc.params)) {
+    const name = request.headers.get('mcp-name');
+    if (name && name !== rpc.params.uri) return 'mcp_name_header_mismatch';
   }
   return null;
 }
@@ -162,8 +162,21 @@ async function handleRpc(
         return rpcError(requestId, -32603, 'Internal error');
       }
     }
-    default:
+    default: {
+      const skill = surface.skills?.rpc(rpc.method, rpc.params);
+      if (skill) {
+        // Native skill methods retain the extension contract; legacy resource methods use legacy fields.
+        if (!isCurrent(version) && rpc.method.startsWith('resources/') && isObject(skill.result)) {
+          const result = { ...skill.result };
+          delete result.resultType;
+          delete result.ttlMs;
+          delete result.cacheScope;
+          return rpcResult(requestId, result);
+        }
+        return { jsonrpc: '2.0', id: requestId, ...skill };
+      }
       return rpcError(requestId, -32601, 'Method not found');
+    }
   }
 }
 

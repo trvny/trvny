@@ -13,6 +13,12 @@ import {
   type SpecialistToolName,
 } from 'kanarek-companion/runtime';
 import { operatorSurface, operatorToolNames } from './operator-mcp-surface.ts';
+import { entries, files } from '../.cache/mcp-skills.ts';
+import { withMcpSkills } from '../../core/mcp-skills.ts';
+
+const SKILL_TOOL = 'gremlin_skill';
+const INSTRUCTIONS = 'Guarded GPTomek workflows and Feedseek. Load gremlin skill; fallback: gremlin_skill. Use direct provider apps for ordinary calls.';
+
 
 // Gremlin owns the plugin's 18 high-value operators. The legacy Custom GPT
 // keeps its separately curated, broader Action surface.
@@ -53,8 +59,13 @@ function gremlinOperatorOpenApi(origin: string): JsonObject {
   );
 }
 
+function manifestForOpenApi(openApi: JsonObject): JsonObject {
+  const manifest = scopedMcpManifest(operatorToolNames(openApi), GREMLIN_SPECIALIST_TOOL_NAMES);
+  return { ...manifest, toolNames: [...manifest.toolNames as string[], SKILL_TOOL].sort(), skillToolNames: [SKILL_TOOL] };
+}
+
 export function gremlinMcpManifest(origin: string): JsonObject {
-  return scopedMcpManifest(operatorToolNames(gremlinOperatorOpenApi(origin)), GREMLIN_SPECIALIST_TOOL_NAMES);
+  return manifestForOpenApi(gremlinOperatorOpenApi(origin));
 }
 
 export async function gremlinGatewayManifest(
@@ -65,7 +76,7 @@ export async function gremlinGatewayManifest(
   return {
     ...await gatewayManifest(openApi, metadata),
     service: 'gremlin',
-    mcp: scopedMcpManifest(operatorToolNames(openApi), GREMLIN_SPECIALIST_TOOL_NAMES),
+    mcp: manifestForOpenApi(openApi),
   };
 }
 
@@ -79,7 +90,7 @@ export function handleGremlinMcp(
   const surface = combineMcpSurfaces(
     operatorSurface(request, document, invoke),
     selectedSpecialistSurface(env, fetcher, GREMLIN_SPECIALIST_TOOL_NAMES),
-    'Guarded GPTomek workflows and Feedseek. Use direct provider apps for ordinary calls.',
+    INSTRUCTIONS,
   );
-  return handleMcp(request, githubGateway(request, env, fetcher), surface);
+  return handleMcp(request, githubGateway(request, env, fetcher), withMcpSkills(surface, SKILL_TOOL, entries, files));
 }

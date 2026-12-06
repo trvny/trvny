@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gremlin",
   "main": "src/entry.ts",
+  "build": { "command": "npm run build:skills", "watch_dir": ["plugin/skills", "../core/build-mcp-skills.mjs"] },
   "compatibility_date": "2026-10-31",
   "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,

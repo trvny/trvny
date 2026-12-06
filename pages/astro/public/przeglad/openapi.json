@@ -1,0 +1,670 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CoCzyDziennik publishing API",
+    "version": "1.0.0",
+    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. One active submission per issue date; reject pending before resubmitting different content. External images become links."
+  },
+  "servers": [
+    {
+      "url": "https://bartek.lol"
+    }
+  ],
+  "paths": {
+    "/api/przeglad/submissions": {
+      "post": {
+        "operationId": "submitDigest",
+        "description": "Submit an issue for moderation. Does not publish.",
+        "security": [
+          {
+            "guestToken": []
+          },
+          {
+            "ownerToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Issue"
+              },
+              "example": {
+                "date": "2026-12-06",
+                "title": "CoCzyDziennik",
+                "description": "Issue summary",
+                "markdown": "## News\n\nVerified facts and [source](https://example.com/)."
+              }
+            },
+            "text/markdown": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope"
+              },
+              "example": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submission receipt; identical retry returns the existing receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Submission receipt; identical retry returns the existing receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listPendingDigests",
+        "description": "List up to 100 pending submissions; owner only.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/przeglad/publish": {
+      "post": {
+        "operationId": "publishDigest",
+        "description": "Publish immediately. Owner only. One published issue per date; no overwrite.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Issue"
+              },
+              "example": {
+                "date": "2026-12-06",
+                "title": "CoCzyDziennik",
+                "description": "Issue summary",
+                "markdown": "## News\n\nVerified facts and [source](https://example.com/)."
+              }
+            },
+            "text/markdown": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope"
+              },
+              "example": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submission receipt; identical retry returns the existing receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Submission receipt; identical retry returns the existing receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/przeglad/submissions/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getDigestSubmission",
+        "description": "Read a submission including Markdown; owner only.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/przeglad/submissions/{id}/approve": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "approveDigestSubmission",
+        "description": "Publish a pending submission. Owner only. No request body.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/przeglad/submissions/{id}/reject": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "rejectDigestSubmission",
+        "description": "Reject a pending submission. Owner only. No request body.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/przeglad/index.json": {
+      "get": {
+        "operationId": "listPublishedDigests",
+        "description": "Public index of published issues, historical and runtime.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Published index.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicIssue"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ownerToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Owner token: publish, submit and moderate."
+      },
+      "guestToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Guest token: submit for moderation only."
+      }
+    },
+    "schemas": {
+      "Issue": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "title",
+          "description",
+          "markdown"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "markdown": {
+            "type": "string",
+            "minLength": 1,
+            "description": "UTF-8 Markdown; at most 102400 bytes. Raw HTML not executed. External images become links."
+          }
+        }
+      },
+      "Envelope": {
+        "type": "string",
+        "description": "Line 1 coczydziennik-v1; line 2 JSON object with date, title, description; line 3 ---; remainder Markdown. LF or CRLF."
+      },
+      "Receipt": {
+        "type": "object",
+        "required": [
+          "ok",
+          "id",
+          "date",
+          "status"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "published",
+              "rejected"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Present only when published."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Submission": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "title",
+          "description",
+          "status",
+          "created_at",
+          "updated_at",
+          "published_at",
+          "topics"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "published",
+              "rejected"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "topics": {
+            "type": "string",
+            "description": "JSON-encoded array of topic IDs."
+          }
+        }
+      },
+      "PendingList": {
+        "type": "object",
+        "required": [
+          "ok",
+          "submissions"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "submissions": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Submission"
+            }
+          }
+        }
+      },
+      "SubmissionDetail": {
+        "type": "object",
+        "required": [
+          "ok",
+          "submission"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "submission": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Submission"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "markdown"
+                ],
+                "properties": {
+                  "markdown": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "UTF-8 Markdown; at most 102400 bytes. Raw HTML not executed."
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "PublicIssue": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "title",
+          "description",
+          "updated"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "date"
+          },
+          "date": {
+            "type": "string",
+            "description": "Issue date (historical entries may use ISO timestamp)."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "runtime": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Invalid body, metadata or content type.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Missing or insufficient bearer token.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Date conflict, full inbox or incompatible submission status.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "Request exceeds 128 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "Publishing unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Submission not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

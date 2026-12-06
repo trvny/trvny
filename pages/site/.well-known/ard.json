@@ -186,6 +186,21 @@
         "Find searchable articles and daily editions on TRAVNY",
         "List public pages included in the hub search index"
       ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:api:coczydziennik",
+      "displayName": "CoCzyDziennik publishing API",
+      "type": "application/json",
+      "url": "https://bartek.lol/przeglad/openapi.json",
+      "description": "OpenAPI 3.1 contract for authenticated digest submission, publishing and moderation. Public schema; writes require scoped bearer tokens.",
+      "capabilities": [
+        "publication-submission",
+        "publication-moderation"
+      ],
+      "representativeQueries": [
+        "Submit a CoCzyDziennik issue for moderation",
+        "Find the HTTP publishing contract without MCP"
+      ]
     }
   ]
 }

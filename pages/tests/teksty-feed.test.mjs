@@ -69,7 +69,7 @@ test("merged Atom feed escapes source content and keeps stable original links", 
     assert.doesNotMatch(xml, /<category term="Komentarz"\/>/);
     assert.doesNotMatch(xml, /Shitpost Reactor|<category term="Shitpost"/u);
     assert.match(xml, /First post &amp; &lt;payload&gt;/);
-    assert.match(xml, /Slang &lt;censored&gt;/);
+    assert.match(xml, /Slang &amp;lt;censored&amp;gt;/);
     assert.match(xml, /<entry xml:lang="en">/);
     assert.match(xml, /<entry xml:lang="ja">/);
     // Atom IDs immutable across hostname migration; links move.

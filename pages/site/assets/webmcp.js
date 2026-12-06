@@ -106,6 +106,7 @@
         { name: "TRAVNY Radio guide", url: base + "/radio/index.md" },
         { name: "TRAVNY Radio now playing", url: base + "/api/radio-station?station=travny" },
         { name: "Publications", url: base + "/teksty/feed.xml" },
+        { name: "CoCzyDziennik publishing guide", url: base + "/przeglad/llms.txt" },
         { name: "Project atlas", url: base + "/teksty/githubowa-kraina/atlas.json" },
         { name: "Infrastructure snapshot", url: base + infrastructurePath },
         { name: "Sitemap", url: base + "/sitemap.xml" },
@@ -342,7 +343,40 @@
     },
   };
 
-  for (const definition of [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch]) {
+  const prepareDigest = {
+    name: "prepare_coczydziennik_submission",
+    title: "Prepare CoCzyDziennik issue",
+    description: "Fill the inbox form with a digest envelope. Does not publish or request credentials.",
+    inputSchema: { type: "object", properties: { envelope: { type: "string", maxLength: 131072 } }, required: ["envelope"], additionalProperties: false },
+    annotations: { readOnlyHint: false },
+    execute(input = {}) {
+      const envelope = input?.envelope;
+      const encoder = new TextEncoder();
+      const parts = typeof envelope === "string" && /^coczydziennik-v1\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(envelope);
+      if (!parts || encoder.encode(envelope).length > 131072 || !parts[2].trim() || encoder.encode(parts[2]).length > 102400) {
+        return { ok: false, error: "Invalid digest envelope." };
+      }
+      try {
+        const meta = JSON.parse(parts[1]);
+        const date = typeof meta?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(meta.date)
+          ? new Date(meta.date + "T00:00:00Z") : null;
+        if (!meta || Object.keys(meta).length !== 3 || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== meta.date
+          || !["title", "description"].every((key, index) => typeof meta[key] === "string" && meta[key].trim()
+            && [...meta[key]].length <= [160, 500][index]
+            && ![...meta[key]].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
+          return { ok: false, error: "Invalid digest metadata." };
+        }
+      } catch {
+        return { ok: false, error: "Invalid digest metadata." };
+      }
+      const field = document.getElementById?.("digest-envelope");
+      if (!field) return { ok: false, error: "Open /przeglad/inbox/ first." };
+      field.value = envelope;
+      return { ok: true, status: "Prepared. Review and submit manually." };
+    },
+  };
+  const definitions = [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch, prepareDigest];
+  for (const definition of definitions) {
     try {
       Promise.resolve(context.registerTool(definition, { signal: lifecycle.signal }))
         .catch((error) => console.warn("TRAVNY WebMCP registration failed", error));

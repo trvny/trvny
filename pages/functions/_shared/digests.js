@@ -1,11 +1,14 @@
 export async function getDigestPosts(context) {
+  let staticItems = [];
   try {
     const url = new URL('/przeglad/index.json', context.request.url);
     const response = await context.env.ASSETS.fetch(url.toString());
-    if (!response.ok) return [];
-    const items = await response.json();
-    if (!Array.isArray(items)) return [];
-    return items.filter((item) =>
+    if (response.ok) {
+      const items = await response.json();
+      if (Array.isArray(items)) staticItems = items;
+    }
+  } catch { console.warn("digest_index_unavailable"); }
+  const staticPosts = staticItems.filter((item) =>
       item && /^\d{4}-\d{2}-\d{2}$/.test(item.id)
       && typeof item.title === 'string' && item.title.trim()
       && typeof item.description === 'string' && item.description.trim()
@@ -22,9 +25,27 @@ export async function getDigestPosts(context) {
       lang: 'pl',
       digest: true,
     }));
-  } catch {
-    return [];
-  }
+  let runtimePosts = [];
+  try {
+    if (context.env?.DIGEST_DB?.prepare) {
+      const { listPublishedIssues } = await import('./digest-runtime.js');
+      runtimePosts = (await listPublishedIssues(context.env)).map((issue) => ({
+        slug: issue.id,
+        title: issue.title,
+        summary: issue.description,
+        date: issue.date,
+        runtime: true,
+        updated: new Date(issue.updated || issue.published_at).toISOString(),
+        kind: 'PRZEGLĄD',
+        tags: ['CoCzyDziennik'],
+        lang: 'pl',
+        digest: true,
+      }));
+    }
+  } catch { console.warn("digest_runtime_unavailable"); }
+  const byDate = new Map(staticPosts.map(post => [post.slug, post]));
+  for (const post of runtimePosts) if (!byDate.has(post.slug)) byDate.set(post.slug, post);
+  return [...byDate.values()];
 }
 
 export function publicationPath(post) {

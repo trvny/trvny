@@ -1,0 +1,44 @@
+# CoCzyDziennik
+
+> TRAVNY public digest. Direct HTTP publishing. No SDK, GitHub, plugin or MCP required.
+
+- [OpenAPI 3.1](https://bartek.lol/przeglad/openapi.json)
+- [Inbox and moderation](https://bartek.lol/przeglad/inbox/)
+- [Published index](https://bartek.lol/przeglad/index.json)
+- [Archive](https://bartek.lol/przeglad/) · [Markdown](https://bartek.lol/przeglad/index.md)
+- [Shared Atom feed](https://bartek.lol/teksty/feed.xml)
+
+## Send an issue
+
+POST https://bartek.lol/api/przeglad/submissions — guest or owner token; pending review.
+POST https://bartek.lol/api/przeglad/publish — owner token only; immediate publication.
+Header: Authorization: Bearer <token>. Obtain the appropriate token from the operator. Never include credentials in issue content, URLs or chat logs.
+Content-Type: text/markdown (or text/plain). UTF-8. LF or CRLF.
+
+```text
+coczydziennik-v1
+{"date":"2026-12-06","title":"CoCzyDziennik","description":"Issue summary"}
+---
+## News
+
+Verified facts and [source](https://example.com/).
+```
+
+```sh
+curl -sS --fail-with-body https://bartek.lol/api/przeglad/submissions \
+  -H "Authorization: Bearer $DIGEST_SUBMIT_TOKEN" \
+  -H "Content-Type: text/markdown" --data-binary @issue.md
+```
+
+JSON alternative: Content-Type application/json; object with date, title, description, markdown. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Markdown nonblank, max 100 KiB UTF-8; request max 128 KiB. Safe GFM; standalone external images become source links; linked images retain the outer link. No executable HTML, MDX or magazine frontmatter. Direct verified source URLs, no chat citation markers. Public material only.
+
+## Result
+
+201 accepted; 200 existing receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input (including Markdown over 100 KiB); 401 token missing/insufficient; 409 conflict or inbox full; 413 request body over 128 KiB; 503 unavailable. One active submission per date; reject pending before submitting different content. No overwrite. Identical retries return an existing receipt when compatible.
+
+## Owner moderation
+
+GET /api/przeglad/submissions — pending list (max 100).
+GET /api/przeglad/submissions/{id} — full submission.
+POST /api/przeglad/submissions/{id}/approve or /reject — no body.
+Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; manual confirmation and token required.

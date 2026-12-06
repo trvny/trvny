@@ -16,6 +16,9 @@ export function assetsConfig(base, routes) {
     compatibility_date: base.compatibility_date > '2026-11-18' ? base.compatibility_date : '2026-11-18',
     compatibility_flags: [...new Set([...(base.compatibility_flags ?? []), 'nodejs_compat'])],
     services,
+    ...(base.d1_databases ? { d1_databases: base.d1_databases.map(binding => ({
+      ...binding, ...(binding.migrations_dir ? { migrations_dir: '../' + binding.migrations_dir } : {}),
+    })) } : {}),
     assets: {
       directory: '../../site',
       binding: 'ASSETS',

@@ -1,0 +1,103 @@
+---
+import DigestLayout from '../../layouts/DigestLayout.astro';
+---
+<DigestLayout title="CoCzyDziennik Inbox" description="Submit and moderate digest issues." noindex>
+  <h1>CoCzyDziennik Inbox</h1>
+  <p class="lede">Paste an issue. Submit for review or publish with the owner token.</p>
+  <p><a href="/przeglad/llms.txt">Agent guide</a> · <a href="/przeglad/openapi.json">OpenAPI</a></p>
+  <section class="inbox">
+    <label for="digest-token">Access token</label>
+    <input id="digest-token" type="password" autocomplete="off" spellcheck="false" />
+    <label for="digest-envelope">Issue envelope</label>
+    <textarea id="digest-envelope" rows="16" spellcheck="false" placeholder={'coczydziennik-v1\n{"date":"YYYY-MM-DD","title":"CoCzyDziennik","description":"Summary"}\n---\n## News\n...'}></textarea>
+    <div class="actions">
+      <button type="button" id="digest-submit">Submit for review</button>
+      <button type="button" id="digest-publish">Publish now</button>
+      <button type="button" id="digest-list">Moderation inbox</button>
+    </div>
+    <p id="digest-result" role="status" aria-live="polite"></p>
+    <div id="digest-pending"></div>
+  </section>
+</DigestLayout>
+<script>
+function initInbox() {
+  const token = document.querySelector<HTMLInputElement>('#digest-token')!;
+  const envelope = document.querySelector<HTMLTextAreaElement>('#digest-envelope')!;
+  const result = document.querySelector<HTMLElement>('#digest-result')!;
+  const pending = document.querySelector<HTMLElement>('#digest-pending')!;
+  if (!token || token.dataset.bound) return;
+  token.dataset.bound = '1';
+  let busy = false;
+  async function api(path: string, method = 'GET', body?: string) {
+    if (!token.value.trim()) throw new Error('Access token required.');
+    const response = await fetch('/api/przeglad/' + path, {
+      method, headers: { authorization: 'Bearer ' + token.value.trim(), ...(body ? {'content-type': 'text/markdown'} : {}) },
+      body, cache: 'no-store', redirect: 'error',
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Request failed.');
+    return data;
+  }
+  async function run(task: () => Promise<void>) {
+    if (busy) { result.textContent = 'Wait for the current request.'; return; }
+    busy = true;
+    result.textContent = 'Working…';
+    try { await task(); } catch (error) { result.textContent = error instanceof Error ? error.message : 'Request failed.'; }
+    finally { busy = false; }
+  }
+  async function send(path: string) {
+    const data = await api(path, 'POST', envelope.value);
+    result.textContent = data.status + ' · ' + (data.url || data.id);
+  }
+  async function list() {
+    const data = await api('submissions');
+    pending.replaceChildren();
+    for (const item of data.submissions) {
+      const row = document.createElement('article');
+      const heading = document.createElement('h2');
+      heading.textContent = item.date + ' · ' + item.title;
+      row.append(heading);
+      const view = document.createElement('button');
+      view.textContent = 'Review';
+      view.addEventListener('click', () => void run(async () => {
+        const { submission } = await api('submissions/' + item.id);
+        const preview = document.createElement('pre');
+        preview.textContent = submission.description + '\n\n' + submission.markdown;
+        row.append(preview);
+        view.disabled = true;
+        for (const action of ['approve', 'reject']) {
+          const button = document.createElement('button');
+          button.textContent = action;
+          button.addEventListener('click', () => {
+            if (!window.confirm(action + ' ' + submission.date + '?')) return;
+            void run(async () => {
+            await api('submissions/' + item.id + '/' + action, 'POST');
+            await list();
+            });
+          });
+          row.append(button);
+        }
+        result.textContent = 'Review loaded.';
+      }));
+      row.append(view);
+      pending.append(row);
+    }
+    result.textContent = data.submissions.length + ' pending';
+  }
+  document.querySelector('#digest-submit')!.addEventListener('click', () => void run(() => send('submissions')));
+  document.querySelector('#digest-publish')!.addEventListener('click', () => {
+    if (window.confirm('Publish this issue immediately?')) void run(() => send('publish'));
+  });
+  document.querySelector('#digest-list')!.addEventListener('click', () => void run(list));
+}
+initInbox();
+document.addEventListener('astro:page-load', initInbox);
+</script>
+<style>
+  .inbox{max-width:840px;display:grid;gap:12px;font:16px/1.5 system-ui,sans-serif}
+  input,textarea,button,:global(#digest-pending button){font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--cyan);border-radius:6px;padding:12px}
+  textarea{width:100%;font-family:monospace;resize:vertical}
+  .actions{display:flex;flex-wrap:wrap;gap:10px}
+  button{cursor:pointer;min-height:44px}
+  :global(#digest-pending pre){white-space:pre-wrap;overflow-wrap:anywhere}
+</style>

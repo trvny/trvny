@@ -1,3 +1,4 @@
+import { getDigestPosts, latestFirst, publicationPath } from "../_shared/digests.js";
 import { REACTOR_HOME_URL } from "../_shared/shitpost.js";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
 import { publicationLang } from "../_shared/publication-lang.js";
@@ -31,10 +32,25 @@ export async function onRequest(context) {
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok || !contentType.includes("text/html")) return response;
 
-  const [shitpost] = await latestShitpost;
-  return shitpost ? new globalThis.HTMLRewriter().on("#text-list", {
+  let timer;
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(() => { console.warn("digest_lookup_timeout"); resolve([]); }, 4000);
+  });
+  const [[shitpost], digests] = await Promise.all([latestShitpost,
+    Promise.race([getDigestPosts(context), deadline]).finally(() => clearTimeout(timer))]);
+  const newest = digests.sort(latestFirst)[0];
+  const latest = newest?.runtime ? newest : null;
+  const rewriter = new globalThis.HTMLRewriter();
+  if (latest) rewriter.on(".digest-card", {
+    element(element) {
+      const date = escapeHtml(latest.date);
+      element.setInnerContent('<div class="meta"><a class="digest-archive" href="/przeglad/">CoCzyDziennik · ARCHIWUM ›</a> · <time datetime="' + date + '">' + date + '</time></div><h2 lang="pl"><a href="' + publicationPath(latest) + '">' + escapeHtml(latest.title) + '</a></h2><p lang="pl">' + escapeHtml(latest.summary) + '</p>', { html: true });
+    },
+  });
+  if (shitpost) rewriter.on("#text-list", {
     element(element) {
       element.before(renderShitpostCard(shitpost), { html: true });
     },
-  }).transform(response) : response;
+  });
+  return latest || shitpost ? rewriter.transform(response) : response;
 }

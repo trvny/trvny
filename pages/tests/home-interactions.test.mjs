@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 
-const home = await readFile(new URL("../astro/src/legacy/home.html", import.meta.url), "utf8");
+const home = await readFile(new URL("../astro/dist/index.html", import.meta.url), "utf8");
 const rail = await readFile(new URL("../site/assets/rails.js", import.meta.url), "utf8");
 const bench = await readFile(new URL("../astro/dist/lab/index.html", import.meta.url), "utf8");
 const lab = await readFile(new URL("../astro/src/pages/lab/index.astro", import.meta.url), "utf8");
@@ -38,11 +38,10 @@ test("Feedseek uses bounded item API and incremental slides with lazy images", (
 });
 
 test("home inline script remains parseable", () => {
-  const marker = "<script data-astro-rerun>";
-  const begin = home.lastIndexOf(marker);
-  const end = home.indexOf("</script>", begin);
-  assert.ok(begin >= 0 && end > begin);
-  assert.doesNotThrow(() => new Script(home.slice(begin + marker.length, end)));
+  const script = [...home.matchAll(/<script\b[^>]*\bdata-astro-rerun(?:="")?[^>]*>([\s\S]*?)<\/script>/g)]
+    .find(match => match[1].includes("const homeBody"));
+  assert.ok(script);
+  assert.doesNotThrow(() => new Script(script[1]));
   assert.doesNotMatch(home, /const CH = \[/);
   assert.match(home, /\/tv\/api\/status/);
   assert.match(home, /querySelectorAll\("#tvchips \.chip\[id\^='c-'\]"\)/);
@@ -53,7 +52,7 @@ test("Weather is the default mobile feature and auto-rotation resumes after inte
   assert.match(home, /@media \(min-width:641px\)\{\.feature-rail>\.panel\.tv\{order:-1\}/);
   assert.match(home, /data-slide="0" aria-label="Weather" aria-pressed="true"/);
   assert.match(home, /data-slide="1" aria-label="TV status" aria-pressed="false"/);
-  assert.ok(home.indexOf("data-radio aria-labelledby") > home.indexOf('id="featureDots"'));
+  assert.ok(home.indexOf('id="radio"') > home.indexOf('id="featureDots"'));
 
   const events = {};
   const dots = Array.from({ length: 2 }, () => ({
@@ -179,7 +178,7 @@ test("Weather is the default mobile feature and auto-rotation resumes after inte
 });
 
 test("home hosts radio and Lab hosts the shared workbench rail", () => {
-  assert.match(home, /data-radio aria-labelledby="radio-heading"/);
+  assert.match(home, /data-radio(?:="")? aria-labelledby="radio-heading"/);
   assert.ok(!home.includes('id="benchRail"'));
   assert.match(home, /href="\/lab\/">LAB/);
   assert.match(lab, /<BenchLab\s*\/>/);
@@ -219,4 +218,15 @@ test("documentation links live together on Lab About, not in the home tiles", as
   assert.doesNotMatch(home, /<a\b[^>]*\bhref\s*=\s*["']https:\/\/ai\.bartek\.lol\/?["']/i);
   assert.ok(!items.some(({ item }) => item.url === "https://ai.bartek.lol/"));
   assert.match(about, /class="documentation-links"[^>]*>[\s\S]*?href="https:\/\/ai\.bartek\.lol\/"[\s\S]*?href="https:\/\/travnie\.docs7\.io\/"/);
+});
+
+test("native home shares the radio component and structured data", async () => {
+  const page = await readFile(new URL("../astro/src/pages/index.astro", import.meta.url), "utf8");
+  const dock = await readFile(new URL("../astro/src/components/RadioDock.astro", import.meta.url), "utf8");
+  const schema = JSON.parse(await readFile(new URL("../astro/src/lib/home-schema.json", import.meta.url), "utf8"));
+  assert.doesNotMatch(page, /LegacyPage|homeHtml|legacy\/home\.html/);
+  assert.match(page, /<RadioPanel\s*\/>/);
+  assert.match(dock, /<RadioPanel\s*\/>/);
+  assert.equal([...home.matchAll(/<section id="radio"/g)].length, 1);
+  assert.deepEqual(JSON.parse(home.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]), schema);
 });

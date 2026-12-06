@@ -10,7 +10,7 @@
 
 | Concern | Maintained source / output |
 | --- | --- |
-| Hub | `astro/src/legacy/home.html`, `site/assets/tokens.css`; existing HTML preserved |
+| Hub | `astro/src/pages/index.astro`, `site/assets/tokens.css`; native Astro homepage; shared radio component |
 | Radio discovery | `site/radio/index.html`, `site/radio/index.md`; radio station JSON-LD, sitemap, documented now-playing API and read-only shared WebMCP |
 | Pages Functions / redirects | `functions/`; custom-domain aliases redirect to the canonical hub or Feedseek |
 | Astro Teksty, lab + digests | [`astro/`](astro/README.md); native `/teksty/` directory, additive `/lab/`, `/przeglad/`; published digests stay in `/przeglad/` and the shared `/teksty/feed.xml` Atom feed |
@@ -59,7 +59,7 @@ its own Pages project. Worker previews disabled.
 
 Submit `https://bartek.lol/sitemap.xml` in Google Search Console and Bing
 Webmaster Tools. Google domain property: DNS verification. Google HTTPS prefix
-and Bing: homepage HTML verification tags in `astro/src/legacy/home.html`.
+and Bing: homepage HTML verification tags in `astro/src/pages/index.astro`.
 Each service owns its canonical-host sitemap. Hub sitemap: canonical hub URLs
 only; digest archive only. Retired hub maps redirect to the canonical XML.
 

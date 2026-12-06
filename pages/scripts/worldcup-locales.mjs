@@ -133,6 +133,12 @@ export const WORLD_CUP_TRANSLATIONS = [
     "参考文本"
   ],
   [
+    "{0} tok",
+    "{0} tok",
+    "{0} ток.",
+    "{0} Token"
+  ],
+  [
     "Ranking języków",
     "Language ranking",
     "Рейтинг языков",

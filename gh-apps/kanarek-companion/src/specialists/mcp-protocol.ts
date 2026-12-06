@@ -3,9 +3,15 @@ import type { GithubGateway } from '../gptomek/github-gateway.ts';
 import { isObject, type JsonObject } from '../tools/common.ts';
 import { InvalidToolArgumentsError, type McpSurface } from '../../../core/mcp-skills.ts';
 export { InvalidToolArgumentsError, type McpSurface } from '../../../core/mcp-skills.ts';
+import {
+  MODERN_MCP_VERSION,
+  complete as modernResult,
+  discoverResult as sharedDiscoverResult,
+  withoutModernFields,
+} from '../../../core/mcp-modern.ts';
 
 export const MCP_PATH = '/mcp';
-export const MCP_PROTOCOL_VERSION = '2026-07-28';
+export const MCP_PROTOCOL_VERSION = MODERN_MCP_VERSION;
 export const LEGACY_PROTOCOL_VERSION = '2025-11-25';
 const SUPPORTED_PROTOCOL_VERSIONS = new Set([MCP_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION]);
 const MAX_REQUEST_BYTES = 64_000;
@@ -65,7 +71,7 @@ function isCurrent(version: string): boolean {
 }
 
 function complete(version: string, result: JsonObject): JsonObject {
-  return isCurrent(version) ? { resultType: 'complete', ...result } : result;
+  return isCurrent(version) ? modernResult(result) : result;
 }
 
 function capabilities(surface: McpSurface): JsonObject {
@@ -73,17 +79,12 @@ function capabilities(surface: McpSurface): JsonObject {
 }
 
 function discoverResult(surface: McpSurface): JsonObject {
-  return {
-    resultType: 'complete',
+  return sharedDiscoverResult({
     supportedVersions: [MCP_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
     capabilities: capabilities(surface),
-    _meta: {
-      'io.modelcontextprotocol/serverInfo': surface.serverInfo,
-    },
-    ttlMs: 300_000,
-    cacheScope: 'private',
-    ...(surface.skills ? { instructions: surface.instructions } : {}),
-  };
+    serverInfo: surface.serverInfo,
+    instructions: surface.skills ? surface.instructions : undefined,
+  });
 }
 
 function initializeResult(version: string, surface: McpSurface): JsonObject {
@@ -167,11 +168,7 @@ async function handleRpc(
       if (skill) {
         // Legacy skill/resource responses omit modern base-protocol fields.
         if (!isCurrent(version) && isObject(skill.result)) {
-          const result = { ...skill.result };
-          delete result.resultType;
-          delete result.ttlMs;
-          delete result.cacheScope;
-          return rpcResult(requestId, result);
+          return rpcResult(requestId, withoutModernFields(skill.result) as JsonObject);
         }
         return { jsonrpc: '2.0', id: requestId, ...skill };
       }

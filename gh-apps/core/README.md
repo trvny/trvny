@@ -14,6 +14,7 @@ Dependency-free runtime modules shared by **two or more** Workers under `gh-apps
 | `worker-deploy.mjs` | Companion and Reactor Workers Builds: newest-main fence, activation, verification, rollback |
 | `deploy-lock.mjs` | Shared D1 `deploy-locks` lease (15 min TTL), used by deploy and credential sync |
 | `mcp-skills.ts` | Gremlin and Companion MCP surface contract; native skill delivery (Gremlin, Claudiusz). |
+| `mcp-modern.ts` | Claudiusz (dual-era transport), Companion (result envelopes, `server/discover`). MCP 2026-07-28: era detection, header/version validation (`-32020`/`-32022`), `resultType`. |
 | `build-mcp-skills.mjs` | Gremlin, Claudiusz; planned: Status MCP. Build-only YAML dependency; bounded scripts/assets; canonical files stay with consumer. |
 
 ## Change rules

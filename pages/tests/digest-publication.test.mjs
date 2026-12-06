@@ -27,15 +27,17 @@ const issues = [
   { id: '2026-11-02', title: 'News & <more>', description: 'Latest issue', date: '2026-11-02T00:00:00.000Z', updated: '2026-11-03T09:00:00.000Z' },
   { id: '../bad', title: 'Invalid', description: 'Bad slug', date: '2026-11-02T00:00:00.000Z' },
 ];
-const home = middleware;
 const textsPage = await readFile(new URL('../astro/dist/teksty/index.html', import.meta.url), 'utf8');
+const homeTargets = ['tvchips', 'tvbig', 'tvcount', 'wxtemp', 'wxcond', 'wxmeta', 'wxwarn']
+  .map(id => `<div id="${id}"></div>`).join('');
+const homePage = `<html><head></head><body>${homeTargets}<nav class="fastext"></nav></body></html>`;
 
 function context(path = '/') {
   const ctx = {
     request: new Request(`https://bartek.lol${path}`),
     env: { HUB_BACKEND: { fetch: request => new URL(request.url).pathname === "/__hub/home-data"
       ? Response.json({ channels: [], weatherState: null }) : new Response(null, { status: 404 }) }, ASSETS: { fetch: (url) => {
-      if (url instanceof Request) return Promise.resolve(new Response(path === '/teksty/' ? textsPage : '<html><head></head><body><div id="text-list"></div><nav class="fastext"></nav></body></html>', { headers: { 'content-type': 'text/html' } }));
+      if (url instanceof Request) return Promise.resolve(new Response(path === '/teksty/' ? textsPage : homePage, { headers: { 'content-type': 'text/html' } }));
       if (new URL(url).pathname === '/przeglad/index.json') return Promise.resolve(Response.json(issues));
       if (new URL(url).pathname === '/teksty/posts.json') return Promise.resolve(Response.json(posts));
       return Promise.resolve(new Response('', { status: 404 }));
@@ -50,6 +52,7 @@ function applyRewrite(html, marker, handler) {
     append: (value) => { output = output.replace(marker, `${value}${marker}`); },
     before: (value) => { output = output.replace(marker, `${value}${marker}`); },
     setInnerContent: (value) => { output = output.replace(`${marker}</div>`, `${marker}${value}</div>`); },
+    setAttribute: (name, value) => { output = output.replace(marker, `${marker.slice(0, -1)} ${name}="${value}">`); },
   };
   handler.element(element);
   return output;
@@ -64,8 +67,11 @@ class FakeRewriter {
         try {
           let html = await response.text();
           for (const { selector, handler } of handlers) {
-            const marker = { head: '</head>', '.fastext': '<nav class="fastext">', '#text-list': '<div id="text-list">' }[selector];
-            if (marker && html.includes(marker)) html = applyRewrite(html, marker, handler);
+            const marker = selector.startsWith('#')
+              ? `<div id="${selector.slice(1)}">`
+              : { head: '</head>', '.fastext': '<nav class="fastext">' }[selector];
+            assert.ok(marker && html.includes(marker), `missing rewrite target: ${selector}`);
+            html = applyRewrite(html, marker, handler);
           }
           controller.enqueue(new TextEncoder().encode(html));
           controller.close();
@@ -83,7 +89,7 @@ test('home and Teksty link latest digest title and archive separately; Atom keep
   globalThis.fetch = () => Promise.resolve(Response.json({ version: 'https://jsonfeed.org/version/1.1', items: [] }));
   globalThis.HTMLRewriter = FakeRewriter;
   try {
-    const homeHtml = await (await home(context())).text();
+    const homeHtml = await (await middleware(context())).text();
     const textsHtml = await (await texts(context('/teksty/'))).text();
     const xml = await (await feed(context('/teksty/feed.xml'))).text();
     assert.match(homeHtml, /href="\/przeglad\/"/);
@@ -191,7 +197,7 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     return originalAssetsFetch(url);
   };
   try {
-    const html = await (await home(ctx)).text();
+    const html = await (await middleware(ctx)).text();
     const start = html.indexOf('<section class="texthome"');
     const end = html.indexOf('</section>', start);
     const listing = html.slice(start, end);
@@ -305,10 +311,27 @@ test('home aliases use one rewrite for publications, TV and weather', async t =>
     const ctx = context(path);
     const backend = ctx.env.HUB_BACKEND;
     ctx.env.HUB_BACKEND = { fetch: request => new URL(request.url).pathname === "/__hub/home-data"
-      ? Response.json({ channels: [], weatherState: { ensemble: { tempC: { median: 7 } } } }) : backend.fetch(request) };
-    const response = await home(ctx);
+      ? Response.json({
+        channels: [{ slug: 'tvp1', no: 1, tag: 'TVP1', status: true }, { slug: 'tvp2', no: 2, tag: 'TVP2', status: false }],
+        weatherState: {
+          ensemble: { tempC: { median: 7 }, condition: 'clear' },
+          warnings: [{ event: 'Test alert' }],
+        },
+      }) : backend.fetch(request) };
+    const response = await middleware(ctx);
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /P500 · TEKSTY/);
+    const html = await response.text();
+    assert.match(html, /P500 · TEKSTY/);
+    assert.match(html, /News &amp; &lt;more&gt;/);
+    assert.match(html, /lang="en">Older text/);
+    assert.match(html, /class="chip on" id="c-tvp1"/);
+    assert.match(html, /class="chip off" id="c-tvp2"/);
+    assert.match(html, /id="tvbig">1\/2</);
+    assert.match(html, /id="tvcount">1\/2 MANIFESTY</);
+    assert.match(html, /id="wxtemp">7°</);
+    assert.match(html, /id="wxcond">☀ Słonecznie</);
+    assert.match(html, /id="wxmeta">odczuwalna/);
+    assert.match(html, /id="wxwarn" class="wxwarn show">⚠ Test alert</);
     assert.equal(response.headers.get('content-language'), 'pl');
   }
   assert.equal(selectors.length, 2);

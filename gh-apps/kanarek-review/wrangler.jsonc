@@ -196,7 +196,7 @@
           "shitpost": [
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "baidu/ernie-5.5-flash-preview:free",
-            "nvidia/nemotron-3.5-super-vl:free,
+            "nvidia/nemotron-3.5-super-vl:free",
             "openrouter/free"
           ],
           "general": [

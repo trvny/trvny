@@ -133,6 +133,8 @@ test("worldcup locale controls preserve data and compile the existing renderer",
   assert.equal(translate("GPT-5 · 27 języków", "en"), "GPT-5 · 27 languages");
   assert.equal(translate("  miejsce 2 (remis) ", "ru"), "  место 2 (ничья) ");
   assert.equal(translate("Pełna tabela", "zh"), "完整表格");
+  assert.equal(translate("123 tok", "ru"), "123 ток.");
+  assert.equal(translate("123 tok", "zh"), "123 Token");
   assert.equal(translate("Tekst referencyjny", "pl"), "Tekst referencyjny");
   assert.equal(translate("95 tokenów · +0% vs EN · indeks 100 · miejsce 2 · GPT-5", "en"), "95 tokens · +0% vs EN · index 100 · rank 2 · GPT-5");
   assert.ok(WORLD_CUP_TRANSLATIONS.every(row => row.length === 4 && row.every(Boolean)));

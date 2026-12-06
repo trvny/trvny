@@ -42,7 +42,7 @@ headers are build output. CI rejects committed shell markers in tracked HTML.
 The canonical About page lives at `/about/` (privacy at `#privacy`); old Lab About and privacy routes redirect.
 Lab and digest layouts also render the shared shell in Astro. Middleware
 negotiates Markdown, sets headers and preserves aliases; no HTML rewrite for
-these layouts. Home publications, TV and weather share one server-side HTML rewrite; all sources load in parallel. Generated Markdown: Lab, About, tokenizer, digest archive and
+these layouts. Generated Markdown: Lab, About, tokenizer, digest archive and
 published dated issues. Turndown + GFM convert the published main content;
 no second maintained text, draft or Field Notes variant.
 Keep dynamic HTML, discovery, feeds, redirects and APIs in middleware. Avoid broad
@@ -94,7 +94,8 @@ it. `TVPI_SERVICE` binds the backend to `tvpi`. Stream bytes never pass through 
 `/weather` delegates to `worker/weather-api.js`; `WEATHER_SERVICE` binds the
 backend to `weather`.
 Home weather and TV catalog: one private `/__hub/home-data` request.
-Worker renders HTML and reads both upstream services in parallel.
+Home publications, TV and weather share one server-side HTML rewrite;
+all sources load in parallel.
 No public route for internal data. Local readers retained for upstream fallback.
 Reactor: private `/__hub/reactor?view=home|latest|feed`; one shared normalizer,
 fixed limits and ordering, stable IDs. `REACTOR_SERVICE` on the Worker.

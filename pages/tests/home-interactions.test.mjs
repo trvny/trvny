@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";
+import { setImmediate } from "node:timers/promises";
 
 const home = await readFile(new URL("../astro/dist/index.html", import.meta.url), "utf8");
 const rail = await readFile(new URL("../site/assets/rails.js", import.meta.url), "utf8");
@@ -75,7 +76,7 @@ test("home ignores late weather and TV results after client navigation", async (
   await idle();
   requests.get("/weather")({ ok: true, json: async () => ({}) });
   requests.get("/tv/api/status")({ ok: true, json: async () => ({ channels: [{ slug: "tvp1", manifest: "fresh" }] }) });
-  await new Promise(resolve => setImmediate(resolve));
+  await setImmediate();
   assert.equal(big.textContent, undefined);
   assert.equal(count.textContent, undefined);
 });

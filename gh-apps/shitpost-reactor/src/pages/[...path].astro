@@ -1,0 +1,6 @@
+---
+import ReactorPage from '../components/ReactorPage.astro';
+const view = Astro.locals.reactor;
+if (!view) return new Response('not found\n', { status: 404 });
+---
+<ReactorPage {view} />

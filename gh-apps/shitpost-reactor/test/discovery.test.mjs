@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import worker, { renderAtom, renderJsonFeed, renderRss } from '../worker.mjs';
+import { test } from 'vitest';
+import worker from './worker-fixture.mjs';
+import { renderAtom, renderJsonFeed, renderRss } from '../worker.mjs';
 import { ICON_SVG, renderIco, renderPng } from '../icons.mjs';
 
 const post = {

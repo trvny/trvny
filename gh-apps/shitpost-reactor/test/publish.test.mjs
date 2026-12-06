@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { publishRecord, requestOidcToken } from '../publish.mjs';
 
 test('requestOidcToken asks GitHub for the configured audience', async () => {

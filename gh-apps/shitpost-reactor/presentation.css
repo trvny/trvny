@@ -1,5 +1,3 @@
-// Reactor UI. Shared hub tokens; no build-time dependency on Pages.
-export const REACTOR_STYLE = `
 :root{color-scheme:dark}
 *{box-sizing:border-box}
 html{background:var(--tr-bg,#04060a)}
@@ -37,26 +35,3 @@ figure{margin:0}
 .meme{display:block;max-width:100%;height:auto;margin:1rem auto;border-radius:4px}
 footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--tr-line,#35414a);color:var(--tr-muted,#aab1b5)}
 @media(max-width:700px){.listing{grid-template-columns:minmax(0,1fr)}.site-nav{gap:.6rem 1rem}.site-nav .brand{width:100%}}
-`;
-
-export function reactorShell(body, pathname) {
-  const post = pathname.startsWith('/posts/');
-  const archive = pathname === '/archive';
-  const crumb = post ? ' / Post' : archive ? ' / Archive' : '';
-  return `<div class="wrap">
-<nav class="site-nav" aria-label="TRAVNY navigation" lang="en">
-  <a class="brand" href="https://bartek.lol/">TRAVNY</a>
-  <a href="https://bartek.lol/teksty/">Texts</a><a href="https://bartek.lol/przeglad/">CoCzyDziennik</a>
-  <a href="/" aria-current="${post || archive ? 'location' : 'page'}">Reactor</a><a href="https://bartek.lol/lab/">Lab</a>
-</nav>
-<header class="masthead" lang="en">
-  <nav class="crumb" aria-label="Breadcrumb"><a href="https://bartek.lol/">TRAVNY</a> / <a href="/">Reactor</a>${crumb}</nav>
-  <p class="eyebrow">TRAVNY · Editorial</p>
-  <h1><a href="/">Reactor</a></h1>
-  <div class="feeds"><a href="/">Latest</a><a href="/archive">Full archive</a><a href="/rss.xml">RSS 2.0</a><a href="/atom.xml">Atom 1.0</a><a href="/feed.json">JSON Feed 1.1</a></div>
-</header>
-<div class="rule" aria-hidden="true"></div>
-<main class="${post ? 'reading' : 'listing'}">${body}</main>
-<footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href="/">Reactor home</a><a href="/archive">Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a></nav></footer>
-</div>`;
-}

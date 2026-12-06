@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   BACON_IPSUM_URL, baconFallbackEligible, createBaconPost,
   generateWithBaconFallback, loadBaconFallback,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import worker, { renderAtom, renderJsonFeed, renderRss, validateEditorial, validateOidcClaims, validateRecord, validatePublishLanguage } from '../worker.mjs';
+import { test } from 'vitest';
+import worker from './worker-fixture.mjs';
+import { renderAtom, renderJsonFeed, renderRss, validateEditorial, validateOidcClaims, validateRecord, validatePublishLanguage } from '../worker.mjs';
 
 const textPost = {
   id: 'gh-123-1',
@@ -204,7 +205,7 @@ test('public presentation follows sourced topics and keeps stable entry IDs', as
   assert.match(html, /href="\/archive">Full archive<\/a>/);
   assert.match(html, /href="\/">Reactor home<\/a>/);
   assert.match(html, /href="https:\/\/bartek\.lol\/assets\/tokens\.css"/);
-  assert.match(html, /property="og:title" content="AI policy and yesterday&#39;s meeting"/);
+  assert.match(html, /property="og:title" content="AI policy and yesterday(?:&#39;|')s meeting"/);
 });
 
 test('internal routing prompts do not become published titles', () => {

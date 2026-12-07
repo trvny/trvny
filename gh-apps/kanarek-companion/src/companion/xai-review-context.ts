@@ -99,3 +99,27 @@ export function completePatch(patch: string, additions: unknown, deletions: unkn
   return state.hunks > 0 && !state.left && !state.right
     && state.added === additions && state.deleted === deletions;
 }
+
+type DiffRange = { start: number; end: number };
+
+// Union of delivered intervals; out-of-order reads can fill earlier gaps.
+export class DiffCoverage {
+  private readonly ranges = new Map<string, DiffRange[]>();
+
+  add(path: string, start: number, end: number): void {
+    if (end <= start) return;
+    const ranges = this.ranges.get(path) ?? [];
+    ranges.push({ start, end });
+    ranges.sort((left, right) => left.start - right.start);
+    this.ranges.set(path, ranges);
+  }
+
+  prefix(path: string): number {
+    let end = 0;
+    for (const range of this.ranges.get(path) ?? []) {
+      if (range.start > end) break;
+      end = Math.max(end, range.end);
+    }
+    return end;
+  }
+}

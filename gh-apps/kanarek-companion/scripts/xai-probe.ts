@@ -134,9 +134,9 @@ if (import.meta.main) {
     process.exitCode = 2;
   } else if (args.live) {
     const result = await runXaiProbe(args.stage, process.env.XAI_API_KEY);
-    process.stdout.write(JSON.stringify(result) + '\n');
+    process.stdout.write(`${JSON.stringify(result)}\n`);
     if (!result.ok) process.exitCode = 1;
   } else {
-    process.stdout.write(JSON.stringify({ stage: args.stage, dryRun: true, request: probeRequest(args.stage) }, null, 2) + '\n');
+    process.stdout.write(`${JSON.stringify({ stage: args.stage, dryRun: true, request: probeRequest(args.stage) }, null, 2)}\n`);
   }
 }

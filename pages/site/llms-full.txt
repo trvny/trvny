@@ -294,4 +294,4 @@ Additional read-only tools: `list_travny_destinations` (optional query), `get_tr
 
 `search_travny_pages` searches the same static Pagefind index as the Ctrl+K menu. Query 2–100 characters, optional limit 1–12. Returns canonical URL, title and plain excerpt. Index built from final canonical HTML, including dated editions; noindex pages excluded. Public index catalog: https://bartek.lol/pagefind/pages.json. No search backend, credentials or arbitrary URL fetches. Detailed project inventory remains the atlas search tool.
 
-CoCzyDziennik publishing: https://bartek.lol/przeglad/llms.txt · https://bartek.lol/przeglad/openapi.json. Guest token submits for moderation; owner token publishes or moderates. Never send credentials in content, URLs or chat logs. No plugin required.
+CoCzyDziennik publishing: https://bartek.lol/przeglad/llms.txt · https://bartek.lol/przeglad/openapi.json · https://bartek.lol/przeglad/magazine.schema.json (v2 rich format, recommended default; v1 legacy fallback). Guest token submits for moderation; owner token publishes or moderates. Never send credentials in content, URLs or chat logs. No plugin required.

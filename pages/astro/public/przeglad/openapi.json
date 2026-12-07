@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "CoCzyDziennik publishing API",
-    "version": "1.0.0",
-    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. One active submission per issue date; reject pending before resubmitting different content. External images become links."
+    "version": "2.0.0",
+    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. One active submission per issue date; reject pending before resubmitting different content. V1 plain Markdown remains supported; v2 adds a validated magazine object. Ordinary Markdown images remain links."
   },
   "servers": [
     {
@@ -30,18 +30,58 @@
               "schema": {
                 "$ref": "#/components/schemas/Issue"
               },
-              "example": {
-                "date": "2026-12-06",
-                "title": "CoCzyDziennik",
-                "description": "Issue summary",
-                "markdown": "## News\n\nVerified facts and [source](https://example.com/)."
+              "examples": {
+                "v1": {
+                  "value": {
+                    "date": "2026-12-06",
+                    "title": "CoCzyDziennik",
+                    "description": "Issue summary",
+                    "markdown": "## News\n\nVerified facts and [source](https://example.com/)."
+                  }
+                },
+                "v2": {
+                  "value": {
+                    "date": "2026-12-06",
+                    "title": "CoCzyDziennik",
+                    "description": "Issue summary",
+                    "markdown": "## News\n\nVerified facts and [source](https://example.com/).",
+                    "magazine": {
+                      "sections": [
+                        {
+                          "kind": "news",
+                          "title": "Najważniejsze",
+                          "layout": "feature",
+                          "cards": [
+                            {
+                              "title": "Verified headline",
+                              "body": "Context and impact.",
+                              "links": [
+                                {
+                                  "label": "Source",
+                                  "url": "https://example.com/"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             },
             "text/markdown": {
               "schema": {
                 "$ref": "#/components/schemas/Envelope"
               },
-              "example": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+              "examples": {
+                "v1": {
+                  "value": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+                },
+                "v2": {
+                  "value": "coczydziennik-v2\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\",\"magazine\":{\"sections\":[{\"kind\":\"news\",\"title\":\"Najważniejsze\",\"layout\":\"feature\",\"cards\":[{\"title\":\"Verified headline\",\"body\":\"Context and impact.\",\"links\":[{\"label\":\"Source\",\"url\":\"https://example.com/\"}]}]}]}}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+                }
+              }
             },
             "text/plain": {
               "schema": {
@@ -132,18 +172,58 @@
               "schema": {
                 "$ref": "#/components/schemas/Issue"
               },
-              "example": {
-                "date": "2026-12-06",
-                "title": "CoCzyDziennik",
-                "description": "Issue summary",
-                "markdown": "## News\n\nVerified facts and [source](https://example.com/)."
+              "examples": {
+                "v1": {
+                  "value": {
+                    "date": "2026-12-06",
+                    "title": "CoCzyDziennik",
+                    "description": "Issue summary",
+                    "markdown": "## News\n\nVerified facts and [source](https://example.com/)."
+                  }
+                },
+                "v2": {
+                  "value": {
+                    "date": "2026-12-06",
+                    "title": "CoCzyDziennik",
+                    "description": "Issue summary",
+                    "markdown": "## News\n\nVerified facts and [source](https://example.com/).",
+                    "magazine": {
+                      "sections": [
+                        {
+                          "kind": "news",
+                          "title": "Najważniejsze",
+                          "layout": "feature",
+                          "cards": [
+                            {
+                              "title": "Verified headline",
+                              "body": "Context and impact.",
+                              "links": [
+                                {
+                                  "label": "Source",
+                                  "url": "https://example.com/"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             },
             "text/markdown": {
               "schema": {
                 "$ref": "#/components/schemas/Envelope"
               },
-              "example": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+              "examples": {
+                "v1": {
+                  "value": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+                },
+                "v2": {
+                  "value": "coczydziennik-v2\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\",\"magazine\":{\"sections\":[{\"kind\":\"news\",\"title\":\"Najważniejsze\",\"layout\":\"feature\",\"cards\":[{\"title\":\"Verified headline\",\"body\":\"Context and impact.\",\"links\":[{\"label\":\"Source\",\"url\":\"https://example.com/\"}]}]}]}}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+                }
+              }
             },
             "text/plain": {
               "schema": {
@@ -391,12 +471,15 @@
             "type": "string",
             "minLength": 1,
             "description": "UTF-8 Markdown; at most 102400 bytes. Raw HTML not executed. External images become links."
+          },
+          "magazine": {
+            "$ref": "./magazine.schema.json"
           }
         }
       },
       "Envelope": {
         "type": "string",
-        "description": "Line 1 coczydziennik-v1; line 2 JSON object with date, title, description; line 3 ---; remainder Markdown. LF or CRLF."
+        "description": "Line 1 coczydziennik-v1 or coczydziennik-v2; line 2 JSON object with date, title, description (v2 additionally requires magazine); line 3 ---; remainder nonblank Markdown. LF or CRLF."
       },
       "Receipt": {
         "type": "object",
@@ -549,6 +632,9 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "UTF-8 Markdown; at most 102400 bytes. Raw HTML not executed."
+                  },
+                  "magazine": {
+                    "$ref": "./magazine.schema.json"
                   }
                 }
               }

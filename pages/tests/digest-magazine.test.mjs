@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { magazineSchema, magazineJsonSchema } from '../astro/src/lib/digest-schema.mjs';
+import { renderDigestMagazine, magazineToMarkdown } from '../astro/src/lib/digest-render.mjs';
 import { isHttpsUrl, isDigestMediaUrl, chartMax, digestEmbed } from '../astro/src/lib/digest-magazine.mjs';
 
 test('digest links reject unsafe protocols, credentials and ambiguous paths', () => {
@@ -39,4 +42,50 @@ test('official source links produce restricted player URLs', () => {
   for (const url of ['https://youtube.com.evil.test/watch?v=M7lc1UVf-VE', 'https://www.youtube.com:444/watch?v=M7lc1UVf-VE', 'https://youtu.be/not-an-id', 'https://www.youtube.com/watch?v=%3Cscript%3E', 'https://example.org/embed', 'https://www.tiktok.com/@x/video/1234/anything', 'javascript:alert(1)']) {
     assert.equal(digestEmbed(url), null, url);
   }
+});
+
+test('public JSON schema is generated from shared validator', async () => {
+  const published = JSON.parse(await readFile(new URL('../astro/public/przeglad/magazine.schema.json',import.meta.url),'utf8'));
+  assert.deepEqual(published,magazineJsonSchema());
+});
+
+test('shared renderer escapes content, renders rich media, cards and callouts', () => {
+  const magazine = magazineSchema.parse({
+    cover:{src:'https://example.com/cover.gif',alt:'Cover "quoted"',credit:'Creator'},
+    stats:[{label:'Count',value:'10'}],
+    sections:[{
+      kind:'news',title:'Latest <script>',layout:'feature',
+      gallery:[{kind:'video',src:'https://example.com/video.mp4',alt:'Clip',credit:'Creator',transcript:'Description'}],
+      chart:{title:'Chart',unit:'units',items:[{label:'A',value:1},{label:'B',value:2}]},
+      table:{title:'Data',columns:['A','B'],rows:[['a','b']]},
+      cards:[{title:'<img src=x onerror=alert(1)>',body:'Text & details',
+        media:{kind:'embed',src:'https://youtu.be/M7lc1UVf-VE',alt:'Video',credit:'Creator'},
+        price:'0 PLN',facts:[{label:'Store',value:'Example'}],links:[{label:'Source',url:'https://example.com/a?x=1&y=2'}]}],
+      callouts:[{title:'Tip',body:'Helpful',tone:'tip'}],
+    }],
+  });
+  const lead=renderDigestMagazine(magazine,'lead');
+  const sections=renderDigestMagazine(magazine,'sections');
+  assert.match(lead,/<template><img src="https:\/\/example\.com\/cover\.gif"/);
+  assert.match(lead,/alt="Cover &quot;quoted&quot;"/);
+  assert.match(sections,/<template><video controls playsinline preload="none"/);
+  assert.match(sections,/<template><iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/M7lc1UVf-VE"/);
+  assert.doesNotMatch((lead + sections).replace(/<template>[\s\S]*?<\/template>/g, ""), /<(?:img|iframe|video|source)\b[^>]*\bsrc="https:/i);
+  assert.match(sections,/sandbox="allow-scripts allow-same-origin allow-presentation"/);
+  assert.match(sections,/<meter min="0" max="2" value="1"/);
+  assert.match(sections,/<table>/);
+  assert.match(sections,/digest-card featured/);
+  assert.match(sections,/callout tone-tip/);
+  assert.match(sections,/&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(sections,/x=1&amp;y=2/);
+  assert.doesNotMatch(sections,/<script|<img src=x/);
+  assert.match(magazineToMarkdown(magazine),/https:\/\/example\.com\/cover\.gif/);
+  assert.match(magazineToMarkdown(magazine),/0 PLN/);
+});
+
+test('Markdown source URLs preserve literal entity-like query values', () => {
+  const magazine = {sections:[{kind:'news',title:'News',cards:[{title:'Source',links:[
+    {label:'Original',url:'https://example.com/?ref=x&copy;y'},
+  ]}]}]};
+  assert.match(magazineToMarkdown(magazine), /ref=x&amp;copy;y/);
 });

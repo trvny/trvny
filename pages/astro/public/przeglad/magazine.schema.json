@@ -1,0 +1,638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "cover": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "stats": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema5"
+      }
+    },
+    "sections": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema6"
+      }
+    },
+    "note": {
+      "$ref": "#/$defs/__schema2"
+    },
+    "callouts": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema13"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "default": "image",
+              "type": "string",
+              "const": "image"
+            },
+            "src": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema1"
+                },
+                {
+                  "pattern": "^\\/przeglad\\/assets\\/[a-zA-Z0-9_-]+\\.(?:svg|png|webp|jpe?g|gif|avif)$",
+                  "$ref": "#/$defs/__schema2"
+                }
+              ]
+            },
+            "alt": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "credit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "aspect": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "transcript": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "src",
+            "alt",
+            "credit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "video"
+            },
+            "src": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema1"
+                },
+                {
+                  "pattern": "^\\/przeglad\\/assets\\/[a-zA-Z0-9_-]+\\.(?:mp4|webm)$",
+                  "$ref": "#/$defs/__schema2"
+                }
+              ]
+            },
+            "alt": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "credit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "aspect": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "transcript": {
+              "description": "Meaningful audio and visual description.",
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "kind",
+            "src",
+            "alt",
+            "credit",
+            "transcript"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "embed"
+            },
+            "src": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "alt": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "credit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "transcript": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "kind",
+            "src",
+            "alt",
+            "credit"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema1": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^https:\\/\\/[^\\s\\\\]+$",
+      "description": "Public HTTPS URL; no embedded credentials.",
+      "$ref": "#/$defs/__schema2"
+    },
+    "__schema2": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema3": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "__schema4": {
+      "type": "string",
+      "enum": [
+        "wide",
+        "square",
+        "portrait"
+      ]
+    },
+    "__schema5": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "value": {
+          "$ref": "#/$defs/__schema2"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "__schema6": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "news",
+            "memes",
+            "freebies",
+            "cars",
+            "timeline",
+            "data",
+            "poland",
+            "world",
+            "science",
+            "ai",
+            "games",
+            "football",
+            "music",
+            "film",
+            "local",
+            "weather",
+            "gallery"
+          ]
+        },
+        "layout": {
+          "default": "grid",
+          "type": "string",
+          "enum": [
+            "grid",
+            "list",
+            "feature"
+          ]
+        },
+        "gallery": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "table": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "columns": {
+              "$ref": "#/$defs/__schema7"
+            },
+            "rows": {
+              "$ref": "#/$defs/__schema8"
+            }
+          },
+          "required": [
+            "title",
+            "columns",
+            "rows"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 3,
+                      "maxItems": 3
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 4,
+                    "maxItems": 4
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 5,
+                    "maxItems": 5
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 5,
+                      "maxItems": 5
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 6,
+                    "maxItems": 6
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 6,
+                      "maxItems": 6
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 7,
+                    "maxItems": 7
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 7,
+                      "maxItems": 7
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 8,
+                    "maxItems": 8
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 8,
+                      "maxItems": 8
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "intro": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "cards": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema10"
+          }
+        },
+        "chart": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "unit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema11"
+            },
+            "items": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema12"
+              }
+            }
+          },
+          "required": [
+            "title",
+            "unit",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "note": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "callouts": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema13"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "__schema7": {
+      "minItems": 2,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema2"
+      }
+    },
+    "__schema8": {
+      "minItems": 1,
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema9"
+      }
+    },
+    "__schema9": {
+      "minItems": 2,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema2"
+      }
+    },
+    "__schema10": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "body": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "media": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "gallery": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "kicker": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "quote": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "attribution": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "text",
+            "attribution"
+          ],
+          "additionalProperties": false
+        },
+        "score": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "away": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "result": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "detail": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "home",
+            "away",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "price": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "previousPrice": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "deadline": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "facts": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema5"
+          }
+        },
+        "links": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema11"
+          }
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "__schema11": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "url": {
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "__schema12": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "__schema13": {
+      "type": "object",
+      "properties": {
+        "tone": {
+          "default": "info",
+          "type": "string",
+          "enum": [
+            "info",
+            "tip",
+            "warning",
+            "fact"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "body": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "links": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema11"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "title": "CoCzyDziennik magazine",
+  "description": "Declarative magazine layout; server also verifies parsed HTTPS URLs, official player IDs and trimmed nonblank text."
+}

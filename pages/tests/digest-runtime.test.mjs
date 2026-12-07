@@ -4,16 +4,18 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { onRequest } from '../functions/_middleware.js';
 import { getDigestPosts, latestFirst } from '../functions/_shared/digests.js';
-import { digestApi, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.js';
+import { digestApi, digestHash, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.js';
 
 const schema = await readFile(new URL('../worker/migrations/0001_coczydziennik.sql', import.meta.url), 'utf8');
 const activeDateSchema = await readFile(new URL('../worker/migrations/0002_active_digest_date.sql', import.meta.url), 'utf8');
+const magazineMigration = await readFile(new URL('../worker/migrations/0003_digest_magazine.sql', import.meta.url), 'utf8');
 const payload = {date:'2026-12-06',title:'News',description:'Summary',markdown:'## AI i technologie\n\n[Source](https://example.com)'};
 
 function fixture() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(schema);
   sqlite.exec(activeDateSchema);
+  sqlite.exec(magazineMigration);
   const db = { prepare(sql) {
     const stmt = sqlite.prepare(sql);
     let args = [];
@@ -110,8 +112,15 @@ test('public OpenAPI declares all routes, scopes and a valid envelope', async ()
   assert.deepEqual(submit.post.security, [{guestToken:[]},{ownerToken:[]}]);
   assert.deepEqual(submit.get.security, [{ownerToken:[]}]);
   assert.deepEqual(spec.paths['/api/przeglad/publish'].post.security, [{ownerToken:[]}]);
-  const envelope = submit.post.requestBody.content['text/markdown'].example;
-  assert.equal(parseDigestEnvelope('text/markdown', envelope).ok,true);
+  for (const route of ['/api/przeglad/submissions','/api/przeglad/publish']) {
+    const formats = spec.paths[route].post.requestBody.content;
+    for (const example of Object.values(formats['text/markdown'].examples)) {
+      assert.equal(parseDigestEnvelope('text/markdown', example.value).ok,true);
+    }
+    for (const example of Object.values(formats['application/json'].examples)) {
+      assert.equal(parseDigestEnvelope('application/json', JSON.stringify(example.value)).ok,true);
+    }
+  }
   for (const action of ['approve','reject']) {
     assert.deepEqual(spec.paths['/api/przeglad/submissions/{id}/'+action].post.security,[{ownerToken:[]}]);
   }
@@ -164,4 +173,113 @@ test('topics follow rendered headings, not code fences', async () => {
     assert.equal((await call('publish','owner',{...payload,markdown})).status,201);
     assert.deepEqual((await listPublishedIssues(env))[0].topics,['ai','science']);
   } finally { sqlite.close(); }
+});
+
+test('v2 moderation retains structured content and public Markdown, v1 hash unchanged', async () => {
+  const {env,call,sqlite}=fixture();
+  const magazine = {
+    sections: [{
+      kind:'freebies',title:'Freebies',layout:'feature',
+      cards:[{title:'Game',price:'0 PLN',facts:[{label:'Store',value:'Example'}],
+        media:{kind:'embed',src:'https://youtu.be/M7lc1UVf-VE',alt:'Trailer',credit:'Publisher'},
+        links:[{label:'Claim',url:'https://example.com/claim'}]}],
+      callouts:[{tone:'tip',title:'Deadline',body:'Today'}],
+    }],
+  };
+  const rich={...payload,magazine};
+  const {markdown,...meta}=rich;
+  const envelope='coczydziennik-v2\r\n'+JSON.stringify(meta)+'\r\n---\r\n'+markdown;
+  const parsed=parseDigestEnvelope('text/markdown',envelope);
+  assert.deepEqual(parsed.value,rich);
+  assert.equal(parseDigestEnvelope('text/markdown',envelope.replace('-v2','-v1')).ok,false);
+  assert.equal(parseDigestEnvelope('text/markdown',envelope.replace(JSON.stringify(meta),JSON.stringify({date:meta.date,title:meta.title,description:meta.description}))).ok,false);
+  assert.equal(digestHash(payload),'8784da7aba9d26370bd067f9bf367414e571a3c2c98457748c0463ec734009ea');
+  assert.notEqual(digestHash(rich),digestHash(payload));
+  try {
+    assert.equal((await call('publish','guest',rich)).status,401);
+    assert.equal((await call('submissions','',rich)).status,401);
+    const accepted=await call('submissions','guest',rich);
+    assert.equal(accepted.status,201);
+    assert.equal(accepted.data.status,'pending');
+    assert.equal(await getPublishedIssue(env,payload.date),null);
+    const detail='submissions/'+accepted.data.id;
+    assert.equal((await call(detail,'guest',undefined,'GET')).status,401);
+    assert.deepEqual((await call(detail,'owner',undefined,'GET')).data.submission.magazine,magazine);
+    assert.equal((await call(detail+'/approve','owner')).status,200);
+    assert.equal((await call('publish','owner',rich)).data.id,accepted.data.id);
+    assert.deepEqual((await getPublishedIssue(env,payload.date)).magazine,magazine);
+    assert.deepEqual((await listPublishedIssues(env))[0].topics,['freebies','ai']);
+    const response=await onRequest({request:new Request('https://bartek.lol/przeglad/2026-12-06/index.md'),env});
+    const result=await response.text();
+    assert.match(result,/## Freebies/);
+    assert.match(result,/0 PLN/);
+    assert.match(result,/https:\/\/example\.com\/claim/);
+    assert.match(result,/https:\/\/youtu\.be\/M7lc1UVf-VE/);
+    assert.match(result,/tip: Deadline/);
+    assert.match(result,/Topic: freebies/);
+    assert.doesNotMatch(result,/<iframe/);
+  } finally { sqlite.close(); }
+});
+
+test('v2 rejects invalid media and unrecognized fields', () => {
+  const invalid = [
+    {cover:{src:'javascript:alert(1)',alt:'x',credit:'x'}},
+    {cover:{kind:'embed',src:'https://evil.example/iframe',alt:'x',credit:'x'}},
+    {cover:{kind:'video',src:'https://example.com/movie.mp4',alt:'x',credit:'x'}},
+    {cover:{kind:'image',src:'/przeglad/assets/test.mp4',alt:'x',credit:'x'}},
+    {cover:{kind:'embed',src:'https://youtu.be/M7lc1UVf-VE',alt:'x',credit:'x',aspect:'wide'}},
+    {sections:[{kind:'news',title:'x',layout:'evil'}]},
+    {sections:[{kind:'news',title:'x',table:{title:'X',columns:['A','B'],rows:[['A','B','C']]}}]},
+    {sections:[{kind:'news',title:'x',chart:{title:'X',unit:'kg',items:[{label:'x',value:-1}]}}]},
+    {html:'<script>alert(1)</script>'},
+  ];
+  for (const magazine of invalid) {
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...payload,magazine})).ok,false);
+  }
+});
+
+test('invalid stored magazine preserves public prose; pending corrupt magazine cannot be approved', async () => {
+  const {env,call,sqlite}=fixture();
+  try {
+    const rich={...payload,magazine:{note:'Text'}};
+    const created=await call('submissions','guest',rich);
+    sqlite.prepare('UPDATE digest_submissions SET magazine=? WHERE id=?').run('[]',created.data.id);
+    const detail='submissions/'+created.data.id;
+    assert.equal((await call(detail,'owner',undefined,'GET')).data.submission.magazineUnavailable,true);
+    assert.equal((await call(detail+'/approve','owner')).status,409);
+    sqlite.prepare("UPDATE digest_submissions SET status='published' WHERE id=?").run(created.data.id);
+    const issue=await getPublishedIssue(env,payload.date);
+    assert.equal(issue.magazineUnavailable,true);
+    assert.equal(issue.markdown,payload.markdown);
+  } finally { sqlite.close(); }
+});
+
+test('runtime HTML loads magazine assets only on rich issue pages', async t => {
+  const {env,call,sqlite}=fixture();
+  const head=[];
+  const main=[];
+  class RecordingRewriter {
+    on(selector, handler) {
+      if (selector === 'head') handler.element({append(value) { head.push(value); }});
+      if (selector === 'main.shell') handler.element({setInnerContent(value) { main.push(value); }});
+      return this;
+    }
+    transform(response) { return response; }
+  }
+  const original=globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter=RecordingRewriter;
+  t.after(()=>{globalThis.HTMLRewriter=original;sqlite.close();});
+  const rich={...payload,magazine:{cover:{src:'/przeglad/assets/cover.svg',alt:'Cover',credit:'TRAVNY'}}};
+  assert.equal((await call('publish','owner',rich)).status,201);
+  assert.equal((await call('publish','owner',{...payload,date:'2026-12-07'})).status,201);
+  env.ASSETS.fetch=async input=>new URL(input).pathname.endsWith('.json')
+    ? Response.json([]) : new Response('<html><head></head><body><main class="shell"></main></body></html>');
+  const request=date=>onRequest({env,request:new Request('https://bartek.lol/przeglad/'+date+'/')});
+  assert.equal((await request(payload.date)).status,200);
+  assert.match(head.join(''),/magazine\.css/);
+  assert.match(head.join(''),/magazine\.js/);
+  assert.match(main.join(''),/magazine-issue/);
+  head.length=0;
+  assert.equal((await request('2026-12-07')).status,200);
+  assert.doesNotMatch(head.join(''),/magazine\.(css|js)/);
 });

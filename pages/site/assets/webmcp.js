@@ -346,21 +346,24 @@
   const prepareDigest = {
     name: "prepare_coczydziennik_submission",
     title: "Prepare CoCzyDziennik issue",
-    description: "Fill the inbox form with a digest envelope. Does not publish or request credentials.",
+    description: "Fill the inbox form with a v1 or v2 digest envelope. Does not validate magazine contents, publish or request credentials.",
     inputSchema: { type: "object", properties: { envelope: { type: "string", maxLength: 131072 } }, required: ["envelope"], additionalProperties: false },
     annotations: { readOnlyHint: false },
     execute(input = {}) {
       const envelope = input?.envelope;
       const encoder = new TextEncoder();
-      const parts = typeof envelope === "string" && /^coczydziennik-v1\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(envelope);
-      if (!parts || encoder.encode(envelope).length > 131072 || !parts[2].trim() || encoder.encode(parts[2]).length > 102400) {
+      const parts = typeof envelope === "string" && /^coczydziennik-v([12])\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(envelope);
+      if (!parts || encoder.encode(envelope).length > 131072 || !parts[3].trim() || encoder.encode(parts[3]).length > 102400) {
         return { ok: false, error: "Invalid digest envelope." };
       }
       try {
-        const meta = JSON.parse(parts[1]);
+        const meta = JSON.parse(parts[2]);
         const date = typeof meta?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(meta.date)
           ? new Date(meta.date + "T00:00:00Z") : null;
-        if (!meta || Object.keys(meta).length !== 3 || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== meta.date
+        const rich = parts[1] === "2";
+        const allowed = rich ? ["date", "title", "description", "magazine"] : ["date", "title", "description"];
+        if (!meta || Object.keys(meta).length !== allowed.length || Object.keys(meta).some(key => !allowed.includes(key))
+          || (rich && (!meta.magazine || typeof meta.magazine !== "object" || Array.isArray(meta.magazine))) || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== meta.date
           || !["title", "description"].every((key, index) => typeof meta[key] === "string" && meta[key].trim()
             && [...meta[key]].length <= [160, 500][index]
             && ![...meta[key]].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
@@ -372,7 +375,7 @@
       const field = document.getElementById?.("digest-envelope");
       if (!field) return { ok: false, error: "Open /przeglad/inbox/ first." };
       field.value = envelope;
-      return { ok: true, status: "Prepared. Review and submit manually." };
+      return { ok: true, status: "Prepared. Server validates on submission; review and submit manually." };
     },
   };
   const definitions = [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch, prepareDigest];

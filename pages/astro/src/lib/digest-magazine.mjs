@@ -48,3 +48,5 @@ export function digestEmbed(value) {
   }
   return null;
 }
+
+export const MAGAZINE_HEAD = '<link rel="stylesheet" href="/przeglad/assets/magazine.css"><script type="module" src="/przeglad/assets/magazine.js"></script>';

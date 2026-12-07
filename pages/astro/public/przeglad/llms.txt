@@ -3,6 +3,7 @@
 > TRAVNY public digest. Direct HTTP publishing. No SDK, GitHub, plugin or MCP required.
 
 - [OpenAPI 3.1](https://bartek.lol/przeglad/openapi.json)
+- [Magazine JSON Schema](https://bartek.lol/przeglad/magazine.schema.json)
 - [Inbox and moderation](https://bartek.lol/przeglad/inbox/)
 - [Published index](https://bartek.lol/przeglad/index.json)
 - [Archive](https://bartek.lol/przeglad/) · [Markdown](https://bartek.lol/przeglad/index.md)
@@ -10,10 +11,69 @@
 
 ## Send an issue
 
+Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Markdown provides editorial context; avoid duplicating card content. V1 is a legacy compatibility fallback only, not the standard publishing format.
+
 POST https://bartek.lol/api/przeglad/submissions — guest or owner token; pending review.
 POST https://bartek.lol/api/przeglad/publish — owner token only; immediate publication.
 Header: Authorization: Bearer <token>. Obtain the appropriate token from the operator. Never include credentials in issue content, URLs or chat logs.
 Content-Type: text/markdown (or text/plain). UTF-8. LF or CRLF.
+
+```sh
+curl -sS --fail-with-body https://bartek.lol/api/przeglad/submissions \
+  -H "Authorization: Bearer $DIGEST_SUBMIT_TOKEN" \
+  -H "Content-Type: text/markdown" --data-binary @issue.md
+```
+
+JSON alternative (recommended for structured payloads): Content-Type application/json; object with date, title, description, markdown, magazine. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Markdown nonblank, max 100 KiB UTF-8; request max 128 KiB. Safe GFM; standalone external images become source links; linked images retain the outer link. No executable HTML or MDX. Use the v2 magazine object for rich media. Direct verified source URLs, no chat citation markers. Public material only.
+
+## Rich issue (v2, default)
+
+Same endpoints, credentials and limits. Markdown remains required; avoid duplicating stories already in structured cards.
+
+```text
+coczydziennik-v2
+{"date":"2026-12-07","title":"CoCzyDziennik","description":"Summary","magazine":{"sections":[{"kind":"news","title":"Najważniejsze","cards":[{"title":"Headline","body":"Verified context."}]}]}}
+---
+## W skrócie
+
+Editorial overview.
+```
+
+Or send application/json with date, title, description, markdown, magazine:
+
+```json
+{
+  "date": "2026-12-07",
+  "title": "CoCzyDziennik",
+  "description": "Verified summary",
+  "markdown": "## W skrócie\n\nEditorial context and [source](https://example.com/).",
+  "magazine": {
+    "stats": [{"label": "Metric", "value": "Verified figure"}],
+    "sections": [
+      {
+        "kind": "news",
+        "title": "Najważniejsze",
+        "layout": "feature",
+        "cards": [{
+          "title": "Headline",
+          "body": "What happened and why it matters.",
+          "media": {"kind": "image", "src": "/przeglad/assets/editorial-cover.svg", "alt": "Editorial illustration", "credit": "TRAVNY"},
+          "links": [{"label": "Source", "url": "https://example.com/"}]
+        }],
+        "callouts": [{"tone": "tip", "title": "Praktycznie", "body": "What to do next."}]
+      }
+    ]
+  }
+}
+```
+
+Fields and limits: magazine.schema.json. cover, stats, sections, note, callouts. Section kinds: news, memes, freebies, cars, timeline, data, poland, world, science, ai, games, football, music, film, local, weather, gallery. Layout: grid, list, feature. Section gallery, table, chart, cards, intro, note, callouts. Cards: media, gallery, kicker, quote, score, price, previousPrice, deadline, facts, links, body. Chart: nonnegative finite values, one unit, source. Tables: equal column and row widths. Callout tones: info, tip, warning, fact.
+
+Media: image (including GIF), video (direct URL, transcript/description required), embed (official public YouTube, Vimeo, TikTok, Spotify source link; never arbitrary iframe). Use public HTTPS or dedicated local digest assets, verified source, credit and alt text. No autoplay. External images, videos and official players load on reader click. Local editorial assets load normally. Only published media renders; moderation shows inert text. No remote upload or server fetch. Markdown variant includes rich content and source links.
+
+## Legacy fallback (v1)
+
+Use only when rich magazine output is not possible. Same endpoints and credentials. Plain GFM, no embedded media.
 
 ```text
 coczydziennik-v1
@@ -24,13 +84,9 @@ coczydziennik-v1
 Verified facts and [source](https://example.com/).
 ```
 
-```sh
-curl -sS --fail-with-body https://bartek.lol/api/przeglad/submissions \
-  -H "Authorization: Bearer $DIGEST_SUBMIT_TOKEN" \
-  -H "Content-Type: text/markdown" --data-binary @issue.md
-```
+## Credentials
 
-JSON alternative: Content-Type application/json; object with date, title, description, markdown. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Markdown nonblank, max 100 KiB UTF-8; request max 128 KiB. Safe GFM; standalone external images become source links; linked images retain the outer link. No executable HTML, MDX or magazine frontmatter. Direct verified source URLs, no chat citation markers. Public material only.
+Cloudflare Worker bartek secrets: DIGEST_PUBLISH_TOKEN (required owner), DIGEST_SUBMIT_TOKEN (optional guest). No anonymous submission. Guest cannot publish, list or approve. Configure via dashboard Worker Settings > Variables and Secrets or Wrangler secret put; never commit secrets. Owner token required for moderation.
 
 ## Result
 
@@ -41,4 +97,4 @@ JSON alternative: Content-Type application/json; object with date, title, descri
 GET /api/przeglad/submissions — pending list (max 100).
 GET /api/przeglad/submissions/{id} — full submission.
 POST /api/przeglad/submissions/{id}/approve or /reject — no body.
-Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; manual confirmation and token required.
+Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; server validates magazine on submission. Manual confirmation and token required.

@@ -2,6 +2,8 @@ import { timingSafeEqual, createHash } from "node:crypto";
 import { micromark, parse, postprocess, preprocess } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { digestTopics } from "../../astro/src/lib/digest-topics.mjs";
+import { magazineSchema } from "../../astro/src/lib/digest-schema.mjs";
+import { magazineToMarkdown } from "../../astro/src/lib/digest-render.mjs";
 
 const MAX_REQUEST_BYTES = 128 * 1024;
 const MAX_MARKDOWN_BYTES = 100 * 1024;
@@ -28,7 +30,7 @@ export function validDate(date) {
 
 export function validateDigestMetadata(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)
-    || Object.keys(value).some(key => !["date", "title", "description", "markdown"].includes(key))) {
+    || Object.keys(value).some(key => !["date", "title", "description", "markdown", "magazine"].includes(key))) {
     return { ok: false, error: "Invalid metadata." };
   }
   if (!validDate(value.date)) return { ok: false, error: "Invalid date." };
@@ -40,7 +42,15 @@ export function validateDigestMetadata(value) {
     || encoder.encode(value.markdown).length > MAX_MARKDOWN_BYTES) {
     return { ok: false, error: "Invalid markdown." };
   }
+  const magazine = value.magazine === undefined ? null : magazineSchema.safeParse(value.magazine);
+  if (magazine && !magazine.success) {
+    const problem = magazine.error.issues[0];
+    const location = problem.path.join(".") || "root";
+    const reason = problem.code === "unrecognized_keys" ? "Unknown field." : problem.message;
+    return { ok: false, error: `Invalid magazine at ${location}: ${reason}` };
+  }
   return { ok: true, value: {
+    ...(magazine ? { magazine: magazine.data } : {}),
     date: value.date, title: value.title.trim(), description: value.description.trim(),
     markdown: value.markdown.replace(/\r\n?/g, "\n").trim(),
   } };
@@ -51,13 +61,13 @@ export function parseDigestEnvelope(contentType, text) {
   try {
     if (type === "application/json") return validateDigestMetadata(JSON.parse(text));
     if (!["text/plain", "text/markdown"].includes(type)) return { ok: false, error: "Unsupported content type." };
-    const envelope = /^coczydziennik-v1\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(text);
+    const envelope = /^coczydziennik-v([12])\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(text);
     if (!envelope) return { ok: false, error: "Invalid envelope." };
-    const metadata = JSON.parse(envelope[1]);
-    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || "markdown" in metadata) {
+    const metadata = JSON.parse(envelope[2]);
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || "markdown" in metadata || (envelope[1] === "2") !== ("magazine" in metadata)) {
       return { ok: false, error: "Invalid envelope metadata." };
     }
-    return validateDigestMetadata({ ...metadata, markdown: envelope[2] });
+    return validateDigestMetadata({ ...metadata, markdown: envelope[3] });
   } catch {
     return { ok: false, error: "Invalid JSON." };
   }
@@ -91,10 +101,10 @@ export async function readBoundedRequest(request) {
 }
 
 export function digestHash(value) {
-  return createHash("sha256").update(JSON.stringify([value.date, value.title, value.description, value.markdown])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([value.date, value.title, value.description, value.markdown, ...(value.magazine ? [value.magazine] : [])])).digest("hex");
 }
 
-function topicsFor(markdown) {
+function topicsFor(markdown, sections = []) {
   const events = postprocess(parse({ extensions: [gfm()] }).document().write(preprocess()(markdown, undefined, true)));
   const headings = [];
   let heading = null;
@@ -112,7 +122,7 @@ function topicsFor(markdown) {
       }
     }
   }
-  return JSON.stringify(digestTopics(headings));
+  return JSON.stringify(digestTopics(headings, sections));
 }
 
 export async function staticDigestIndex(context) {
@@ -135,8 +145,19 @@ export async function listPublishedIssues(env) {
 export function getPublishedIssue(env, date) {
   if (!env?.DIGEST_DB || !validDate(date)) return Promise.resolve(null);
   return env.DIGEST_DB.prepare(
-    "SELECT date,title,description,markdown,published_at,updated_at FROM digest_submissions WHERE date=? AND status='published'"
-  ).bind(date).first();
+    "SELECT date,title,description,markdown,published_at,updated_at,magazine FROM digest_submissions WHERE date=? AND status='published'"
+  ).bind(date).first().then(decodeMagazine);
+}
+
+function decodeMagazine(row) {
+  if (!row) return null;
+  const { magazine, ...rest } = row;
+  if (!magazine) return rest;
+  const parsed = magazineSchema.safeParse(JSON.parse(magazine));
+  if (parsed.success) return { ...rest, magazine: parsed.data };
+  // Do not lose the original editorial prose if a future schema rejects old data.
+  console.warn("digest_magazine_invalid", { date: rest.date });
+  return { ...rest, magazineUnavailable: true };
 }
 
 function receipt(row) {
@@ -182,9 +203,9 @@ async function submit(context, direct) {
     } else {
       const status = direct ? "published" : "pending";
       const result = await db.prepare(
-        "INSERT INTO digest_submissions (id,date,title,description,markdown,content_hash,status,created_at,updated_at,published_at,topics) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published') AND (?='published' OR (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?)"
+        "INSERT INTO digest_submissions (id,date,title,description,markdown,content_hash,status,created_at,updated_at,published_at,topics,magazine) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published') AND (?='published' OR (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?)"
       ).bind(id,value.date,value.title,value.description,value.markdown,hash,status,now,now,direct ? now : null,
-        topicsFor(value.markdown),value.date,status,MAX_PENDING).run();
+        topicsFor(value.markdown, value.magazine?.sections),value.magazine ? JSON.stringify(value.magazine) : null,value.date,status,MAX_PENDING).run();
       if (!result.meta.changes) {
         const duplicate = await lookup();
         if (duplicate?.status === "published" || (duplicate && !direct)) return json(receipt(duplicate));
@@ -225,13 +246,17 @@ export async function digestApi(context) {
     const match = /^\/api\/przeglad\/submissions\/([a-f0-9-]{36})(?:\/(approve|reject))?$/.exec(path);
     if (!match) return json({ error: "Not found." }, 404);
     const [, id, action] = match;
-    const row = await db.prepare("SELECT " + META + ",markdown FROM digest_submissions WHERE id=?").bind(id).first();
+    const row = await db.prepare("SELECT " + META + ",markdown,magazine FROM digest_submissions WHERE id=?").bind(id).first();
     if (!row) return json({ error: "Not found." }, 404);
-    if (request.method === "GET" && !action) return json({ ok: true, submission: row });
+    if (request.method === "GET" && !action) {
+      const detail = decodeMagazine(row);
+      return json({ ok: true, submission: detail });
+    }
     if (request.method !== "POST" || !action) return json({ error: "Method not allowed." }, 405);
     const status = action === "approve" ? "published" : "rejected";
     if (row.status === status) return json(receipt(row));
     if (row.status !== "pending") return json({ error: "Submission changed." }, 409);
+    if (status === "published" && decodeMagazine(row).magazineUnavailable) return json({ error: "Stored magazine is invalid." }, 409);
     if (status === "published" && (await staticDigestIndex(context)).some(item => item.id === row.date)) {
       return json({ error: "Issue already exists." }, 409);
     }
@@ -266,7 +291,7 @@ export function renderDigestMarkdown(markdown) {
 }
 
 export function markdownResponse(issue, headOnly = false) {
-  return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + "\n", {
+  return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + (issue.magazine ? "\n\n" + magazineToMarkdown(issue.magazine) : issue.magazineUnavailable ? "\n\nMagazine content unavailable." : "") + "\n", {
     headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store",
       vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
   });

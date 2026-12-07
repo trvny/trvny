@@ -3,8 +3,8 @@ import DigestLayout from '../../layouts/DigestLayout.astro';
 ---
 <DigestLayout title="CoCzyDziennik Inbox" description="Submit and moderate digest issues." noindex>
   <h1>CoCzyDziennik Inbox</h1>
-  <p class="lede">Paste an issue. Submit for review or publish with the owner token.</p>
-  <p><a href="/przeglad/llms.txt">Agent guide</a> · <a href="/przeglad/openapi.json">OpenAPI</a></p>
+  <p class="lede">Paste a v1 or v2 issue. Submit with a guest or owner token; publish with the owner token.</p>
+  <p><a href="/przeglad/llms.txt">Agent guide</a> · <a href="/przeglad/openapi.json">OpenAPI</a> · <a href="/przeglad/magazine.schema.json">Magazine schema</a></p>
   <section class="inbox">
     <label for="digest-token">Access token</label>
     <input id="digest-token" type="password" autocomplete="off" spellcheck="false" />
@@ -62,7 +62,7 @@ function initInbox() {
       view.addEventListener('click', () => void run(async () => {
         const { submission } = await api('submissions/' + item.id);
         const preview = document.createElement('pre');
-        preview.textContent = submission.description + '\n\n' + submission.markdown;
+        preview.textContent = (submission.magazineUnavailable ? 'Stored magazine unavailable. Reject and resubmit.\n\n' : '') + submission.description + '\n\n' + submission.markdown + (submission.magazine ? '\n\nMagazine:\n' + JSON.stringify(submission.magazine, null, 2) : '');
         row.append(preview);
         view.disabled = true;
         for (const action of ['approve', 'reject']) {

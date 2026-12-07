@@ -42,6 +42,7 @@ test("Pages Functions returns real discovery content types, CORS and HEAD", asyn
   for (const [path, mediaType] of [
     ["/.well-known/ard.json", "application/ard+json"],
     ["/przeglad/openapi.json", "application/json"],
+    ["/przeglad/magazine.schema.json", "application/schema+json"],
     ["/przeglad/llms.txt", "text/plain"],
     ["/.well-known/ai-catalog.json", "application/ai-catalog+json"],
   ]) {

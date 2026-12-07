@@ -8,8 +8,11 @@ import { magazineToMarkdown } from "../../astro/src/lib/digest-render.mjs";
 const MAX_REQUEST_BYTES = 128 * 1024;
 const MAX_MARKDOWN_BYTES = 100 * 1024;
 const MAX_PENDING = 100;
+const MAX_PUBLIC_PENDING = 10;
+const MAX_PUBLIC_DAILY = 10;
+const MAX_PUBLIC_PER_DATE = 2;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const META = "id,date,title,description,status,created_at,updated_at,published_at,topics";
+const META = "id,date,title,description,status,created_at,updated_at,published_at,topics,anonymous";
 const encoder = new TextEncoder();
 
 function json(data, status = 200, extra = {}) {
@@ -165,6 +168,89 @@ function receipt(row) {
     ...(row.status === "published" ? { url: "https://bartek.lol/przeglad/" + row.date + "/" } : {}) };
 }
 
+function publicReceipt() {
+  // Do not disclose private submission IDs or prior moderation decisions.
+  return json({ ok: true, status: "received" }, 202);
+}
+
+function rateLimited(seconds) {
+  return json({ error: "Public inbox limit reached. Retry later or use a submit token." }, 429,
+    seconds ? { "retry-after": String(seconds) } : {});
+}
+
+async function applyPublicLimit(env, name, key) {
+  try {
+    return (await env[name].limit({ key })).success;
+  } catch {
+    // No request payload, IP, token or upstream exception contents in logs.
+    console.error("digest_public_rate_unavailable", { binding: name });
+    return null;
+  }
+}
+
+async function publicAdmission(context) {
+  const { request, env } = context;
+  if (env.DIGEST_PUBLIC_SUBMISSIONS !== "true") return json({ error: "Unauthorized." }, 401);
+  const origin = request.headers.get("origin");
+  if ((origin && origin !== new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") {
+    return json({ error: "Cross-origin browser submission denied." }, 403);
+  }
+  if (!env.DIGEST_SUBMIT_RATE || !env.DIGEST_PUBLIC_RATE) {
+    return json({ error: "Public inbox unavailable." }, 503);
+  }
+  // Cloudflare supplies this header; never trust caller-provided X-Forwarded-For.
+  const key = request.headers.get("cf-connecting-ip") || "unknown";
+  const local = await applyPublicLimit(env, "DIGEST_SUBMIT_RATE", key);
+  if (local === null) return json({ error: "Public inbox unavailable." }, 503);
+  if (!local) return rateLimited(60);
+  const global = await applyPublicLimit(env, "DIGEST_PUBLIC_RATE", "digest-public");
+  if (global === null) return json({ error: "Public inbox unavailable." }, 503);
+  return global ? null : rateLimited(60);
+}
+
+async function submitPublic(context) {
+  const blocked = await publicAdmission(context);
+  if (blocked) return blocked;
+  const { request, env } = context;
+  const db = env.DIGEST_DB;
+  const body = await readBoundedRequest(request);
+  if (!body.ok) return json({ error: body.status === 413 ? "Request too large." : "Invalid body." }, body.status);
+  const parsed = parseDigestEnvelope(request.headers.get("content-type"), body.text);
+  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  const value = parsed.value;
+  const now = new Date();
+  const day = Date.parse(now.toISOString().slice(0, 10) + "T00:00:00Z");
+  const distance = (Date.parse(value.date + "T00:00:00Z") - day) / 86400000;
+  if (distance < -14 || distance > 1) return json({ error: "Public issue date must be within the last 14 days or tomorrow (UTC)." }, 400);
+  const hash = `public:${digestHash(value)}`;
+  if ((await staticDigestIndex(context)).some(item => item.id === value.date)) {
+    return json({ error: "Issue already exists." }, 409);
+  }
+  const published = () => db.prepare("SELECT 1 FROM digest_submissions WHERE date=? AND status='published'").bind(value.date).first();
+  if (await published()) return json({ error: "Issue already exists." }, 409);
+  // One atomic admission decision for new and duplicate public submissions.
+  // Never query trusted draft hashes in the unauthenticated path.
+  const cutoff = new Date(now.getTime() - 86400000).toISOString();
+  const timestamp = now.toISOString();
+  const result = await db.prepare(`INSERT INTO digest_submissions
+    (id,date,title,description,markdown,content_hash,status,created_at,updated_at,topics,magazine,anonymous)
+    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,1
+    WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published')
+    AND (SELECT COUNT(*) FROM digest_submissions WHERE anonymous=1 AND created_at>=?) < ?
+    AND (SELECT COUNT(*) FROM digest_submissions WHERE anonymous=1 AND status='pending') < ?
+    AND (SELECT COUNT(*) FROM digest_submissions WHERE anonymous=1 AND status='pending' AND date=?) < ?
+    AND (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?
+    ON CONFLICT(content_hash) DO UPDATE SET content_hash=excluded.content_hash`)
+    .bind(crypto.randomUUID(), value.date, value.title, value.description, value.markdown, hash,
+      timestamp, timestamp, topicsFor(value.markdown, value.magazine?.sections),
+      value.magazine ? JSON.stringify(value.magazine) : null,
+      value.date, cutoff, MAX_PUBLIC_DAILY, MAX_PUBLIC_PENDING, value.date, MAX_PUBLIC_PER_DATE, MAX_PENDING).run();
+  if (result.meta.changes) return publicReceipt();
+  if (await published()) return json({ error: "Issue already exists." }, 409);
+  // Pending limits require moderation, not a fixed cooldown.
+  return rateLimited();
+}
+
 async function submit(context, direct) {
   const { request, env } = context;
   const db = env.DIGEST_DB;
@@ -174,7 +260,7 @@ async function submit(context, direct) {
   if (!parsed.ok) return json({ error: parsed.error }, 400);
   const value = parsed.value;
   const hash = digestHash(value);
-  const lookup = () => db.prepare(`SELECT ${META} FROM digest_submissions WHERE content_hash=?`).bind(hash).first();
+  const lookup = () => db.prepare(`SELECT ${META} FROM digest_submissions WHERE content_hash=? OR (content_hash=? AND status='published') ORDER BY (status='published') DESC LIMIT 1`).bind(hash, `public:${hash}`).first();
   const old = await lookup();
   if (old?.status === "published") return json(receipt(old));
   if (old?.status === "rejected") return direct ? json({ error: "Submission rejected." }, 409) : json(receipt(old));
@@ -191,8 +277,13 @@ async function submit(context, direct) {
   const now = new Date().toISOString();
   const id = old?.id || crypto.randomUUID();
   async function promote(row) {
-    await db.prepare("UPDATE digest_submissions SET status='published',updated_at=?,published_at=? WHERE id=? AND status='pending'")
-      .bind(now, now, row.id).run();
+    try {
+      await db.prepare("UPDATE digest_submissions SET status='published',updated_at=?,published_at=? WHERE id=? AND status='pending'")
+        .bind(now, now, row.id).run();
+    } catch (error) {
+      if (/unique constraint/i.test(String(error?.message))) return json({ error: "Issue date already reserved." }, 409);
+      throw error;
+    }
     const current = await lookup();
     return current?.status === "published"
       ? json(receipt(current), 200) : json({ error: "Submission changed." }, 409);
@@ -234,7 +325,9 @@ export async function digestApi(context) {
   }
   try {
     if (request.method === "POST" && path === "/api/przeglad/submissions") {
-      return owner || guest ? await submit(context, false) : json({ error: "Unauthorized." }, 401);
+      if (owner || guest) return await submit(context, false);
+      if (request.headers.has("authorization")) return json({ error: "Unauthorized." }, 401);
+      return await submitPublic(context);
     }
     if (!owner) return json({ error: "Unauthorized." }, 401);
     if (request.method === "POST" && path === "/api/przeglad/publish") return await submit(context, true);
@@ -293,6 +386,6 @@ export function renderDigestMarkdown(markdown) {
 export function markdownResponse(issue, headOnly = false) {
   return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + (issue.magazine ? "\n\n" + magazineToMarkdown(issue.magazine) : issue.magazineUnavailable ? "\n\nMagazine content unavailable." : "") + "\n", {
     headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store",
-      vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
+      "x-content-type-options": "nosniff", vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
   });
 }

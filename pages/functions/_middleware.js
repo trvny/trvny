@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, prefersMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
 import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { loadHomeData } from "../worker/home-data.js";
@@ -316,7 +317,13 @@ ${renderDigestMagazine(issue.magazine, "sections")}
         { name: "CoCzyDziennik", item: ORIGIN + "/przeglad/" },
         { name: issue.title, item: canonical },
       ]);
+      // CSP belongs to the document, not a client-side navigation.
+      // Remove the Astro transition marker in both navigation directions.
+      // Nonce only original trusted shell scripts, never inserted article markup.
+      const scriptNonce = randomBytes(16).toString("base64");
       let rewriter = new globalThis.HTMLRewriter()
+        .on("meta[name=\"astro-view-transitions-enabled\"]", { element(element) { element.remove(); } })
+        .on("script:not([src])", { element(element) { element.setAttribute("nonce", scriptNonce); } })
         .on("title", { element(element) { element.setInnerContent(issue.title + " · TRAVNY"); } })
         .on("meta[name=\"description\"]", { element(element) { element.setAttribute("content", issue.description); } })
         .on("link[rel=\"canonical\"]", { element(element) { element.setAttribute("href", canonical); } })
@@ -335,6 +342,8 @@ ${renderDigestMagazine(issue.magazine, "sections")}
       headers.delete("etag");
       headers.set("content-language", "pl");
       headers.set("referrer-policy", "no-referrer");
+      headers.set("x-content-type-options", "nosniff");
+      headers.append("content-security-policy", `script-src 'self' 'nonce-${scriptNonce}'; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com https://open.spotify.com`);
       varyAccept(headers);
       headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
       return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {

@@ -183,14 +183,17 @@ test('Grok context exhaustion is billed but never a provider cooldown', async ()
   assert.equal(providerCooldownDurationMs('xai', 'context_budget', env), null);
 });
 
-test('oversized strict Grok request can skip to another paid reserve before inference', async () => {
-  const request = new Request(endpoint.replace('/v1/chat/completions', '/v1/paid-once/chat/completions'), {
+function strictReviewRequest(): Request {
+  return new Request(endpoint.replace('/v1/chat/completions', '/v1/paid-once/chat/completions'), {
     method: 'POST', headers: { Authorization: 'Bearer check', 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: 'kanarek-review-paid', stream: false, max_tokens: 8192,
       messages: [{ role: 'user', content: 'Review.' }] }),
   });
+}
+
+test('strict Grok pre-admission rejection allows the next paid reserve', async () => {
   let calls = 0;
-  const response = await handleReviewRouterRequest(request, {
+  const response = await handleReviewRouterRequest(strictReviewRequest(), {
     KANAREK_REVIEW_ROUTER_TOKEN: 'check',
     KANAREK_REVIEW_PAID_PROVIDER_ORDER: 'xai,deepseek',
     KANAREK_REVIEW_DEEPSEEK_MODEL: 'deepseek-flash',

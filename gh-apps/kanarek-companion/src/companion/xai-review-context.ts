@@ -13,7 +13,7 @@ export function jsonBytes(serialized: string): number {
 }
 
 // Keep structured pages intact; preserve actual offsets/line ranges.
-type PageBuilder<T> = (count: number) => T;
+type PageBuilder<T> = (...args: [number]) => T;
 
 export function fitToolPage<T extends Record<string, unknown>>(maxCount: number, page: PageBuilder<T>): T | typeof PAGE_TOO_LARGE {
   let count = maxCount;
@@ -27,7 +27,7 @@ export function fitToolPage<T extends Record<string, unknown>>(maxCount: number,
 }
 
 export function compactToolOutput(value: unknown): { output: string; limited: boolean } {
-  const output = JSON.stringify(value === undefined ? {} : value);
+  const output = (JSON.stringify(value) as string | undefined) ?? '{}';
   if (jsonBytes(output) <= GROK_TOOL_BYTES) {
     const limited = value !== null && typeof value === 'object' && 'error' in value
       && value.error === PAGE_TOO_LARGE.error;
@@ -38,8 +38,46 @@ export function compactToolOutput(value: unknown): { output: string; limited: bo
 
 // Offsets are Unicode code points; never split a surrogate pair across pages.
 export function fitTextPage<T extends Record<string, unknown>>(text: string, offset: number, limit: number,
-  page: (chunk: string, next: number | null, total: number) => T): T | typeof PAGE_TOO_LARGE {
+  page: (...args: [string, number | null, number]) => T): T | typeof PAGE_TOO_LARGE {
   const points = Array.from(text);
   return fitToolPage(Math.min(limit, Math.max(0, points.length - offset)), (count) =>
     page(points.slice(offset, offset + count).join(''), offset + count < points.length ? offset + count : null, points.length));
+}
+
+/** Verify GitHub's full patch against its per-file change counts and hunk lengths. */
+export function completePatch(patch: string, additions: unknown, deletions: unknown): boolean {
+  if (typeof additions !== 'number' || typeof deletions !== 'number' || !patch) return false;
+  let left = 0;
+  let right = 0;
+  let added = 0;
+  let deleted = 0;
+  let hunks = 0;
+  const lines = patch.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  for (const line of lines) {
+    const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+    if (header) {
+      if (left !== 0 || right !== 0) return false;
+      left = Number(header[1] ?? 1);
+      right = Number(header[2] ?? 1);
+      hunks++;
+    } else if (line.startsWith('\\ No newline at end of file')) {
+      continue;
+    } else if (hunks === 0) {
+      return false;
+    } else if (line.startsWith('+')) {
+      right--;
+      added++;
+    } else if (line.startsWith('-')) {
+      left--;
+      deleted++;
+    } else if (line.startsWith(' ')) {
+      left--;
+      right--;
+    } else {
+      return false;
+    }
+    if (left < 0 || right < 0) return false;
+  }
+  return hunks > 0 && left === 0 && right === 0 && added === additions && deleted === deletions;
 }

@@ -86,3 +86,6 @@
 .digest-magazine .callout p { font: 15px/1.6 system-ui,sans-serif; margin: 0 0 8px; white-space: pre-line; }
 .digest-magazine .tone-warning { border-inline-start-color: var(--yellow); }
 .digest-magazine .tone-tip { border-inline-start-color: var(--pink); }
+
+.digest-magazine .aspect-square .load-player:not([hidden]) { aspect-ratio: 1; }
+.digest-magazine .aspect-portrait .load-player:not([hidden]) { aspect-ratio: 3/4; }

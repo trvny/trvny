@@ -1,24 +1,26 @@
 import { z } from 'zod';
-import { isHttpsUrl, isDigestMediaUrl, digestEmbed } from './digest-magazine.mjs';
+import { isHttpsUrl, digestEmbed } from './digest-magazine.mjs';
 
 const text = z.string().trim().min(1);
-const link = z.strictObject({ label: text, url: text.refine(isHttpsUrl).describe('Public HTTPS URL; no embedded credentials.') });
+const https = text.regex(/^https:\/\/[^\s\\]+$/u).refine(isHttpsUrl).describe('Public HTTPS URL; no embedded credentials.');
+const link = z.strictObject({ label: text, url: https });
 const fact = z.strictObject({ label: text, value: text });
 const sectionKind = z.enum(["news","memes","freebies","cars","timeline","data","poland","world","science","ai","games","football","music","film","local","weather","gallery"]);
-const media = z.strictObject({
-  kind: z.enum(['image', 'video', 'embed']).default('image'),
-  src: text.describe("HTTPS media or /przeglad/assets/ file. For embed, use original YouTube, Vimeo, TikTok or Spotify URL, not iframe code."),
-  alt: text,
-  credit: text,
-  source: text.refine(isHttpsUrl).optional(),
-  aspect: z.enum(['wide', 'square', 'portrait']).optional().describe("Omit for official embeds; provider controls dimensions."),
-  transcript: text.optional().describe("Required for direct video; meaningful audio/visual description."),
-}).refine(item => item.kind === 'embed' ? Boolean(digestEmbed(item.src)) : isDigestMediaUrl(item.src), {
-  message: 'Use a supported official source URL or a valid digest media URL.',
-}).refine(item => item.kind !== 'embed' || item.aspect === undefined, {
-  message: 'Embeds use provider-specific dimensions; omit aspect.',
-}).refine(item => item.kind !== 'video' || Boolean(item.transcript), {
-  message: 'Video requires a transcript or description of meaningful audio and visuals.',
+const mediaBase = { alt: text, credit: text, source: https.optional() };
+const aspect = z.enum(['wide', 'square', 'portrait']).optional();
+const localImage = text.regex(/^\/przeglad\/assets\/[a-zA-Z0-9_-]+\.(?:svg|png|webp|jpe?g|gif|avif)$/u);
+const localVideo = text.regex(/^\/przeglad\/assets\/[a-zA-Z0-9_-]+\.(?:mp4|webm)$/u);
+const media = z.union([
+  z.strictObject({ kind: z.literal('image').default('image'), src: z.union([https, localImage]), ...mediaBase, aspect, transcript: text.optional() }),
+  z.strictObject({ kind: z.literal('video'), src: z.union([https, localVideo]), ...mediaBase, aspect, transcript: text.describe('Meaningful audio and visual description.') }),
+  z.strictObject({ kind: z.literal('embed'), src: https.refine(value => Boolean(digestEmbed(value)), { message: 'Use an official YouTube, Vimeo, TikTok or Spotify source URL.' }), ...mediaBase, transcript: text.optional() }),
+]);
+const table = z.strictObject({
+  title: text,
+  columns: z.array(text).min(2).max(8),
+  rows: z.array(z.array(text).min(2).max(8)).min(1).max(30),
+}).refine(value => value.rows.every(row => row.length === value.columns.length), {
+  message: 'Table rows must match column count.',
 });
 const card = z.strictObject({
   title: text,
@@ -47,13 +49,7 @@ export const magazineSchema = z.strictObject({
     kind: sectionKind,
     layout: z.enum(['grid', 'list', 'feature']).default('grid'),
     gallery: z.array(media).max(12).optional(),
-    table: z.strictObject({
-      title: text,
-      columns: z.array(text).min(2).max(8),
-      rows: z.array(z.array(text).min(2).max(8)).min(1).max(30),
-    }).refine(table => table.rows.every(row => row.length === table.columns.length), {
-      message: 'Table rows must match column count.',
-    }).optional(),
+    table: table.optional(),
     title: text,
     intro: text.optional(),
     cards: z.array(card).max(30).optional(),
@@ -72,8 +68,21 @@ export const magazineSchema = z.strictObject({
 
 export function magazineJsonSchema() {
   return {
-    ...z.toJSONSchema(magazineSchema, { io: 'input', reused: 'ref' }),
+    ...z.toJSONSchema(magazineSchema, {
+      io: 'input', reused: 'ref',
+      override: ({ zodSchema, jsonSchema }) => {
+        if (zodSchema !== table) return;
+        jsonSchema.allOf = Array.from({ length: 7 }, (_, index) => {
+          const width = index + 2;
+          const size = { minItems: width, maxItems: width };
+          return {
+            if: { properties: { columns: size } },
+            then: { properties: { rows: { items: size } } },
+          };
+        });
+      },
+    }),
     title: 'CoCzyDziennik magazine',
-    description: 'Declarative magazine layout; server also validates media URLs, embed providers, video transcripts and table row widths.',
+    description: 'Declarative magazine layout; server also verifies parsed HTTPS URLs, official player IDs and trimmed nonblank text.',
   };
 }

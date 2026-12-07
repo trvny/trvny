@@ -44,7 +44,10 @@ export function validateDigestMetadata(value) {
   }
   const magazine = value.magazine === undefined ? null : magazineSchema.safeParse(value.magazine);
   if (magazine && !magazine.success) {
-    return { ok: false, error: "Invalid magazine: " + magazine.error.issues[0].path.join(".") };
+    const problem = magazine.error.issues[0];
+    const location = problem.path.join(".") || "root";
+    const reason = problem.code === "unrecognized_keys" ? "Unknown field." : problem.message;
+    return { ok: false, error: `Invalid magazine at ${location}: ${reason}` };
   }
   return { ok: true, value: {
     ...(magazine ? { magazine: magazine.data } : {}),
@@ -149,7 +152,12 @@ export function getPublishedIssue(env, date) {
 function decodeMagazine(row) {
   if (!row) return null;
   const { magazine, ...rest } = row;
-  return magazine ? { ...rest, magazine: magazineSchema.parse(JSON.parse(magazine)) } : rest;
+  if (!magazine) return rest;
+  const parsed = magazineSchema.safeParse(JSON.parse(magazine));
+  if (parsed.success) return { ...rest, magazine: parsed.data };
+  // Do not lose the original editorial prose if a future schema rejects old data.
+  console.warn("digest_magazine_invalid");
+  return { ...rest, magazineUnavailable: true };
 }
 
 function receipt(row) {
@@ -240,11 +248,15 @@ export async function digestApi(context) {
     const [, id, action] = match;
     const row = await db.prepare("SELECT " + META + ",markdown,magazine FROM digest_submissions WHERE id=?").bind(id).first();
     if (!row) return json({ error: "Not found." }, 404);
-    if (request.method === "GET" && !action) return json({ ok: true, submission: decodeMagazine(row) });
+    if (request.method === "GET" && !action) {
+      const detail = decodeMagazine(row);
+      return json({ ok: true, submission: detail });
+    }
     if (request.method !== "POST" || !action) return json({ error: "Method not allowed." }, 405);
     const status = action === "approve" ? "published" : "rejected";
     if (row.status === status) return json(receipt(row));
     if (row.status !== "pending") return json({ error: "Submission changed." }, 409);
+    if (status === "published" && decodeMagazine(row).magazineUnavailable) return json({ error: "Stored magazine is invalid." }, 409);
     if (status === "published" && (await staticDigestIndex(context)).some(item => item.id === row.date)) {
       return json({ error: "Issue already exists." }, 409);
     }
@@ -279,7 +291,7 @@ export function renderDigestMarkdown(markdown) {
 }
 
 export function markdownResponse(issue, headOnly = false) {
-  return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + (issue.magazine ? "\n\n" + magazineToMarkdown(issue.magazine) : "") + "\n", {
+  return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + (issue.magazine ? "\n\n" + magazineToMarkdown(issue.magazine) : issue.magazineUnavailable ? "\n\nMagazine content unavailable." : "") + "\n", {
     headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store",
       vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
   });

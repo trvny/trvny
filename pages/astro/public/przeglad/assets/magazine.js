@@ -6,7 +6,7 @@ function mountEmbeds() {
       button.hidden = false;
       button.addEventListener('click', () => {
         button.replaceWith(template.content.cloneNode(true));
-        root.querySelector('iframe')?.focus();
+        root.querySelector('iframe, video, img')?.focus();
       }, { once: true });
     }
   }

@@ -76,7 +76,7 @@ Or send application/json with date, title, description, markdown, magazine:
 
 Fields and limits: magazine.schema.json. cover, stats, sections, note, callouts. Section kinds: news, memes, freebies, cars, timeline, data, poland, world, science, ai, games, football, music, film, local, weather, gallery. Layout: grid, list, feature. Section gallery, table, chart, cards, intro, note, callouts. Cards: media, gallery, kicker, quote, score, price, previousPrice, deadline, facts, links, body. Chart: nonnegative finite values, one unit, source. Tables: equal column and row widths. Callout tones: info, tip, warning, fact.
 
-Media: image (including GIF), video (direct URL, transcript/description required), embed (official public YouTube, Vimeo, TikTok, Spotify source link; never arbitrary iframe). Use public HTTPS or dedicated local digest assets, verified source, credit and alt text. No autoplay. Official players load on reader click. Only published media renders; moderation shows inert text. No remote upload or server fetch. Markdown variant includes rich content and source links.
+Media: image (including GIF), video (direct URL, transcript/description required), embed (official public YouTube, Vimeo, TikTok, Spotify source link; never arbitrary iframe). Use public HTTPS or dedicated local digest assets, verified source, credit and alt text. No autoplay. External images, videos and official players load on reader click. Local editorial assets load normally. Only published media renders; moderation shows inert text. No remote upload or server fetch. Markdown variant includes rich content and source links.
 
 ## Credentials
 
@@ -91,4 +91,4 @@ Cloudflare Worker bartek secrets: DIGEST_PUBLISH_TOKEN (required owner), DIGEST_
 GET /api/przeglad/submissions — pending list (max 100).
 GET /api/przeglad/submissions/{id} — full submission.
 POST /api/przeglad/submissions/{id}/approve or /reject — no body.
-Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; manual confirmation and token required.
+Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; server validates magazine on submission. Manual confirmation and token required.

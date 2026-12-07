@@ -1,8 +1,8 @@
+import { encode } from 'micromark-util-encode';
 import { chartMax, digestEmbed, isDigestMediaUrl, isHttpsUrl } from './digest-magazine.mjs';
 
 // Shared by static Astro editions and runtime D1 editions. No raw publisher HTML.
-const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+const esc = value => encode(String(value ?? ''));
 const each = (items, render) => (items ?? []).map(render).join('');
 const text = (tag, value, cls = '') => value ? `<${tag}${cls ? ` class="${cls}"` : ''}>${esc(value)}</${tag}>` : '';
 const link = (url, label, cls = '') => isHttpsUrl(url)
@@ -12,6 +12,13 @@ const icon = kind => `<svg aria-hidden="true"><use href="/przeglad/assets/sectio
 const facts = (items, cls) => items?.length ? `<dl class="${cls}">${each(items, item =>
   `<div><dt>${esc(item.label)}</dt><dd>${esc(item.value)}</dd></div>`)}</dl>` : '';
 const links = items => items?.length ? `<div class="sources">${each(items, item => link(item.url, `${item.label} ↗`))}</div>` : '';
+
+function consentMedia(content, media) {
+  return `<div class="source-embed" data-digest-embed><div class="player-slot">
+    <button type="button" class="load-player" hidden><span class="play-icon" aria-hidden="true">▶</span>
+    <strong>Wczytaj multimedia</strong><span class="privacy-note">Połączenie z zewnętrznym serwisem: ${esc(new URL(media.src).hostname)}</span></button>
+    <template>${content}</template></div>${link(media.src, 'Otwórz źródło ↗', 'original')}</div>`;
+}
 
 function renderEmbed(media) {
   const player = digestEmbed(media.src);
@@ -35,6 +42,8 @@ function renderMedia(media, eager = false) {
     content = `<img src="${esc(media.src)}" alt="${esc(media.alt)}" loading="${
        eager ? 'eager' : 'lazy'}" decoding="async" referrerpolicy="no-referrer">`;
   }
+  // Local editorial assets may load immediately; third-party requests need consent.
+  if (media.kind !== 'embed' && isHttpsUrl(media.src)) content = consentMedia(content, media);
   return `<figure class="digest-media aspect-${esc(media.aspect ?? 'wide')}">${content
      }${media.transcript ? `<details class="transcript"><summary>Transkrypcja / opis</summary>${text('p', media.transcript)}</details>` : ''
      }<figcaption>${esc(media.alt)} · ${link(media.source, media.credit)}</figcaption></figure>`;
@@ -101,10 +110,10 @@ export function renderDigestMagazine(magazine, part) {
 }
 
 // Machine-readable article fallback includes every editorial field, without player markup.
-const md = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const md = value => esc(value)
   .replace(/[\\[\]#*_~|!\x60]/gu, '\\$&').replace(/\r?\n/g, ' ');
 const mdLink = (url, label) => (isHttpsUrl(url) || isDigestMediaUrl(url))
-  ? `[${md(label)}](<${url.replaceAll('<', '%3C').replaceAll('>', '%3E')}>)` : md(label);
+  ? `[${md(label)}](<${esc(url.replaceAll('<', '%3C').replaceAll('>', '%3E'))}>)` : md(label);
 const mdList = (items, fn) => (items ?? []).map(fn);
 const mdFacts = items => mdList(items, item => `- ${md(item.label)}: ${md(item.value)}`);
 const mdLinks = items => mdList(items, item => `- ${mdLink(item.url, item.label)}`);
@@ -112,7 +121,7 @@ const mdMedia = item => item ? [
   `${mdLink(item.src, item.alt)} · ${mdLink(item.source, item.credit)}`,
   ...(item.transcript ? [md(item.transcript)] : []),
 ] : [];
-const mdCallouts = items => mdList(items, item => [`**${md(item.title)}**`, md(item.body), ...mdLinks(item.links)]).flat();
+const mdCallouts = items => mdList(items, item => [`**${md(item.tone ?? "info")}: ${md(item.title)}**`, md(item.body), ...mdLinks(item.links)]).flat();
 
 function mdCard(card) {
   return [
@@ -132,7 +141,7 @@ function mdSection(section) {
   ] : [];
   const chart = section.chart ? [md(section.chart.title), ...mdList(section.chart.items, item =>
     `- ${md(item.label)}: ${item.value} ${md(section.chart.unit)}`), ...mdLinks(section.chart.source ? [section.chart.source] : [])] : [];
-  return [`## ${md(section.title)}`, md(section.intro), ...mdList(section.gallery, mdMedia).flat(), ...table, ...chart,
+  return [`## ${md(section.title)}`, `Topic: ${md(section.kind)}`, md(section.intro), ...mdList(section.gallery, mdMedia).flat(), ...table, ...chart,
     ...mdList(section.cards, mdCard).flat(), ...mdCallouts(section.callouts), md(section.note)];
 }
 

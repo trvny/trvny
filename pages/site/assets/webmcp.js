@@ -346,7 +346,7 @@
   const prepareDigest = {
     name: "prepare_coczydziennik_submission",
     title: "Prepare CoCzyDziennik issue",
-    description: "Fill the inbox form with a v1 or v2 digest envelope. Does not publish or request credentials.",
+    description: "Fill the inbox form with a v1 or v2 digest envelope. Does not validate magazine contents, publish or request credentials.",
     inputSchema: { type: "object", properties: { envelope: { type: "string", maxLength: 131072 } }, required: ["envelope"], additionalProperties: false },
     annotations: { readOnlyHint: false },
     execute(input = {}) {
@@ -361,7 +361,8 @@
         const date = typeof meta?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(meta.date)
           ? new Date(meta.date + "T00:00:00Z") : null;
         const rich = parts[1] === "2";
-        if (!meta || Object.keys(meta).length !== (rich ? 4 : 3)
+        const allowed = rich ? ["date", "title", "description", "magazine"] : ["date", "title", "description"];
+        if (!meta || Object.keys(meta).length !== allowed.length || Object.keys(meta).some(key => !allowed.includes(key))
           || (rich && (!meta.magazine || typeof meta.magazine !== "object" || Array.isArray(meta.magazine))) || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== meta.date
           || !["title", "description"].every((key, index) => typeof meta[key] === "string" && meta[key].trim()
             && [...meta[key]].length <= [160, 500][index]
@@ -374,7 +375,7 @@
       const field = document.getElementById?.("digest-envelope");
       if (!field) return { ok: false, error: "Open /przeglad/inbox/ first." };
       field.value = envelope;
-      return { ok: true, status: "Prepared. Review and submit manually." };
+      return { ok: true, status: "Prepared. Server validates on submission; review and submit manually." };
     },
   };
   const definitions = [tool, readDestinations, catalogue, radioNow, tvList, tvStream, projectSearch, infrastructure, siteSearch, prepareDigest];

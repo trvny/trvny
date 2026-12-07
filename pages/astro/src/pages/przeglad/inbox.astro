@@ -62,7 +62,7 @@ function initInbox() {
       view.addEventListener('click', () => void run(async () => {
         const { submission } = await api('submissions/' + item.id);
         const preview = document.createElement('pre');
-        preview.textContent = submission.description + '\n\n' + submission.markdown + (submission.magazine ? '\n\nMagazine:\n' + JSON.stringify(submission.magazine, null, 2) : '');
+        preview.textContent = (submission.magazineUnavailable ? 'Stored magazine unavailable. Reject and resubmit.\n\n' : '') + submission.description + '\n\n' + submission.markdown + (submission.magazine ? '\n\nMagazine:\n' + JSON.stringify(submission.magazine, null, 2) : '');
         row.append(preview);
         view.disabled = true;
         for (const action of ['approve', 'reject']) {

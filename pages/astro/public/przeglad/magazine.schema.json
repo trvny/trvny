@@ -9,86 +9,165 @@
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema8"
+        "$ref": "#/$defs/__schema5"
       }
     },
     "sections": {
       "maxItems": 20,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema9"
+        "$ref": "#/$defs/__schema6"
       }
     },
     "note": {
-      "$ref": "#/$defs/__schema3"
+      "$ref": "#/$defs/__schema2"
     },
     "callouts": {
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema16"
+        "$ref": "#/$defs/__schema13"
       }
     }
   },
   "additionalProperties": false,
   "$defs": {
     "__schema0": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "$ref": "#/$defs/__schema1"
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "default": "image",
+              "type": "string",
+              "const": "image"
+            },
+            "src": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema1"
+                },
+                {
+                  "pattern": "^\\/przeglad\\/assets\\/[a-zA-Z0-9_-]+\\.(?:svg|png|webp|jpe?g|gif|avif)$",
+                  "$ref": "#/$defs/__schema2"
+                }
+              ]
+            },
+            "alt": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "credit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "aspect": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "transcript": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "src",
+            "alt",
+            "credit"
+          ],
+          "additionalProperties": false
         },
-        "src": {
-          "$ref": "#/$defs/__schema2"
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "video"
+            },
+            "src": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema1"
+                },
+                {
+                  "pattern": "^\\/przeglad\\/assets\\/[a-zA-Z0-9_-]+\\.(?:mp4|webm)$",
+                  "$ref": "#/$defs/__schema2"
+                }
+              ]
+            },
+            "alt": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "credit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "aspect": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "transcript": {
+              "description": "Meaningful audio and visual description.",
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "kind",
+            "src",
+            "alt",
+            "credit",
+            "transcript"
+          ],
+          "additionalProperties": false
         },
-        "alt": {
-          "$ref": "#/$defs/__schema3"
-        },
-        "credit": {
-          "$ref": "#/$defs/__schema3"
-        },
-        "source": {
-          "$ref": "#/$defs/__schema4"
-        },
-        "aspect": {
-          "$ref": "#/$defs/__schema5"
-        },
-        "transcript": {
-          "$ref": "#/$defs/__schema7"
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "embed"
+            },
+            "src": {
+              "$ref": "#/$defs/__schema1"
+            },
+            "alt": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "credit": {
+              "$ref": "#/$defs/__schema2"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "transcript": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": [
+            "kind",
+            "src",
+            "alt",
+            "credit"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "src",
-        "alt",
-        "credit"
-      ],
-      "additionalProperties": false
-    },
-    "__schema1": {
-      "default": "image",
-      "type": "string",
-      "enum": [
-        "image",
-        "video",
-        "embed"
       ]
     },
-    "__schema2": {
-      "description": "HTTPS media or /przeglad/assets/ file. For embed, use original YouTube, Vimeo, TikTok or Spotify URL, not iframe code.",
-      "$ref": "#/$defs/__schema3"
+    "__schema1": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^https:\\/\\/[^\\s\\\\]+$",
+      "description": "Public HTTPS URL; no embedded credentials.",
+      "$ref": "#/$defs/__schema2"
     },
-    "__schema3": {
+    "__schema2": {
       "type": "string",
       "minLength": 1
     },
+    "__schema3": {
+      "$ref": "#/$defs/__schema1"
+    },
     "__schema4": {
-      "$ref": "#/$defs/__schema3"
-    },
-    "__schema5": {
-      "description": "Omit for official embeds; provider controls dimensions.",
-      "$ref": "#/$defs/__schema6"
-    },
-    "__schema6": {
       "type": "string",
       "enum": [
         "wide",
@@ -96,18 +175,14 @@
         "portrait"
       ]
     },
-    "__schema7": {
-      "description": "Required for direct video; meaningful audio/visual description.",
-      "$ref": "#/$defs/__schema3"
-    },
-    "__schema8": {
+    "__schema5": {
       "type": "object",
       "properties": {
         "label": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "value": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         }
       },
       "required": [
@@ -116,7 +191,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema9": {
+    "__schema6": {
       "type": "object",
       "properties": {
         "kind": {
@@ -161,13 +236,13 @@
           "type": "object",
           "properties": {
             "title": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "columns": {
-              "$ref": "#/$defs/__schema10"
+              "$ref": "#/$defs/__schema7"
             },
             "rows": {
-              "$ref": "#/$defs/__schema11"
+              "$ref": "#/$defs/__schema8"
             }
           },
           "required": [
@@ -175,39 +250,181 @@
             "columns",
             "rows"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 3,
+                      "maxItems": 3
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 4,
+                    "maxItems": 4
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 5,
+                    "maxItems": 5
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 5,
+                      "maxItems": 5
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 6,
+                    "maxItems": 6
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 6,
+                      "maxItems": 6
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 7,
+                    "maxItems": 7
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 7,
+                      "maxItems": 7
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "columns": {
+                    "minItems": 8,
+                    "maxItems": 8
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "rows": {
+                    "items": {
+                      "minItems": 8,
+                      "maxItems": 8
+                    }
+                  }
+                }
+              }
+            }
+          ]
         },
         "title": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "intro": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "cards": {
           "maxItems": 30,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema13"
+            "$ref": "#/$defs/__schema10"
           }
         },
         "chart": {
           "type": "object",
           "properties": {
             "title": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "unit": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "source": {
-              "$ref": "#/$defs/__schema14"
+              "$ref": "#/$defs/__schema11"
             },
             "items": {
               "minItems": 1,
               "maxItems": 20,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema15"
+                "$ref": "#/$defs/__schema12"
               }
             }
           },
@@ -219,13 +436,13 @@
           "additionalProperties": false
         },
         "note": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "callouts": {
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema16"
+            "$ref": "#/$defs/__schema13"
           }
         }
       },
@@ -235,38 +452,38 @@
       ],
       "additionalProperties": false
     },
-    "__schema10": {
+    "__schema7": {
       "minItems": 2,
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema3"
+        "$ref": "#/$defs/__schema2"
       }
     },
-    "__schema11": {
+    "__schema8": {
       "minItems": 1,
       "maxItems": 30,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema12"
+        "$ref": "#/$defs/__schema9"
       }
     },
-    "__schema12": {
+    "__schema9": {
       "minItems": 2,
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/$defs/__schema3"
+        "$ref": "#/$defs/__schema2"
       }
     },
-    "__schema13": {
+    "__schema10": {
       "type": "object",
       "properties": {
         "title": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "body": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "media": {
           "$ref": "#/$defs/__schema0"
@@ -279,16 +496,16 @@
           }
         },
         "kicker": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "quote": {
           "type": "object",
           "properties": {
             "text": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "attribution": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             }
           },
           "required": [
@@ -301,16 +518,16 @@
           "type": "object",
           "properties": {
             "home": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "away": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "result": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             },
             "detail": {
-              "$ref": "#/$defs/__schema3"
+              "$ref": "#/$defs/__schema2"
             }
           },
           "required": [
@@ -321,26 +538,26 @@
           "additionalProperties": false
         },
         "price": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "previousPrice": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "deadline": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "facts": {
           "maxItems": 12,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema8"
+            "$ref": "#/$defs/__schema5"
           }
         },
         "links": {
           "maxItems": 10,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema14"
+            "$ref": "#/$defs/__schema11"
           }
         }
       },
@@ -349,17 +566,14 @@
       ],
       "additionalProperties": false
     },
-    "__schema14": {
+    "__schema11": {
       "type": "object",
       "properties": {
         "label": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "url": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Public HTTPS URL; no embedded credentials.",
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema1"
         }
       },
       "required": [
@@ -368,11 +582,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema15": {
+    "__schema12": {
       "type": "object",
       "properties": {
         "label": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "value": {
           "type": "number",
@@ -385,7 +599,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema16": {
+    "__schema13": {
       "type": "object",
       "properties": {
         "tone": {
@@ -399,16 +613,16 @@
           ]
         },
         "title": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "body": {
-          "$ref": "#/$defs/__schema3"
+          "$ref": "#/$defs/__schema2"
         },
         "links": {
           "maxItems": 5,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema14"
+            "$ref": "#/$defs/__schema11"
           }
         }
       },
@@ -420,5 +634,5 @@
     }
   },
   "title": "CoCzyDziennik magazine",
-  "description": "Declarative magazine layout; server also validates media URLs, embed providers, video transcripts and table row widths."
+  "description": "Declarative magazine layout; server also verifies parsed HTTPS URLs, official player IDs and trimmed nonblank text."
 }

@@ -25,12 +25,12 @@ export async function hubHead(context, get) {
 export async function loadPrivateJson(context, { path, local, valid, empty, timeoutMs }) {
   const controller = new AbortController();
   const { signal } = controller;
+  const binding = context.env?.HUB_BACKEND;
+  const bindingRequest = binding ? new Request(new URL(path, context.request.url), { signal }) : null;
   async function read() {
-    const binding = context.env?.HUB_BACKEND;
     if (binding) {
       try {
-        const request = new Request(new URL(path, context.request.url), { signal });
-        const response = await binding.fetch(request);
+        const response = await binding.fetch(bindingRequest);
         if (response.ok) {
           const data = await response.json();
           if (valid(data)) return data;
@@ -47,6 +47,8 @@ export async function loadPrivateJson(context, { path, local, valid, empty, time
   const deadline = new Promise(resolve => {
     timer = setTimeout(() => {
       controller.abort();
+      // Retain the request until abort propagation completes (Node 24 Request signals).
+      if (bindingRequest && !bindingRequest.signal.aborted) console.warn("hub_request_abort_not_propagated");
       resolve(empty);
     }, timeoutMs);
   });

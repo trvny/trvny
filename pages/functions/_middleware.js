@@ -7,6 +7,7 @@ import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
 import { forwardHubRequest } from "./_shared/hub-backend.js";
 import { breadcrumbJson } from "../astro/src/lib/breadcrumbs.mjs";
+import { MAGAZINE_HEAD } from "../astro/src/lib/digest-magazine.mjs";
 import { renderDigestMagazine } from "../astro/src/lib/digest-render.mjs";
 import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.js";
 
@@ -297,6 +298,7 @@ export async function onRequest(context) {
 <div class="rule"></div>
 ${renderDigestMagazine(issue.magazine, "lead")}
 <div class="digest-prose">${renderDigestMarkdown(issue.markdown)}</div>
+${issue.magazineUnavailable ? '<p role="status">Część magazynowa jest chwilowo niedostępna.</p>' : ""}
 ${renderDigestMagazine(issue.magazine, "sections")}
 <p><a href="/przeglad/">Wszystkie wydania</a></p>
 </article>`;
@@ -323,6 +325,7 @@ ${renderDigestMagazine(issue.magazine, "sections")}
         .on("link[rel=\"alternate\"][type=\"text/markdown\"]", { element(element) { element.remove(); } })
         .on("script[type=\"application/ld+json\"]", { element(element) { element.remove(); } })
         .on("head", { element(element) {
+        if (issue.magazine) element.append(MAGAZINE_HEAD, { html: true });
         element.append(`<meta property="og:type" content="article"><meta property="og:title" content="${escapeHtml(issue.title)} · TRAVNY"><meta property="og:description" content="${escapeHtml(issue.description)}"><meta property="og:url" content="${canonical}"><link rel="alternate" type="text/markdown" href="/przeglad/${date}/index.md"><script type="application/ld+json">${ld}</script><script type="application/ld+json">${crumbs}</script><meta property="og:image" content="https://bartek.lol/assets/og.png">`, { html: true });
       } });
       const response = rewriter.transform(shellResponse);

@@ -66,10 +66,11 @@ test('shared renderer escapes content, renders rich media, cards and callouts', 
   });
   const lead=renderDigestMagazine(magazine,'lead');
   const sections=renderDigestMagazine(magazine,'sections');
-  assert.match(lead,/<img src="https:\/\/example\.com\/cover\.gif"/);
+  assert.match(lead,/<template><img src="https:\/\/example\.com\/cover\.gif"/);
   assert.match(lead,/alt="Cover &quot;quoted&quot;"/);
-  assert.match(sections,/<video controls playsinline preload="none"/);
+  assert.match(sections,/<template><video controls playsinline preload="none"/);
   assert.match(sections,/<template><iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/M7lc1UVf-VE"/);
+  assert.doesNotMatch((lead + sections).replace(/<template>[\s\S]*?<\/template>/g, ""), /<(?:img|iframe|video|source)\b[^>]*\bsrc="https:/i);
   assert.match(sections,/sandbox="allow-scripts allow-same-origin allow-presentation"/);
   assert.match(sections,/<meter min="0" max="2" value="1"/);
   assert.match(sections,/<table>/);
@@ -80,4 +81,11 @@ test('shared renderer escapes content, renders rich media, cards and callouts', 
   assert.doesNotMatch(sections,/<script|<img src=x/);
   assert.match(magazineToMarkdown(magazine),/https:\/\/example\.com\/cover\.gif/);
   assert.match(magazineToMarkdown(magazine),/0 PLN/);
+});
+
+test('Markdown source URLs preserve literal entity-like query values', () => {
+  const magazine = {sections:[{kind:'news',title:'News',cards:[{title:'Source',links:[
+    {label:'Original',url:'https://example.com/?ref=x&copy;y'},
+  ]}]}]};
+  assert.match(magazineToMarkdown(magazine), /ref=x&amp;copy;y/);
 });

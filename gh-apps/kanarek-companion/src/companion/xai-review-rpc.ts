@@ -11,6 +11,7 @@ export interface XaiReviewRpcResult {
   payload: JsonObject;
   retryAfter?: string;
   billed?: true;
+  partial?: true;
 }
 
 function objectValue(value: unknown): JsonObject {
@@ -99,7 +100,11 @@ export async function requestGrokReview(
   const timeLeft = deadlineAt - Date.now() - 5_000;
   if (!Number.isFinite(timeLeft) || timeLeft <= 0) return error(504, 'xai_deadline_expired');
   const body = JSON.stringify(request);
-  if (jsonBytes(body) > GROK_REQUEST_BYTES) return error(413, 'xai_context_budget');
+  const bytes = jsonBytes(body);
+  if (bytes > GROK_REQUEST_BYTES) {
+    console.warn(JSON.stringify({ kanarekXaiReview: 'local_context_rejected', requestBytes: bytes }));
+    return error(413, 'xai_context_budget');
+  }
   let upstream: Response;
   try {
     upstream = await fetcher('https://api.x.ai/v1/responses', {

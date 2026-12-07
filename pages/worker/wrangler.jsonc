@@ -43,5 +43,26 @@
       "binding": "REACTOR_SERVICE",
       "service": "shitpost-reactor"
     }
-  ]
+  ],
+  "ratelimits": [
+    {
+      "name": "DIGEST_SUBMIT_RATE",
+      "namespace_id": "9361202",
+      "simple": {
+        "limit": 3,
+        "period": 60
+      }
+    },
+    {
+      "name": "DIGEST_PUBLIC_RATE",
+      "namespace_id": "9361203",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "DIGEST_PUBLIC_SUBMISSIONS": "true"
+  }
 }

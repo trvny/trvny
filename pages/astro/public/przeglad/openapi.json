@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "CoCzyDziennik publishing API",
-    "version": "2.0.0",
-    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. One active submission per issue date; reject pending before resubmitting different content. V1 plain Markdown remains supported; v2 adds a validated magazine object. Ordinary Markdown images remain links."
+    "version": "2.1.0",
+    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. Public submissions are rate limited, private until approved and do not reserve dates against authenticated publishers. One published issue per date. V1 plain Markdown remains supported; v2 adds a validated magazine object. Ordinary Markdown images remain links."
   },
   "servers": [
     {
@@ -14,8 +14,9 @@
     "/api/przeglad/submissions": {
       "post": {
         "operationId": "submitDigest",
-        "description": "Submit an issue for moderation. Does not publish.",
+        "description": "Submit for moderation. No token required for public submission; guest/owner bearer tokens bypass public quotas. Invalid supplied credentials are rejected. Anonymous dates: last 14 days through tomorrow UTC. Cross-origin browser submissions denied.",
         "security": [
+          {},
           {
             "guestToken": []
           },
@@ -125,6 +126,73 @@
           },
           "503": {
             "$ref": "#/components/responses/Error503"
+          },
+          "202": {
+            "description": "Public submission received or already processed. No private IDs or moderation status disclosed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "status"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "status": {
+                      "const": "received"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin browser submission denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Public inbox quota exceeded. Retry later or use a submit token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
           }
         }
       },
@@ -585,6 +653,14 @@
           "topics": {
             "type": "string",
             "description": "JSON-encoded array of topic IDs."
+          },
+          "anonymous": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "1 for public submissions; owner moderation only."
           }
         }
       },

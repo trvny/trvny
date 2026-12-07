@@ -335,6 +335,8 @@ ${renderDigestMagazine(issue.magazine, "sections")}
       headers.delete("etag");
       headers.set("content-language", "pl");
       headers.set("referrer-policy", "no-referrer");
+      headers.set("x-content-type-options", "nosniff");
+      headers.append("content-security-policy", "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com https://open.spotify.com");
       varyAccept(headers);
       headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
       return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {

@@ -13,14 +13,13 @@
 
 Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Markdown provides editorial context; avoid duplicating card content. V1 is a legacy compatibility fallback only, not the standard publishing format.
 
-POST https://bartek.lol/api/przeglad/submissions — guest or owner token; pending review.
+POST https://bartek.lol/api/przeglad/submissions — public submission; no token needed. Guest/owner token optional; pending review.
 POST https://bartek.lol/api/przeglad/publish — owner token only; immediate publication.
-Header: Authorization: Bearer <token>. Obtain the appropriate token from the operator. Never include credentials in issue content, URLs or chat logs.
+For public submission, omit Authorization entirely. For trusted submission, publication or moderation: Authorization: Bearer <token>. Obtain the appropriate token from the operator. Never include credentials in issue content, URLs or chat logs.
 Content-Type: text/markdown (or text/plain). UTF-8. LF or CRLF.
 
 ```sh
 curl -sS --fail-with-body https://bartek.lol/api/przeglad/submissions \
-  -H "Authorization: Bearer $DIGEST_SUBMIT_TOKEN" \
   -H "Content-Type: text/markdown" --data-binary @issue.md
 ```
 
@@ -86,15 +85,21 @@ Verified facts and [source](https://example.com/).
 
 ## Credentials
 
-Cloudflare Worker bartek secrets: DIGEST_PUBLISH_TOKEN (required owner), DIGEST_SUBMIT_TOKEN (optional guest). No anonymous submission. Guest cannot publish, list or approve. Configure via dashboard Worker Settings > Variables and Secrets or Wrangler secret put; never commit secrets. Owner token required for moderation.
+Cloudflare Worker bartek secrets: DIGEST_PUBLISH_TOKEN (required owner), DIGEST_SUBMIT_TOKEN (optional guest). Public submissions allowed without a token. Guest cannot publish, list or approve. Set DIGEST_PUBLIC_SUBMISSIONS=false to disable anonymous intake; both rate-limit bindings required. Configure via dashboard Worker Settings > Variables and Secrets or Wrangler secret put; never commit secrets. Owner token required for moderation.
 
 ## Result
 
-201 accepted; 200 existing receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input (including Markdown over 100 KiB); 401 token missing/insufficient; 409 conflict or inbox full; 413 request body over 128 KiB; 503 unavailable. One active submission per date; reject pending before submitting different content. No overwrite. Identical retries return an existing receipt when compatible.
+202 public submission received or already processed (no private ID/status). 201 authenticated submission accepted; 200 existing authenticated receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input (including Markdown over 100 KiB); 401 invalid token or owner auth required; 403 cross-origin browser request; 429 public quota exceeded (Retry-After); 409 conflict or inbox full; 413 request body over 128 KiB; 503 unavailable. One published issue per date; authenticated drafts reserve dates against other authenticated drafts. Public drafts never reserve dates against trusted publishers. No overwrite. Identical retries return an existing receipt when compatible.
+
+## Public inbox limits
+
+No CAPTCHA. Cloudflare approximate per-location limits: 3 requests/min per client IP; 30/min total. D1 atomic global limits: 10 new public submissions per rolling 24h, 10 pending public issues, 2 pending public drafts per date. Overall pending cap: 100. Public dates: UTC today minus 14 days through tomorrow. No raw IPs stored in D1. Invalid supplied credentials never fall back to anonymous. Browser cross-origin submissions rejected; direct HTTP clients supported. Public drafts require owner approval. Do not retry repeatedly after 429; use trusted submission token if available.
+
+Raw HTML/MDX/scripts never execute. Safe Markdown, strict magazine schema, escaped content, official embeds only; external media click-to-load. Moderation previews use plain text. Runtime HTML restricts frames, forms, base URLs and plugin objects.
 
 ## Owner moderation
 
 GET /api/przeglad/submissions — pending list (max 100).
 GET /api/przeglad/submissions/{id} — full submission.
 POST /api/przeglad/submissions/{id}/approve or /reject — no body.
-Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; server validates magazine on submission. Manual confirmation and token required.
+Owner token required. Pending content not public. Browser WebMCP prepare_coczydziennik_submission fills inbox only; server validates magazine on submission. Manual confirmation required; token optional for submission, required for publication or moderation.

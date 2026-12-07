@@ -342,3 +342,51 @@ test('nonserializable tool results retain an explicit JSON value', () => {
     assert.equal(compactToolOutput(value).output, '{}');
   }
 });
+
+test('GitHub stripped blank context lines count toward the hunk', () => {
+  assert.equal(completePatch('@@ -1,2 +1,2 @@\n-old\n+new\n', 1, 1), true);
+  assert.equal(completePatch('@@ -1,3 +1,3 @@\n\n-old\n+new\n ', 1, 1), true);
+  assert.equal(completePatch('@@ -1,3 +1,3 @@\n-old\n+new\n', 1, 1), false);
+});
+
+test('read_diff accepts long exact inventory paths without an arbitrary path ceiling', async () => {
+  const filename = 'nested/'.repeat(75) + 'source.ts';
+  const patch = '@@ -1 +1 @@\n-old\n+' + 'x'.repeat(2500);
+  let rounds = 0;
+  const result = await reviewFixture([{ filename, status: 'modified', patch, additions: 1, deletions: 1 }], (_url, init) => {
+    rounds++;
+    if (rounds === 1) return Promise.resolve(Response.json({ status: 'completed', output: [
+      { type: 'function_call', name: 'read_diff', call_id: 'c1', arguments: JSON.stringify({ path: filename, offset: 0 }) },
+    ] }));
+    const history = JSON.parse(String(init?.body)).input as Array<{ type?: string; output?: string }>;
+    const item = history.find((value) => value.type === 'function_call_output');
+    assert.equal(JSON.parse(item?.output ?? '{}').patch, patch);
+    return Promise.resolve(cleanResponse());
+  });
+  assert.equal(result.status, 200);
+});
+
+test('source continuations reuse the immutable file within a session', async () => {
+  let reads = 0;
+  let rounds = 0;
+  const target = { repository: 'trvny/trvny', number: 17, headSha: sha };
+  const result = await requestAgenticGrokReview({ model: 'grok-4.7' }, target, 'test-key', {
+    read: (path) => {
+      if (path.includes('/contents/')) {
+        reads++;
+        return Promise.resolve({ encoding: 'base64', content: btoa('line\n'.repeat(400)) });
+      }
+      return Promise.resolve(path.includes('/files?') ? smallFiles : { state: 'open', head: { sha }, changed_files: smallFiles.length });
+    },
+  }, () => {
+    rounds++;
+    if (rounds > 2) return Promise.resolve(cleanResponse());
+    return Promise.resolve(Response.json({ status: 'completed', output: [
+      { type: 'function_call', name: 'read_file', call_id: String(rounds), arguments: JSON.stringify({
+        path: 'src/source.ts', start_line: rounds === 1 ? 1 : 201, end_line: rounds === 1 ? 200 : 400, column: 0,
+      }) },
+    ] }));
+  }, Date.now() + 30_000);
+  assert.equal(result.status, 200);
+  assert.equal(reads, 1);
+});

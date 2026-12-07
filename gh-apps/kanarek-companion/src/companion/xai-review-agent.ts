@@ -313,12 +313,32 @@ export async function requestAgenticGrokReview(
   const searchResults = new Map<string, { paths: unknown[]; total: number; incomplete: boolean }>();
   let tree: string[] | null = null;
   let treeTruncated = false;
+  // Immutable head, bounded session-local cache. No data persisted between PRs.
+  const sourceCache = new Map<string, { lines: string[]; bytes: number }>();
+  let sourceCacheBytes = 0;
+  async function sourceLines(path: string): Promise<string[] | { error: string }> {
+    const cached = sourceCache.get(path);
+    if (cached) return cached.lines;
+    const raw = obj(await github.read(`${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${target.headSha}`));
+    if (raw.encoding !== 'base64' || typeof raw.content !== 'string') return { error: 'content_unavailable' };
+    if (raw.content.length > 2_000_000 || (typeof raw.size === 'number' && raw.size > 1_500_000)) return { error: 'file_too_large' };
+    const binary = atob(raw.content.replace(/\s/g, ''));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const lines = new TextDecoder().decode(bytes).split('\n');
+    // Account for decoded strings and per-line overhead, not only raw blob bytes.
+    const size = 2 * bytes.length + 32 * lines.length;
+    if (sourceCache.size < 8 && sourceCacheBytes + size <= 4 * 1024 * 1024) {
+      sourceCache.set(path, { lines, bytes: size });
+      sourceCacheBytes += size;
+    }
+    return lines;
+  }
   async function searchPage(query: string, pageNumber: number) {
     const key = JSON.stringify([query, pageNumber]);
     const cached = searchResults.get(key);
     if (cached) return cached;
-    const q = encodeURIComponent(`${query} repo:${target.repository}`);
-    const data = obj(await github.read(`/search/code?q=${q}&per_page=30&page=${pageNumber}`));
+    const encodedQuery = encodeURIComponent(`${query} repo:${target.repository}`);
+    const data = obj(await github.read(`/search/code?q=${encodedQuery}&per_page=30&page=${pageNumber}`));
     const paths = Array.isArray(data.items) ? data.items.map(obj).map((item) => item.path).slice(0, 30) : [];
     const total = typeof data.total_count === 'number' ? data.total_count : (pageNumber - 1) * 30 + paths.length;
     const loaded = { total, paths, incomplete: data.incomplete_results === true };
@@ -345,7 +365,7 @@ export async function requestAgenticGrokReview(
       }));
     }
     if (name === 'read_diff') {
-      const path = safePath(args.path);
+      const path = typeof args.path === 'string' ? args.path : null;
       const file = changed.find((item) => item.filename === path);
       if (!file) return { error: 'not_changed' };
       const offset = pageOffset(args.offset);
@@ -404,15 +424,8 @@ export async function requestAgenticGrokReview(
       const to = Number(args.end_line);
       if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 ||
         to < from || to - from > 600) return { error: 'invalid_line_window' };
-      const raw = obj(await github.read(repo + '/contents/' +
-        path.split('/').map(encodeURIComponent).join('/') + '?ref=' + target.headSha));
-      if (raw.encoding !== 'base64' || typeof raw.content !== 'string') return { error: 'content_unavailable' };
-      if (raw.content.length > 2_000_000 || (typeof raw.size === 'number' && raw.size > 1_500_000)) {
-        return { error: 'file_too_large' };
-      }
-      const binary = atob(raw.content.replace(/\s/g, ''));
-      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      const lines = new TextDecoder().decode(bytes).split('\n');
+      const lines = await sourceLines(path);
+      if (!Array.isArray(lines)) return lines;
       const column = pageOffset(args.column);
       if (column === null) return { error: 'invalid_column' };
       const available = Math.max(0, Math.min(to, lines.length) - from + 1);
@@ -437,22 +450,24 @@ export async function requestAgenticGrokReview(
   }));
   // Fit small complete diffs in the existing map budget, never add a bulk context dump.
   if ('files' in initial) {
-    const entries: Json[] = initial.files;
-    for (let index = 0; index < entries.length; index++) {
-      const file = changed[index];
+    const byPath = new Map(changed.map((file) => [file.filename, file]));
+    let remainingBytes = GROK_TOOL_BYTES - jsonBytes(JSON.stringify(initial));
+    for (const entry of initial.files) {
+      const file = byPath.get(entry.path);
+      if (!file || !requiresPatch(file) || typeof file.filename !== 'string') continue;
       const patch = file.patch;
-      if (!requiresPatch(file) || typeof file.filename !== 'string' || typeof patch !== 'string'
-        || jsonBytes(patch) > 2048 || !completePatch(patch, file.additions, file.deletions)) continue;
-      const entry = entries[index];
-      entries[index] = { ...entry, patch };
-      if (jsonBytes(JSON.stringify(initial)) <= GROK_TOOL_BYTES) {
-        diffCoverage.set(file.filename, Array.from(patch).length);
-      } else {
-        entries[index] = entry;
-      }
+      if (typeof patch !== 'string' || jsonBytes(patch) > 2048
+        || !completePatch(patch, file.additions, file.deletions)) continue;
+      const extraBytes = jsonBytes(JSON.stringify({ ...entry, patch })) - jsonBytes(JSON.stringify(entry));
+      if (extraBytes > remainingBytes) continue;
+      entry.patch = patch;
+      remainingBytes -= extraBytes;
+      diffCoverage.set(file.filename, Array.from(patch).length);
     }
   }
-  const coverageComplete = () => changed.every((file) => patchCovered(file, diffCoverage));
+  function coverageComplete(): boolean {
+    return changed.every((file) => patchCovered(file, diffCoverage));
+  }
   return runGrokAgentSession(request, target, fetcher, execute, apiKey, deadlineAt,
     initial, coverageComplete, coverageComplete());
 }

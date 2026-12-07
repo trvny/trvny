@@ -1,6 +1,6 @@
 import { GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
-import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_REPLAY_RESERVE_BYTES, GROK_TOOL_BYTES, jsonBytes, fitToolPage, fitTextPage, compactToolOutput, completePatch } from './xai-review-context.ts';
+import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_REPLAY_RESERVE_BYTES, GROK_TOOL_BYTES, jsonBytes, fitToolPage, fitTextPage, compactToolOutput, completePatch, DiffCoverage } from './xai-review-context.ts';
 import { reviewablePath, reviewInputState } from './webhook-review-context.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
@@ -157,7 +157,7 @@ export async function runGrokAgentSession(
     if (!finalize && round > 0 && (bytes + GROK_REPLAY_RESERVE_BYTES > GROK_REQUEST_BYTES
       || requestBytes + 2 * bytes + GROK_REPLAY_RESERVE_BYTES > GROK_SESSION_BYTES)) {
       finalize = true;
-      evidenceLimited = true;
+      // A terminal request retains all prior evidence; the coverage gate decides completeness.
       body = requestBody(finalize);
       bytes = jsonBytes(body);
     }
@@ -273,11 +273,11 @@ function requiresPatch(file: Json): boolean {
   return reviewInputState([{ filename: file.filename }], 0) === 'patch_unavailable';
 }
 
-function patchCovered(file: Json, coverage: ReadonlyMap<string, number>): boolean {
+function patchCovered(file: Json, coverage: DiffCoverage): boolean {
   if (!requiresPatch(file)) return true;
   return typeof file.filename === 'string' && typeof file.patch === 'string'
     && completePatch(file.patch, file.additions, file.deletions)
-    && (coverage.get(file.filename) ?? 0) >= Array.from(file.patch).length;
+    && coverage.prefix(file.filename) >= Array.from(file.patch).length;
 }
 
 export async function requestAgenticGrokReview(
@@ -288,15 +288,14 @@ export async function requestAgenticGrokReview(
   fetcher: typeof fetch,
   deadlineAt: number,
 ): Promise<AgentResult> {
-  const repo = '/repos/' + target.repository;
+  const repo = `/repos/${target.repository}`;
   if (deadlineAt - Date.now() <= 15_000) return fail('agent_setup_deadline', 504);
-  const pr = obj(await github.read(repo + '/pulls/' + target.number));
+  const pr = obj(await github.read(`${repo}/pulls/${target.number}`));
   if (obj(pr.head).sha !== target.headSha || pr.state !== 'open') return fail('agent_stale_pr', 409);
   const changed: Json[] = [];
   for (let page = 1; page <= 30; page++) {
     if (deadlineAt - Date.now() <= 15_000) return fail('agent_setup_deadline', 504);
-    const batch = await github.read(repo + '/pulls/' + target.number +
-      '/files?per_page=100&page=' + page) as Json[];
+    const batch = await github.read(`${repo}/pulls/${target.number}/files?per_page=100&page=${page}`) as Json[];
     changed.push(...batch);
     if (batch.length < 100) break;
   }
@@ -304,12 +303,12 @@ export async function requestAgenticGrokReview(
     path: file.filename, status: file.status, previous_path: file.previous_filename,
     reviewable: requiresPatch(file),
   }));
-  const currentPr = obj(await github.read(repo + '/pulls/' + target.number));
+  const currentPr = obj(await github.read(`${repo}/pulls/${target.number}`));
   if (obj(currentPr.head).sha !== target.headSha || changed.length !== pr.changed_files) {
     return fail('agent_changed_during_read', 409);
   }
   // Contiguous diff coverage; unseen or skipped changed patches cannot certify clean.
-  const diffCoverage = new Map<string, number>();
+  const diffCoverage = new DiffCoverage();
   const searchResults = new Map<string, { paths: unknown[]; total: number; incomplete: boolean }>();
   let tree: string[] | null = null;
   let treeTruncated = false;
@@ -376,14 +375,14 @@ export async function requestAgenticGrokReview(
         path, status: file.status, patch: chunk, offset, total_chars: total,
         has_more: next !== null, next_offset: next, previous_path: file.previous_filename ?? null,
       }));
-      if ('patch' in page && path && offset <= (diffCoverage.get(path) ?? 0)) {
-        diffCoverage.set(path, Math.max(diffCoverage.get(path) ?? 0, page.next_offset ?? page.total_chars));
+      if ('patch' in page && path) {
+        diffCoverage.add(path, offset, page.next_offset ?? page.total_chars);
       }
       return page;
     }
     if (name === 'list_paths') {
       if (!tree) {
-        const data = obj(await github.read(repo + '/git/trees/' + target.headSha + '?recursive=1'));
+        const data = obj(await github.read(`${repo}/git/trees/${target.headSha}?recursive=1`));
         treeTruncated = data.truncated === true;
         tree = Array.isArray(data.tree) ? data.tree.map(obj)
           .filter((item) => item.type === 'blob' && typeof item.path === 'string')
@@ -445,7 +444,7 @@ export async function requestAgenticGrokReview(
     return { error: 'unknown_tool' };
   };
   const initial = fitToolPage(Math.min(30, changedSummary.length), (count) => ({
-    count: changedSummary.length, files: changedSummary.slice(0, count),
+    count: changedSummary.length, files: changedSummary.slice(0, count).map((file) => ({ ...file })),
     next_offset: count < changedSummary.length ? count : null,
   }));
   // Fit small complete diffs in the existing map budget, never add a bulk context dump.
@@ -462,7 +461,7 @@ export async function requestAgenticGrokReview(
       if (extraBytes > remainingBytes) continue;
       entry.patch = patch;
       remainingBytes -= extraBytes;
-      diffCoverage.set(file.filename, Array.from(patch).length);
+      diffCoverage.add(file.filename, 0, Array.from(patch).length);
     }
   }
   function coverageComplete(): boolean {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agenticReviewTarget, runGrokAgentSession, requestAgenticGrokReview } from '../src/companion/xai-review-agent.ts';
-import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput } from '../src/companion/xai-review-context.ts';
+import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput, DiffCoverage } from '../src/companion/xai-review-context.ts';
 
 const sha = 'a'.repeat(40);
 const scope = { messages: [{ role: 'system', content: 'Review' }, {
@@ -221,7 +221,7 @@ test('Grok reserves final round and rejects an evidence-limited clean answer', a
   }
   const result = await runGrokAgentSession({ model: 'grok-4.7' },
     { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
-    () => Promise.resolve({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
+    () => Promise.resolve({ title: 'PR' }), 'test-key', Date.now() + 30_000, [], () => false);
   assert.equal(result.status, 413);
   assert.equal((result.payload.error as { code: string }).code, 'agent_context_budget_incomplete');
   assert.equal(result.billed, true);
@@ -389,4 +389,49 @@ test('source continuations reuse the immutable file within a session', async () 
   }, Date.now() + 30_000);
   assert.equal(result.status, 200);
   assert.equal(reads, 1);
+});
+
+test('diff coverage merges out-of-order pages and keeps real gaps', () => {
+  const coverage = new DiffCoverage();
+  coverage.add('a.ts', 12, 20);
+  assert.equal(coverage.prefix('a.ts'), 0);
+  coverage.add('a.ts', 0, 10);
+  assert.equal(coverage.prefix('a.ts'), 10);
+  coverage.add('a.ts', 9, 12);
+  assert.equal(coverage.prefix('a.ts'), 20);
+});
+
+test('fully covered review can finish at the context reserve', async () => {
+  let rounds = 0;
+  function fetcher(_url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    rounds++;
+    if (!('tools' in JSON.parse(String(init?.body)))) return Promise.resolve(cleanResponse());
+    return Promise.resolve(Response.json({ status: 'completed', output: [
+      { type: 'reasoning', encrypted_content: 'x'.repeat(26_000) },
+      { type: 'function_call', name: 'read_pr', call_id: String(rounds), arguments: '{}' },
+    ] }));
+  }
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
+    () => Promise.resolve({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 200);
+  assert.ok(!result.partial);
+  assert.equal(rounds, 3);
+});
+
+test('list_changed does not replay inlined patches', async () => {
+  let rounds = 0;
+  const result = await reviewFixture(smallFiles, (_url, init) => {
+    rounds++;
+    if (rounds === 1) return Promise.resolve(Response.json({ status: 'completed', output: [
+      { type: 'function_call', name: 'list_changed', call_id: 'c1', arguments: '{"query":"","offset":0}' },
+    ] }));
+    const history = JSON.parse(String(init?.body)).input as Array<{ type?: string; output?: string }>;
+    const item = history.find((value) => value.type === 'function_call_output');
+    const page = JSON.parse(item?.output ?? '{}');
+    assert.equal(page.files.length, 6);
+    assert.ok(page.files.every((file: Record<string, unknown>) => !('patch' in file)));
+    return Promise.resolve(cleanResponse());
+  });
+  assert.equal(result.status, 200);
 });

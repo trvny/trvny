@@ -42,6 +42,8 @@ const articleJson = article && JSON.stringify({
   <script type="application/ld+json" set:html={breadcrumbs} />
   {articleJson && <script type="application/ld+json" set:html={articleJson} />}
   <RadioRouter />
+  <link rel="stylesheet" href="/przeglad/assets/magazine.css" />
+  <script is:inline type="module" src="/przeglad/assets/magazine.js"></script>
     <Fragment set:html={pageShellHead(Astro.url.pathname)} />
     {markdownPath(Astro.url.pathname) && <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />}
 </head>

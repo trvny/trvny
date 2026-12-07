@@ -27,7 +27,7 @@ No new Worker, feed pipeline or duplicated source of truth.
 
 ## CoCzyDziennik publishing
 
-New issues: D1 `coczydziennik`, one record per submission, atomic status change.
+New issues: D1 `coczydziennik`, one record per submission, atomic status change. V1 plain Markdown; v2 structured magazine and Markdown.
 No content commits, PR, build or second feed. Existing Astro issues: immutable
 historical sources; original paths and Atom IDs retained. Never add duplicate dates.
 Never add digests to site/teksty/posts.json. One latest issue on home and Teksty;
@@ -37,11 +37,11 @@ new dates enter only via D1. Historical files are not a publishing path.
 ### Send
 
 Canonical public contract: [agent guide](public/przeglad/llms.txt),
-[OpenAPI 3.1](public/przeglad/openapi.json). Live endpoints:
+[OpenAPI 3.1](public/przeglad/openapi.json), [magazine schema](public/przeglad/magazine.schema.json). Live endpoints:
 [guide](https://bartek.lol/przeglad/llms.txt),
 [OpenAPI](https://bartek.lol/przeglad/openapi.json).
 
-### One-time deployment
+### Deployment
 
 Existing Worker `bartek`, binding `DIGEST_DB`. Apply all SQL migrations in
 `pages/worker/migrations/` before deployment.
@@ -54,9 +54,11 @@ Verify permalink, archive, JSON/Markdown, latest home and Teksty card, shared
 Atom feed (latest 100 by update). No per-issue sitemap entries. Preserve
 historical Astro source files and shared feed. Code/schema changes retain PR gates.
 
-### Historical magazine format
+### Magazine format
 
-Keep one Markdown file. Add structured data; Astro owns rendering. Legacy issues
+V2: magazine object in JSON API or single-line envelope metadata.
+Same schema and renderer as historical Astro frontmatter.
+Regenerate public schema: `npm run schema:magazine` in astro. Existing issues
 without `magazine` remain unchanged. Supported media: verified HTTPS images,
 GIFs, direct video files, official source embeds, or original local assets in `pages/astro/public/przeglad/assets/`.
 Use media only with permission or a known reuse basis. Credit creator and link

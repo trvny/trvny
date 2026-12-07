@@ -194,6 +194,10 @@ test("digest preparation accepts CRLF and fills only the form", async () => {
   field = { value: '' };
   assert.equal(tool.execute({ envelope }).ok, true);
   assert.equal(field.value, envelope);
+  const rich = envelope.replace('coczydziennik-v1','coczydziennik-v2').replace('"description":"Summary"','"description":"Summary","magazine":{"sections":[{"kind":"news","title":"Latest"}]}');
+  assert.equal(tool.execute({ envelope: rich }).ok, true);
+  assert.equal(field.value, rich);
+  assert.equal(tool.execute({ envelope: rich.replace('-v2','-v1') }).ok, false);
   assert.equal(tool.execute({ envelope: 'bad' }).ok, false);
   assert.equal(tool.execute({ envelope: envelope.replace('2026-12-06', '2026-02-31') }).ok, false);
   assert.equal(tool.execute({ envelope: envelope.replace('Summary', 'Bad\\u0000title') }).ok, false);

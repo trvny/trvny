@@ -1,0 +1,424 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "cover": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "stats": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema8"
+      }
+    },
+    "sections": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema9"
+      }
+    },
+    "note": {
+      "$ref": "#/$defs/__schema3"
+    },
+    "callouts": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema16"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "src": {
+          "$ref": "#/$defs/__schema2"
+        },
+        "alt": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "credit": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "source": {
+          "$ref": "#/$defs/__schema4"
+        },
+        "aspect": {
+          "$ref": "#/$defs/__schema5"
+        },
+        "transcript": {
+          "$ref": "#/$defs/__schema7"
+        }
+      },
+      "required": [
+        "src",
+        "alt",
+        "credit"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1": {
+      "default": "image",
+      "type": "string",
+      "enum": [
+        "image",
+        "video",
+        "embed"
+      ]
+    },
+    "__schema2": {
+      "description": "HTTPS media or /przeglad/assets/ file. For embed, use original YouTube, Vimeo, TikTok or Spotify URL, not iframe code.",
+      "$ref": "#/$defs/__schema3"
+    },
+    "__schema3": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema4": {
+      "$ref": "#/$defs/__schema3"
+    },
+    "__schema5": {
+      "description": "Omit for official embeds; provider controls dimensions.",
+      "$ref": "#/$defs/__schema6"
+    },
+    "__schema6": {
+      "type": "string",
+      "enum": [
+        "wide",
+        "square",
+        "portrait"
+      ]
+    },
+    "__schema7": {
+      "description": "Required for direct video; meaningful audio/visual description.",
+      "$ref": "#/$defs/__schema3"
+    },
+    "__schema8": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "value": {
+          "$ref": "#/$defs/__schema3"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "__schema9": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "news",
+            "memes",
+            "freebies",
+            "cars",
+            "timeline",
+            "data",
+            "poland",
+            "world",
+            "science",
+            "ai",
+            "games",
+            "football",
+            "music",
+            "film",
+            "local",
+            "weather",
+            "gallery"
+          ]
+        },
+        "layout": {
+          "default": "grid",
+          "type": "string",
+          "enum": [
+            "grid",
+            "list",
+            "feature"
+          ]
+        },
+        "gallery": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "table": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "columns": {
+              "$ref": "#/$defs/__schema10"
+            },
+            "rows": {
+              "$ref": "#/$defs/__schema11"
+            }
+          },
+          "required": [
+            "title",
+            "columns",
+            "rows"
+          ],
+          "additionalProperties": false
+        },
+        "title": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "intro": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "cards": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema13"
+          }
+        },
+        "chart": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "unit": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "source": {
+              "$ref": "#/$defs/__schema14"
+            },
+            "items": {
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema15"
+              }
+            }
+          },
+          "required": [
+            "title",
+            "unit",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "note": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "callouts": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema16"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "__schema10": {
+      "minItems": 2,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema3"
+      }
+    },
+    "__schema11": {
+      "minItems": 1,
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema12"
+      }
+    },
+    "__schema12": {
+      "minItems": 2,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema3"
+      }
+    },
+    "__schema13": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "body": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "media": {
+          "$ref": "#/$defs/__schema0"
+        },
+        "gallery": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "kicker": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "quote": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "attribution": {
+              "$ref": "#/$defs/__schema3"
+            }
+          },
+          "required": [
+            "text",
+            "attribution"
+          ],
+          "additionalProperties": false
+        },
+        "score": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "away": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "result": {
+              "$ref": "#/$defs/__schema3"
+            },
+            "detail": {
+              "$ref": "#/$defs/__schema3"
+            }
+          },
+          "required": [
+            "home",
+            "away",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "price": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "previousPrice": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "deadline": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "facts": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema8"
+          }
+        },
+        "links": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema14"
+          }
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "__schema14": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Public HTTPS URL; no embedded credentials.",
+          "$ref": "#/$defs/__schema3"
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "__schema15": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "__schema16": {
+      "type": "object",
+      "properties": {
+        "tone": {
+          "default": "info",
+          "type": "string",
+          "enum": [
+            "info",
+            "tip",
+            "warning",
+            "fact"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "body": {
+          "$ref": "#/$defs/__schema3"
+        },
+        "links": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema14"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "title": "CoCzyDziennik magazine",
+  "description": "Declarative magazine layout; server also validates media URLs, embed providers, video transcripts and table row widths."
+}

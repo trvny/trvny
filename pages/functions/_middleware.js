@@ -7,6 +7,7 @@ import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
 import { forwardHubRequest } from "./_shared/hub-backend.js";
 import { breadcrumbJson } from "../astro/src/lib/breadcrumbs.mjs";
+import { renderDigestMagazine } from "../astro/src/lib/digest-render.mjs";
 import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.js";
 
 // Edge rules also cover static paths that bypass Functions.
@@ -17,6 +18,7 @@ const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
   ["/.well-known/ard.json", "application/ard+json"],
   ["/przeglad/openapi.json", "application/json"],
+  ["/przeglad/magazine.schema.json", "application/schema+json"],
   ["/przeglad/llms.txt", "text/plain"],
   ["/.well-known/ai-catalog.json", "application/ai-catalog+json"],
   ["/.well-known/aistee-oauth-client.json", "application/json"],
@@ -288,12 +290,14 @@ export async function onRequest(context) {
       const articleDate = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeZone: "UTC" })
         .format(new Date(date + "T00:00:00Z"));
       const html = `<nav class="crumb" aria-label="Breadcrumb"><a href="/">TRAVNY</a> / <a href="/przeglad/">CoCzyDziennik</a> / <span aria-current="page">${escapeHtml(issue.title)}</span></nav>
-<article class="article">
+<article class="article${issue.magazine ? " magazine-issue" : ""}">
 <p class="date"><time datetime="${escapeHtml(issue.date)}">${escapeHtml(articleDate)}</time></p>
 <h1>${escapeHtml(issue.title)}</h1>
 <p class="lede">${escapeHtml(issue.description)}</p>
 <div class="rule"></div>
+${renderDigestMagazine(issue.magazine, "lead")}
 <div class="digest-prose">${renderDigestMarkdown(issue.markdown)}</div>
+${renderDigestMagazine(issue.magazine, "sections")}
 <p><a href="/przeglad/">Wszystkie wydania</a></p>
 </article>`;
       const ld = JSON.stringify({

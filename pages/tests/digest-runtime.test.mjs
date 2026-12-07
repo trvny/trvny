@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -263,9 +264,11 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   const {env,call,sqlite}=fixture();
   const head=[];
   const main=[];
+  const nonces=[];
   class RecordingRewriter {
     on(selector, handler) {
       if (selector === 'head') handler.element({append(value) { head.push(value); }});
+      if (selector === 'script:not([src])') handler.element({setAttribute(name,value) { if(name==='nonce') nonces.push(value); }});
       if (selector === 'main.shell') handler.element({setInnerContent(value) { main.push(value); }});
       return this;
     }
@@ -282,6 +285,9 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   const request=date=>onRequest({env,request:new Request('https://bartek.lol/przeglad/'+date+'/')});
   const richPage=await request(payload.date);
   assert.equal(richPage.status,200);
+  assert.equal(nonces.length,1);
+  assert.equal(Buffer.from(nonces[0],'base64').length,16);
+  assert.ok(richPage.headers.get('content-security-policy').includes("'nonce-"+nonces[0]+"'"));
   assert.match(richPage.headers.get('content-security-policy'),/script-src 'self'/);
   assert.match(richPage.headers.get('content-security-policy'),/object-src 'none'/);
   assert.match(richPage.headers.get('content-security-policy'),/frame-src https:\/\/www\.youtube-nocookie\.com/);

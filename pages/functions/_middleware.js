@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, prefersMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
 import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
 import { loadHomeData } from "../worker/home-data.js";
@@ -317,7 +317,10 @@ ${renderDigestMagazine(issue.magazine, "sections")}
         { name: "CoCzyDziennik", item: ORIGIN + "/przeglad/" },
         { name: issue.title, item: canonical },
       ]);
+      // Nonce only original trusted shell scripts, never inserted article markup.
+      const scriptNonce = randomBytes(16).toString("base64");
       let rewriter = new globalThis.HTMLRewriter()
+        .on("script:not([src])", { element(element) { element.setAttribute("nonce", scriptNonce); } })
         .on("title", { element(element) { element.setInnerContent(issue.title + " · TRAVNY"); } })
         .on("meta[name=\"description\"]", { element(element) { element.setAttribute("content", issue.description); } })
         .on("link[rel=\"canonical\"]", { element(element) { element.setAttribute("href", canonical); } })
@@ -329,11 +332,7 @@ ${renderDigestMagazine(issue.magazine, "sections")}
         if (issue.magazine) element.append(MAGAZINE_HEAD, { html: true });
         element.append(`<meta property="og:type" content="article"><meta property="og:title" content="${escapeHtml(issue.title)} · TRAVNY"><meta property="og:description" content="${escapeHtml(issue.description)}"><meta property="og:url" content="${canonical}"><link rel="alternate" type="text/markdown" href="/przeglad/${date}/index.md"><script type="application/ld+json">${ld}</script><script type="application/ld+json">${crumbs}</script><meta property="og:image" content="https://bartek.lol/assets/og.png">`, { html: true });
       } });
-      const trustedShell = await shellResponse.text();
-      const scriptHashes = [...trustedShell.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
-        .filter(match => match[1] && !/^<script\b[^>]*type=["']application\/ld\+json["']/i.test(match[0]))
-        .map(match => `'sha256-${createHash("sha256").update(match[1].replace(/\r\n?/g, "\n")).digest("base64")}'`);
-      const response = rewriter.transform(new Response(trustedShell, { status: shellResponse.status, headers: shellResponse.headers }));
+      const response = rewriter.transform(shellResponse);
       const headers = new Headers(response.headers);
       headers.set("cache-control", "no-store");
       headers.delete("content-length");
@@ -341,7 +340,7 @@ ${renderDigestMagazine(issue.magazine, "sections")}
       headers.set("content-language", "pl");
       headers.set("referrer-policy", "no-referrer");
       headers.set("x-content-type-options", "nosniff");
-      headers.append("content-security-policy", `script-src 'self' ${[...new Set(scriptHashes)].join(" ")}; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com https://open.spotify.com`);
+      headers.append("content-security-policy", `script-src 'self' 'nonce-${scriptNonce}'; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com https://open.spotify.com`);
       varyAccept(headers);
       headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
       return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {

@@ -95,7 +95,7 @@ Cloudflare Worker bartek secrets: DIGEST_PUBLISH_TOKEN (required owner), DIGEST_
 
 No CAPTCHA. Cloudflare approximate per-location limits: 3 requests/min per client IP; 30/min total. D1 atomic global limits: 10 new public submissions per rolling 24h, 10 pending public issues, 2 pending public drafts per date. Overall pending cap: 100. Public dates: UTC today minus 14 days through tomorrow. No raw IPs stored in D1. Invalid supplied credentials never fall back to anonymous. Browser cross-origin submissions rejected; direct HTTP clients supported. Public drafts require owner approval. Do not retry repeatedly after 429; use trusted submission token if available.
 
-Raw HTML/MDX/scripts never execute. Safe Markdown, strict magazine schema, escaped content, official embeds only; external media click-to-load. Moderation previews use plain text. Runtime HTML restricts executable scripts (same-origin and trusted shell hashes), frames, forms, base URLs and plugin objects.
+Raw HTML/MDX/scripts never execute. Safe Markdown, strict magazine schema, escaped content, official embeds only; external media click-to-load. Moderation previews use plain text. Runtime HTML restricts executable scripts (same-origin and per-response nonce on trusted shell scripts), frames, forms, base URLs and plugin objects.
 
 ## Owner moderation
 

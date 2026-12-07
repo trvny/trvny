@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agenticReviewTarget, runGrokAgentSession, requestAgenticGrokReview } from '../src/companion/xai-review-agent.ts';
-import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes } from '../src/companion/xai-review-context.ts';
+import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput } from '../src/companion/xai-review-context.ts';
 
 const sha = 'a'.repeat(40);
 const scope = { messages: [{ role: 'system', content: 'Review' }, {
@@ -282,4 +282,63 @@ test('partial findings carry coverage metadata to the router', async () => {
     { count: 40, next_offset: 30 }, () => false);
   assert.equal(result.status, 200);
   assert.equal(result.partial, true);
+});
+
+const smallPatch = '@@ -1 +1 @@\n-old\n+new';
+const smallFiles = Array.from({ length: 6 }, (_, index) => ({
+  filename: `src/f${index}.ts`, status: 'modified', patch: smallPatch, additions: 1, deletions: 1,
+}));
+
+function reviewFixture(files: Record<string, unknown>[], fetcher: typeof fetch) {
+  return requestAgenticGrokReview({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha }, 'test-key', {
+      read: (path) => Promise.resolve(path.includes('/files?')
+        ? files : { state: 'open', head: { sha }, changed_files: files.length }),
+    }, fetcher, Date.now() + 30_000);
+}
+
+function cleanResponse(): Response {
+  return Response.json({ status: 'completed', output: [{ content: [
+    { type: 'output_text', text: '{"summary":"","findings":[]}' },
+  ] }] });
+}
+
+test('small complete diffs fit initial map; binary and pure rename do not block review', async () => {
+  const files = [...smallFiles,
+    { filename: 'image.png', status: 'added', additions: 0, deletions: 0 },
+    { filename: 'src/renamed.ts', status: 'renamed', additions: 0, deletions: 0 }];
+  const result = await reviewFixture(files, (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const map = JSON.parse(body.input[1].content).changed_files;
+    assert.equal(body.tool_choice, 'auto');
+    assert.equal(map.files.filter((file: { patch?: string }) => file.patch).length, 6);
+    assert.ok(jsonBytes(JSON.stringify(map)) <= GROK_TOOL_BYTES);
+    return Promise.resolve(cleanResponse());
+  });
+  assert.equal(result.status, 200);
+  assert.ok(!result.partial);
+});
+
+test('truncated and missing textual patches cannot certify clean', async () => {
+  for (const file of [
+    { filename: 'src/a.ts', status: 'modified', patch: smallPatch, additions: 2, deletions: 1 },
+    { filename: 'src/a.ts', status: 'modified', additions: 1, deletions: 1 },
+  ]) {
+    const result = await reviewFixture([file], () => Promise.resolve(cleanResponse()));
+    assert.equal(result.status, 413);
+    assert.equal(result.billed, true);
+  }
+});
+
+test('complete patch validation counts hunks and actual changes', () => {
+  assert.equal(completePatch(smallPatch, 1, 1), true);
+  assert.equal(completePatch('@@ -1,2 +1,2 @@\n-old\n+new', 1, 1), false);
+  assert.equal(completePatch(smallPatch, 2, 1), false);
+  assert.equal(completePatch('@@ -0,0 +1 @@\n+new\n\\ No newline at end of file', 1, 0), true);
+});
+
+test('nonserializable tool results retain an explicit JSON value', () => {
+  for (const value of [undefined, Symbol('ignored'), { toJSON: () => undefined }]) {
+    assert.equal(compactToolOutput(value).output, '{}');
+  }
 });

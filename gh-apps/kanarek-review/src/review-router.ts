@@ -664,8 +664,10 @@ const XAI_BILLED_HEADER = 'x-kanarek-xai-billed';
 // Agent setup failures that never reached xAI: not a Grok fault, so no cooldown.
 const XAI_SETUP_FAILURE_CODES = new Set(['xai_agent_setup_failed', 'agent_setup_deadline']);
 const XAI_SETUP_HEADER = 'x-kanarek-xai-setup';
+const XAI_CONTEXT_HEADER = 'x-kanarek-xai-context';
+const XAI_CONTEXT_CODES = new Set(['xai_context_budget', 'agent_context_budget', 'agent_context_budget_incomplete']);
 
-type XaiRpcResult = { status: number; payload: Record<string, unknown>; retryAfter?: string; billed?: true };
+type XaiRpcResult = { status: number; payload: Record<string, unknown>; retryAfter?: string; billed?: true; partial?: true };
 
 export async function xaiReviewRpcResponse(env: ReviewRouterEnv, input: JsonObject, paidOnce = false): Promise<Response> {
   if (!env.XAI_REVIEW_RPC) {
@@ -687,6 +689,8 @@ export async function xaiReviewRpcResponse(env: ReviewRouterEnv, input: JsonObje
     headers.set(XAI_BILLED_HEADER, code);
   }
   if (typeof code === 'string' && XAI_SETUP_FAILURE_CODES.has(code)) headers.set(XAI_SETUP_HEADER, code);
+  if (status === 413 && typeof code === 'string' && XAI_CONTEXT_CODES.has(code)) headers.set(XAI_CONTEXT_HEADER, code);
+  if (result.partial === true && status >= 200 && status < 300) headers.set('x-kanarek-review-scope', 'partial');
   return Response.json(result?.payload || { error: { message: 'xai_rpc_invalid' } }, { status, headers });
 }
 
@@ -1418,6 +1422,7 @@ export function providerCooldownDurationMs(
   if (modelScoped.has(category) && ['aihubmix', 'orcarouter', 'openrouter', 'ollama', 'vercel'].includes(provider)) {
     return null;
   }
+  if (provider === 'xai' && category === 'context_budget') return null;
   if (provider === 'aihubmix') {
     if (['timeout', 'preview_timeout', 'network', 'http_403', 'http_429_model_busy'].includes(category)) return null;
     if (category === 'http_429') return 60_000;
@@ -2635,6 +2640,13 @@ export async function handleReviewRouterRequest(
           signal: controller.signal,
         });
         if (response.ok) {
+          if (provider.id === 'xai' && response.headers.get('x-kanarek-review-scope') === 'partial' && !allowPartial) {
+            await discard(response);
+            providerFailureCategory = 'context_budget';
+            providerInvalidRequest = false;
+            billedAfterRound = true;
+            break;
+          }
           if (provider.protocol === 'gemini-interactions') {
             const translated = await geminiInteractionChatCompletion(response, provider);
             if (!translated) {
@@ -2753,7 +2765,16 @@ export async function handleReviewRouterRequest(
                 : `http_${status}`;
         // xAI RPC reports a billed failure as 502/504; keep it distinguishable from an outage.
         const billedCode = provider.id === 'xai' ? response.headers.get(XAI_BILLED_HEADER) : null;
-        if (billedCode && XAI_BILLED_FAILURE_CODES.has(billedCode)) {
+        const xaiContext = provider.id === 'xai' ? response.headers.get(XAI_CONTEXT_HEADER) : null;
+        if (xaiContext) {
+          providerFailureCategory = 'context_budget';
+          billedAfterRound = Boolean(billedCode);
+          // Strict RPC local rejection: no provider submission consumed.
+          if (paidOnce && xaiContext === 'xai_context_budget' && !billedCode) {
+            attemptedPaidProvider = null;
+            outboundAttempts -= 1;
+          }
+        } else if (billedCode && XAI_BILLED_FAILURE_CODES.has(billedCode)) {
           providerFailureCategory = 'invalid_response';
         } else if (billedCode) {
           billedAfterRound = true;

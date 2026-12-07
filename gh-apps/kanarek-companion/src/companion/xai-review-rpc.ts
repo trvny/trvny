@@ -1,6 +1,7 @@
 import { GROK_CACHE_ID, GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { agenticReviewTarget, requestAgenticGrokReview } from './xai-review-agent.ts';
 import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
+import { GROK_REQUEST_BYTES, jsonBytes } from './xai-review-context.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
 type JsonObject = Record<string, unknown>;
@@ -97,6 +98,8 @@ export async function requestGrokReview(
 
   const timeLeft = deadlineAt - Date.now() - 5_000;
   if (!Number.isFinite(timeLeft) || timeLeft <= 0) return error(504, 'xai_deadline_expired');
+  const body = JSON.stringify(request);
+  if (jsonBytes(body) > GROK_REQUEST_BYTES) return error(413, 'xai_context_budget');
   let upstream: Response;
   try {
     upstream = await fetcher('https://api.x.ai/v1/responses', {
@@ -105,7 +108,7 @@ export async function requestGrokReview(
         Authorization: 'Bearer ' + apiKey,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(request),
+      body,
       signal: AbortSignal.timeout(Math.min(240_000, timeLeft)),
     });
   } catch (cause) {

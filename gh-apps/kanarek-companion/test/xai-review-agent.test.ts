@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agenticReviewTarget, runGrokAgentSession, requestAgenticGrokReview } from '../src/companion/xai-review-agent.ts';
+import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, jsonBytes } from '../src/companion/xai-review-context.ts';
 
 const sha = 'a'.repeat(40);
 const scope = { messages: [{ role: 'system', content: 'Review' }, {
@@ -96,7 +97,9 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
 
   assert.equal(result.status, 200);
   assert.equal(requests.length, 6);
-  assert.equal(toolsCalled, 5);
+  assert.equal(toolsCalled, 1);
+  const lastHistory = requests.at(-1)?.input as Array<{ type?: string; output?: string }>;
+  assert.ok(lastHistory.some((entry) => entry.type === 'function_call_output' && entry.output?.includes('already_returned')));
   assert.equal(requests[0]?.tool_choice, 'required');
   assert.ok(!('tool_choice' in requests[requests.length - 1]));
   assert.ok(!('tools' in requests[requests.length - 1]));
@@ -159,4 +162,91 @@ test('Grok never executes unexpected tool calls on the terminal round', async ()
   assert.equal(result.billed, true);
   assert.equal(requests, 2);
   assert.equal(executed, 0);
+});
+
+test('tool pages preserve UTF-8 and JSON boundaries and advance the actual offset', () => {
+  const patch = '猫"\\\n'.repeat(10_000);
+  const page = fitToolPage(patch.length, (count) => ({
+    patch: patch.slice(0, count), next_offset: count,
+  }));
+  assert.ok('patch' in page);
+  assert.ok(page.next_offset > 0 && page.next_offset < patch.length);
+  assert.equal(page.patch, patch.slice(0, page.next_offset));
+  assert.ok(jsonBytes(JSON.stringify(page)) <= GROK_TOOL_BYTES);
+});
+
+test('oversized initial Grok context is rejected before inference', async () => {
+  let calls = 0;
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha },
+    async () => { calls++; return Response.json({}); }, async () => ({}),
+    'test-key', Date.now() + 30_000, '猫'.repeat(30_000));
+  assert.equal(result.status, 413);
+  assert.equal(result.billed, undefined);
+  assert.equal(calls, 0);
+});
+
+test('Grok never drops replay items or submits an oversized subsequent request', async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async () => {
+    calls++;
+    return Response.json({ status: 'completed', output: [
+      { type: 'reasoning', encrypted_content: 'x'.repeat(GROK_REQUEST_BYTES) },
+      { type: 'function_call', name: 'read_pr', call_id: 'c1', arguments: '{}' },
+    ] });
+  };
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
+    async () => ({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 413);
+  assert.equal(result.billed, true);
+  assert.equal(calls, 1);
+});
+
+test('Grok reserves final round and rejects an evidence-limited clean answer', async () => {
+  const sizes: number[] = [];
+  const fetcher: typeof fetch = async (_url, init) => {
+    const body = String(init?.body);
+    sizes.push(jsonBytes(body));
+    if ('tools' in JSON.parse(body)) {
+      return Response.json({ status: 'completed', output: [
+        { type: 'reasoning', encrypted_content: 'x'.repeat(26_000) },
+        { type: 'function_call', name: 'read_pr', call_id: `c${sizes.length}`, arguments: '{}' },
+      ] });
+    }
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [
+      { type: 'output_text', text: '{"summary":"","findings":[]}' },
+    ] }] });
+  };
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
+    async () => ({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 502);
+  assert.equal((result.payload.error as { code: string }).code, 'agent_context_budget_incomplete');
+  assert.equal(result.billed, true);
+  assert.equal(sizes.length, 3);
+  assert.ok(sizes.every((size) => size <= GROK_REQUEST_BYTES));
+  assert.ok(sizes.reduce((sum, size) => sum + size, 0) <= GROK_SESSION_BYTES);
+});
+
+test('oversized tool output is valid JSON and cannot imply a clean review', async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async (_url, init) => {
+    calls++;
+    if (calls === 1) return Response.json({ status: 'completed', output: [
+      { type: 'function_call', name: 'read_file', call_id: 'c1', arguments: '{}' },
+    ] });
+    const history = JSON.parse(String(init?.body)).input as Array<{ type?: string; output?: string }>;
+    const evidence = history.find((item) => item.type === 'function_call_output');
+    assert.equal(JSON.parse(evidence?.output ?? '{}').error, 'tool_page_item_too_large');
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [
+      { type: 'output_text', text: '{"summary":"","findings":[]}' },
+    ] }] });
+  };
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
+    async () => ({ content: '猫'.repeat(10_000) }), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 502);
+  assert.equal(result.billed, true);
+  assert.equal(calls, 2);
 });

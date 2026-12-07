@@ -116,6 +116,7 @@ export async function runGrokAgentSession(
   let cumulativeOutput = 0;
   let cachedInput = 0;
   let roundsUsed = 0;
+  let receivedCompletion = false;
   let forceFinal = false;
   let evidenceLimited = false;
   let requestBytes = 0;
@@ -125,14 +126,15 @@ export async function runGrokAgentSession(
       rounds: roundsUsed, toolCalls: totalToolCalls, inputTokens: cumulativeInput,
       cachedTokens: cachedInput, outputTokens: cumulativeOutput, requestBytes }));
     // A later round follows a completed generation, whatever the code says.
-    return { ...fail(code, status), ...(roundsUsed > 1 ? { billed: true as const } : {}) };
+    return { ...fail(code, status), ...(receivedCompletion || roundsUsed > 1 ? { billed: true as const } : {}) };
   };
   for (let round = 0; round < MAX_ROUNDS; round++) {
     roundsUsed = round + 1;
     let finalize = forceFinal || round === MAX_ROUNDS - 1;
     const remaining = deadlineAt - Date.now() - 8_000;
     if (remaining <= 0) return abort(round ? 'agent_deadline' : 'agent_setup_deadline', 504);
-    const requestBody = (terminal: boolean) => JSON.stringify({
+    function requestBody(terminal: boolean): string {
+      return JSON.stringify({
       model: request.model,
       store: false,
       include: ['reasoning.encrypted_content'],
@@ -145,7 +147,8 @@ export async function runGrokAgentSession(
       ...(terminal ? {} : { tools: TOOL_DEFS, tool_choice: round === 0 ? 'required' : 'auto' }),
       text: { format: { type: 'json_schema', name: 'kanarek_code_review',
         strict: true, schema: GROK_REVIEW_SCHEMA } },
-    });
+      });
+    }
     let body = requestBody(finalize);
     let bytes = jsonBytes(body);
     // Reserve room for a final answer before another evidence round.
@@ -186,6 +189,7 @@ export async function runGrokAgentSession(
         ...(response.status === 403 && round === 0 ? { unbilledRejection: true as const } : {}),
       };
     }
+    receivedCompletion = true;
     let result: Json;
     try { result = obj(await response.json()); } catch { return abort('agent_bad_response'); }
     if (result.status !== 'completed' || !Array.isArray(result.output)) return abort('agent_incomplete');
@@ -229,7 +233,9 @@ export async function runGrokAgentSession(
       const key = JSON.stringify([call.name, Object.entries(args).sort(([left], [right]) => left.localeCompare(right))]);
       const earlier = previousReads.get(key);
       let toolResult: unknown;
-      if (earlier !== undefined) {
+      if (forceFinal) {
+        toolResult = { error: 'session_context_budget' };
+      } else if (earlier !== undefined) {
         toolResult = { already_returned: earlier, hint: 'Use the earlier tool output in history.' };
       } else {
         try {
@@ -248,7 +254,7 @@ export async function runGrokAgentSession(
         previousReads.delete(key);
       } else if (compact.limited) {
         // Optional source lookup may be retried with a narrower window.
-        if (call.name === 'read_diff') evidenceLimited = true;
+        if (call.name === 'read_diff' || call.name === 'list_changed') evidenceLimited = true;
         previousReads.delete(key);
       }
     }

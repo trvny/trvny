@@ -317,9 +317,12 @@ ${renderDigestMagazine(issue.magazine, "sections")}
         { name: "CoCzyDziennik", item: ORIGIN + "/przeglad/" },
         { name: issue.title, item: canonical },
       ]);
+      // CSP belongs to the document, not a client-side navigation.
+      // Remove the Astro transition marker in both navigation directions.
       // Nonce only original trusted shell scripts, never inserted article markup.
       const scriptNonce = randomBytes(16).toString("base64");
       let rewriter = new globalThis.HTMLRewriter()
+        .on("meta[name=\"astro-view-transitions-enabled\"]", { element(element) { element.remove(); } })
         .on("script:not([src])", { element(element) { element.setAttribute("nonce", scriptNonce); } })
         .on("title", { element(element) { element.setInnerContent(issue.title + " · TRAVNY"); } })
         .on("meta[name=\"description\"]", { element(element) { element.setAttribute("content", issue.description); } })

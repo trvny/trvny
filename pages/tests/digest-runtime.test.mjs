@@ -14,7 +14,7 @@ const publicMigration = await readFile(new URL('../worker/migrations/0004_public
 const publicLifecycle = await readFile(new URL('../worker/migrations/0005_digest_public_lifecycle.sql', import.meta.url), 'utf8');
 const payload = {date:'2026-12-06',title:'News',description:'Summary',markdown:'## AI i technologie\n\n[Source](https://example.com)'};
 
-function fixture() {
+function fixture(staticIssues = [{id:'2026-11-02'}]) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(schema);
   sqlite.exec(activeDateSchema);
@@ -33,7 +33,7 @@ function fixture() {
   }};
   const env = {DIGEST_DB:db,DIGEST_SUBMIT_TOKEN:'guest',DIGEST_PUBLISH_TOKEN:'owner',DIGEST_PUBLIC_SUBMISSIONS:'true',
     DIGEST_SUBMIT_RATE:{limit:async()=>({success:true})},DIGEST_PUBLIC_RATE:{limit:async()=>({success:true})},
-    ASSETS:{fetch:async()=>Response.json([{id:'2026-11-02'}])}};
+    ASSETS:{fetch:async()=>Response.json(staticIssues)}};
   async function call(path, token, body, method = 'POST', headers = {}) {
     const response = await digestApi({env,request:new Request('https://bartek.lol/api/przeglad/'+path, {
       method,headers:{...(token === null ? {} : {authorization:'Bearer '+token}),'content-type':'application/json',...headers},
@@ -265,9 +265,11 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   const head=[];
   const main=[];
   const nonces=[];
+  let transitionMarkerRemoved=false;
   class RecordingRewriter {
     on(selector, handler) {
       if (selector === 'head') handler.element({append(value) { head.push(value); }});
+      if (selector === 'meta[name="astro-view-transitions-enabled"]') handler.element({remove() { transitionMarkerRemoved=true; }});
       if (selector === 'script:not([src])') handler.element({setAttribute(name,value) { if(name==='nonce') nonces.push(value); }});
       if (selector === 'main.shell') handler.element({setInnerContent(value) { main.push(value); }});
       return this;
@@ -285,6 +287,7 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   const request=date=>onRequest({env,request:new Request('https://bartek.lol/przeglad/'+date+'/')});
   const richPage=await request(payload.date);
   assert.equal(richPage.status,200);
+  assert.equal(transitionMarkerRemoved,true);
   assert.equal(nonces.length,1);
   assert.equal(Buffer.from(nonces[0],'base64').length,16);
   assert.ok(richPage.headers.get('content-security-policy').includes("'nonce-"+nonces[0]+"'"));
@@ -305,7 +308,7 @@ const publicDate = offset => new Date(basePublicDay + offset * 86400000).toISOSt
 const publicIssue = (offset = 0, title = 'Public news') => ({...payload,date:publicDate(offset),title});
 
 test('public inbox: no secret, no private receipt, no publication or date reservation', async t => {
-  const {env,call,sqlite}=fixture();
+  const {env,call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   const issue=publicIssue();
   const first=await call('submissions',null,issue);
@@ -326,7 +329,7 @@ test('public inbox: no secret, no private receipt, no publication or date reserv
 });
 
 test('public admission fails closed and never downgrades invalid credentials', async t => {
-  const {env,call,sqlite}=fixture();
+  const {env,call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   const issue=publicIssue();
   assert.equal((await call('submissions','invalid',issue)).status,401);
@@ -351,7 +354,7 @@ test('public admission fails closed and never downgrades invalid credentials', a
 });
 
 test('public global quotas are atomic and trusted submissions remain available', async t => {
-  const {call,sqlite}=fixture();
+  const {call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   assert.equal((await call('submissions',null,publicIssue(-16))).status,400);
   assert.equal((await call('submissions',null,publicIssue(3))).status,400);
@@ -372,7 +375,7 @@ test('public global quotas are atomic and trusted submissions remain available',
 });
 
 test('public XSS payloads remain inert; raw magazine HTML and unapproved frames rejected', async t => {
-  const {env,call,sqlite}=fixture();
+  const {env,call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   const issue={...publicIssue(),markdown:'<script>test()</script>\n\n<svg onload="test()"></svg>\n\n[x](javascript:alert%281%29)\n\n![image](https://example.com/test.png)'};
   assert.equal((await call('submissions',null,{...issue,magazine:{html:'<script>test()</script>'}})).status,400);
@@ -387,7 +390,7 @@ test('public XSS payloads remain inert; raw magazine HTML and unapproved frames 
 });
 
 test('public v2 edition can be reviewed and published only by owner', async t => {
-  const {env,call,sqlite}=fixture();
+  const {env,call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   const issue={...publicIssue(),magazine:{sections:[{kind:'news',title:'News',cards:[
     {title:'Example',body:'<script>test()</script>',links:[{label:'Source',url:'https://example.com/'}]},
@@ -403,7 +406,7 @@ test('public v2 edition can be reviewed and published only by owner', async t =>
 });
 
 test('trusted retries reserve dates independently of public content and rejection', async t => {
-  const {call,sqlite}=fixture();
+  const {call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   const issue=publicIssue();
   assert.equal((await call('submissions',null,issue)).status,202);
@@ -418,11 +421,11 @@ test('trusted retries reserve dates independently of public content and rejectio
   assert.equal((await call('submissions',null,{...issue,title:'Other'})).status,409);
 });
 test('public publication rejects competing public drafts and trusted retry sees published receipt', async t => {
-  const {call,sqlite}=fixture();
+  const {call,sqlite}=fixture([]);
   t.after(()=>sqlite.close());
   const issue=publicIssue();
-  await call('submissions',null,issue);
-  await call('submissions',null,{...issue,title:'Other'});
+  assert.equal((await call('submissions',null,issue)).status,202);
+  assert.equal((await call('submissions',null,{...issue,title:'Other'})).status,202);
   const drafts=(await call('submissions','owner',undefined,'GET')).data.submissions;
   const first=drafts.find(row=>row.title===issue.title);
   assert.equal((await call('submissions/'+first.id+'/approve','owner')).status,200);

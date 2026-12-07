@@ -13,7 +13,7 @@ export function jsonBytes(serialized: string): number {
 }
 
 // Keep structured pages intact; preserve actual offsets/line ranges.
-type PageBuilder<T> = (...args: [number]) => T;
+type PageBuilder<T> = (..._args: [number]) => T;
 
 export function fitToolPage<T extends Record<string, unknown>>(maxCount: number, page: PageBuilder<T>): T | typeof PAGE_TOO_LARGE {
   let count = maxCount;
@@ -38,46 +38,64 @@ export function compactToolOutput(value: unknown): { output: string; limited: bo
 
 // Offsets are Unicode code points; never split a surrogate pair across pages.
 export function fitTextPage<T extends Record<string, unknown>>(text: string, offset: number, limit: number,
-  page: (...args: [string, number | null, number]) => T): T | typeof PAGE_TOO_LARGE {
+  page: (..._args: [string, number | null, number]) => T): T | typeof PAGE_TOO_LARGE {
   const points = Array.from(text);
   return fitToolPage(Math.min(limit, Math.max(0, points.length - offset)), (count) =>
     page(points.slice(offset, offset + count).join(''), offset + count < points.length ? offset + count : null, points.length));
 }
 
-/** Verify GitHub's full patch against its per-file change counts and hunk lengths. */
+type Hunk = { left: number; right: number };
+type PatchState = Hunk & { added: number; deleted: number; hunks: number };
+
+function rangeCount(range: string, prefix: string): number | null {
+  if (!range.startsWith(prefix)) return null;
+  const [start, count = '1', ...extra] = range.slice(1).split(',');
+  if (extra.length || !/^\d+$/.test(start) || !/^\d+$/.test(count)) return null;
+  const size = Number(count);
+  return Number.isSafeInteger(size) ? size : null;
+}
+
+function hunkHeader(line: string): Hunk | null {
+  if (!line.startsWith('@@ ')) return null;
+  const [, leftRange = '', rightRange = '', close] = line.split(' ', 4);
+  if (close !== '@@') return null;
+  const left = rangeCount(leftRange, '-');
+  const right = rangeCount(rightRange, '+');
+  return left === null || right === null ? null : { left, right };
+}
+
+function consumeLine(state: PatchState, line: string): boolean {
+  if (line.startsWith('@@ ')) {
+    const header = hunkHeader(line);
+    if (!header || state.left || state.right) return false;
+    Object.assign(state, header);
+    state.hunks++;
+    return true;
+  }
+  if (!state.hunks) return false;
+  if (line === '\\ No newline at end of file') return true;
+  const addition = line.startsWith('+');
+  const deletion = line.startsWith('-');
+  if (!addition && !deletion && line !== '' && !line.startsWith(' ')) return false;
+  if (!addition) state.left--;
+  if (!deletion) state.right--;
+  if (addition) state.added++;
+  if (deletion) state.deleted++;
+  return state.left >= 0 && state.right >= 0;
+}
+
+/** Verify GitHub's full patch against change counts and hunk lengths. */
 export function completePatch(patch: string, additions: unknown, deletions: unknown): boolean {
   if (typeof additions !== 'number' || typeof deletions !== 'number' || !patch) return false;
-  let left = 0;
-  let right = 0;
-  let added = 0;
-  let deleted = 0;
-  let hunks = 0;
+  const state: PatchState = { left: 0, right: 0, added: 0, deleted: 0, hunks: 0 };
   const lines = patch.split('\n');
-  if (lines.at(-1) === '') lines.pop();
-  for (const line of lines) {
-    const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
-    if (header) {
-      if (left !== 0 || right !== 0) return false;
-      left = Number(header[1] ?? 1);
-      right = Number(header[2] ?? 1);
-      hunks++;
-    } else if (line.startsWith('\\ No newline at end of file')) {
-      continue;
-    } else if (hunks === 0) {
-      return false;
-    } else if (line.startsWith('+')) {
-      right--;
-      added++;
-    } else if (line.startsWith('-')) {
-      left--;
-      deleted++;
-    } else if (line.startsWith(' ')) {
-      left--;
-      right--;
-    } else {
-      return false;
-    }
-    if (left < 0 || right < 0) return false;
-  }
-  return hunks > 0 && left === 0 && right === 0 && added === additions && deleted === deletions;
+  // A trailing newline may terminate a patch or represent a stripped blank context line.
+  if (lines.at(-1) === '' && patch.endsWith('\n')) {
+    lines.pop();
+    if (lines.every((line) => consumeLine(state, line))) {
+      if (state.left === 1 && state.right === 1) consumeLine(state, '');
+    } else return false;
+  } else if (!lines.every((line) => consumeLine(state, line))) return false;
+  return state.hunks > 0 && !state.left && !state.right
+    && state.added === additions && state.deleted === deletions;
 }

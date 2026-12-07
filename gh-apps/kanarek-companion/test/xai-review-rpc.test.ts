@@ -308,7 +308,7 @@ test('single paid Grok RPC rejects oversized direct context without a submission
   let calls = 0;
   const result = await requestGrokReviewOnce({ ...review, messages: [
     { role: 'user', content: '猫'.repeat(30_000) },
-  ] }, 'dummy', async () => { calls++; return Response.json({}); });
+  ] }, 'dummy', () => { calls++; return Promise.resolve(Response.json({})); });
   assert.equal(result.status, 413);
   assert.equal((result.payload.error as { code: string }).code, 'xai_context_budget');
   assert.equal(calls, 0);
@@ -320,12 +320,12 @@ test('Grok tool-mode denial never falls back to oversized direct context', async
     review_scope: { repository: 'trvny/trvny', head_sha: 'a'.repeat(40) },
     pull_request: { number: 17 }, noise: '猫'.repeat(30_000),
   }) }] };
-  const result = await requestGrokReview(scoped, 'dummy', async () => {
+  const result = await requestGrokReview(scoped, 'dummy', () => {
     calls++;
-    return new Response(null, { status: 403 });
-  }, Date.now() + 60_000, async () => ({
-    read: async (path) => path.includes('/files?')
-      ? [] : { state: 'open', head: { sha: 'a'.repeat(40) }, changed_files: 0 },
+    return Promise.resolve(new Response(null, { status: 403 }));
+  }, Date.now() + 60_000, () => Promise.resolve({
+    read: (path) => Promise.resolve(path.includes('/files?')
+      ? [] : { state: 'open', head: { sha: 'a'.repeat(40) }, changed_files: 0 }),
   }));
   assert.equal(result.status, 413);
   assert.equal(calls, 1);

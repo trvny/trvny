@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agenticReviewTarget, runGrokAgentSession, requestAgenticGrokReview } from '../src/companion/xai-review-agent.ts';
-import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, jsonBytes } from '../src/companion/xai-review-context.ts';
+import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes } from '../src/companion/xai-review-context.ts';
 
 const sha = 'a'.repeat(40);
 const scope = { messages: [{ role: 'system', content: 'Review' }, {
@@ -109,7 +109,7 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
   assert.deepEqual(parsed, { summary: '无问题', findings: [] });
 });
 
-test('Grok stops tool execution at budget and still returns a review', async () => {
+test('Grok stops tool execution at budget and does not certify a clean review', async () => {
   const requests: Array<Record<string, unknown>> = [];
   let executed = 0;
   const fetcher = (async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -134,7 +134,8 @@ test('Grok stops tool execution at budget and still returns a review', async () 
     fetcher, async () => { executed++; return {}; },
     'test-key', Date.now() + 30_000, [{ path: 'src/a.ts' }]);
 
-  assert.equal(result.status, 200);
+  assert.equal(result.status, 413);
+  assert.equal(result.billed, true);
   assert.equal(requests.length, 2);
   assert.equal(executed, 0);
   assert.equal(requests[0]?.parallel_tool_calls, false);
@@ -179,25 +180,25 @@ test('oversized initial Grok context is rejected before inference', async () => 
   let calls = 0;
   const result = await runGrokAgentSession({ model: 'grok-4.7' },
     { repository: 'trvny/trvny', number: 17, headSha: sha },
-    async () => { calls++; return Response.json({}); }, async () => ({}),
+    () => { calls++; return Promise.resolve(Response.json({})); }, () => Promise.resolve({}),
     'test-key', Date.now() + 30_000, '猫'.repeat(30_000));
   assert.equal(result.status, 413);
-  assert.equal(result.billed, undefined);
+  assert.ok(!result.billed);
   assert.equal(calls, 0);
 });
 
 test('Grok never drops replay items or submits an oversized subsequent request', async () => {
   let calls = 0;
-  const fetcher: typeof fetch = async () => {
+  function fetcher(): Promise<Response> {
     calls++;
-    return Response.json({ status: 'completed', output: [
+    return Promise.resolve(Response.json({ status: 'completed', output: [
       { type: 'reasoning', encrypted_content: 'x'.repeat(GROK_REQUEST_BYTES) },
       { type: 'function_call', name: 'read_pr', call_id: 'c1', arguments: '{}' },
-    ] });
-  };
+    ] }));
+  }
   const result = await runGrokAgentSession({ model: 'grok-4.7' },
     { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
-    async () => ({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
+    () => Promise.resolve({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
   assert.equal(result.status, 413);
   assert.equal(result.billed, true);
   assert.equal(calls, 1);
@@ -205,23 +206,23 @@ test('Grok never drops replay items or submits an oversized subsequent request',
 
 test('Grok reserves final round and rejects an evidence-limited clean answer', async () => {
   const sizes: number[] = [];
-  const fetcher: typeof fetch = async (_url, init) => {
+  function fetcher(_url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const body = String(init?.body);
     sizes.push(jsonBytes(body));
     if ('tools' in JSON.parse(body)) {
-      return Response.json({ status: 'completed', output: [
+      return Promise.resolve(Response.json({ status: 'completed', output: [
         { type: 'reasoning', encrypted_content: 'x'.repeat(26_000) },
         { type: 'function_call', name: 'read_pr', call_id: `c${sizes.length}`, arguments: '{}' },
-      ] });
+      ] }));
     }
-    return Response.json({ status: 'completed', output: [{ type: 'message', content: [
+    return Promise.resolve(Response.json({ status: 'completed', output: [{ type: 'message', content: [
       { type: 'output_text', text: '{"summary":"","findings":[]}' },
-    ] }] });
-  };
+    ] }] }));
+  }
   const result = await runGrokAgentSession({ model: 'grok-4.7' },
     { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
-    async () => ({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
-  assert.equal(result.status, 502);
+    () => Promise.resolve({ title: 'PR' }), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 413);
   assert.equal((result.payload.error as { code: string }).code, 'agent_context_budget_incomplete');
   assert.equal(result.billed, true);
   assert.equal(sizes.length, 3);
@@ -231,22 +232,54 @@ test('Grok reserves final round and rejects an evidence-limited clean answer', a
 
 test('oversized tool output is valid JSON and cannot imply a clean review', async () => {
   let calls = 0;
-  const fetcher: typeof fetch = async (_url, init) => {
+  function fetcher(_url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     calls++;
-    if (calls === 1) return Response.json({ status: 'completed', output: [
-      { type: 'function_call', name: 'read_file', call_id: 'c1', arguments: '{}' },
-    ] });
+    if (calls === 1) return Promise.resolve(Response.json({ status: 'completed', output: [
+      { type: 'function_call', name: 'read_diff', call_id: 'c1', arguments: '{}' },
+    ] }));
     const history = JSON.parse(String(init?.body)).input as Array<{ type?: string; output?: string }>;
     const evidence = history.find((item) => item.type === 'function_call_output');
     assert.equal(JSON.parse(evidence?.output ?? '{}').error, 'tool_page_item_too_large');
-    return Response.json({ status: 'completed', output: [{ type: 'message', content: [
+    return Promise.resolve(Response.json({ status: 'completed', output: [{ type: 'message', content: [
       { type: 'output_text', text: '{"summary":"","findings":[]}' },
-    ] }] });
-  };
+    ] }] }));
+  }
   const result = await runGrokAgentSession({ model: 'grok-4.7' },
     { repository: 'trvny/trvny', number: 17, headSha: sha }, fetcher,
-    async () => ({ content: '猫'.repeat(10_000) }), 'test-key', Date.now() + 30_000, []);
-  assert.equal(result.status, 502);
+    () => Promise.resolve({ content: '猫'.repeat(10_000) }), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 413);
   assert.equal(result.billed, true);
   assert.equal(calls, 2);
+});
+
+test('Grok text pages preserve supplementary Unicode characters', () => {
+  const text = '😀猫'.repeat(5000);
+  const page = fitTextPage(text, 0, 9999, (chunk, next) => ({ chunk, next }));
+  assert.ok('chunk' in page && page.next !== null);
+  const continuation = fitTextPage(text, page.next, 9999, (chunk, next) => ({ chunk, next }));
+  assert.ok('chunk' in continuation);
+  assert.equal(page.chunk + continuation.chunk,
+    Array.from(text).slice(0, page.next + Array.from(continuation.chunk).length).join(''));
+});
+
+test('unread changed patches cannot become a clean first-round answer', async () => {
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha },
+    () => Promise.resolve(Response.json({ status: 'completed', output: [{ content: [
+      { type: 'output_text', text: '{"summary":"","findings":[]}' },
+    ] }] })), () => Promise.resolve({}), 'test-key', Date.now() + 30_000,
+    { count: 40, next_offset: 30 }, () => false);
+  assert.equal(result.status, 413);
+  assert.equal(result.billed, true);
+});
+
+test('partial findings carry coverage metadata to the router', async () => {
+  const result = await runGrokAgentSession({ model: 'grok-4.7' },
+    { repository: 'trvny/trvny', number: 17, headSha: sha },
+    () => Promise.resolve(Response.json({ status: 'completed', output: [{ content: [
+      { type: 'output_text', text: '{"summary":"","findings":[{"title":"bug"}]}' },
+    ] }] })), () => Promise.resolve({}), 'test-key', Date.now() + 30_000,
+    { count: 40, next_offset: 30 }, () => false);
+  assert.equal(result.status, 200);
+  assert.equal(result.partial, true);
 });

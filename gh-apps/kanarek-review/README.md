@@ -96,7 +96,6 @@ and `tool_choice` on the terminal request; empty tools plus choice
 
 Do not advance on failure. Remaining gates:
 
-- One custom read-only tool; then stateless tool continuation.
 - Tiny known PR via existing private RPC; verify findings and billing.
 - Bound total session input/output, rounds, and cost before enabling agents.
 - Durable per-head paid receipt; no replay after ambiguous submission.

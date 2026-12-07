@@ -156,7 +156,7 @@ function decodeMagazine(row) {
   const parsed = magazineSchema.safeParse(JSON.parse(magazine));
   if (parsed.success) return { ...rest, magazine: parsed.data };
   // Do not lose the original editorial prose if a future schema rejects old data.
-  console.warn("digest_magazine_invalid");
+  console.warn("digest_magazine_invalid", { date: rest.date });
   return { ...rest, magazineUnavailable: true };
 }
 

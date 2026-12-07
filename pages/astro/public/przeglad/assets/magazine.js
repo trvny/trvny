@@ -6,7 +6,11 @@ function mountEmbeds() {
       button.hidden = false;
       button.addEventListener('click', () => {
         button.replaceWith(template.content.cloneNode(true));
-        root.querySelector('iframe, video, img')?.focus();
+        const media = root.querySelector('iframe, video, img');
+        if (media) {
+          media.setAttribute('tabindex', '-1');
+          media.focus();
+        }
       }, { once: true });
     }
   }

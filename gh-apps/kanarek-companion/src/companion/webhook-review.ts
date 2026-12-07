@@ -785,7 +785,7 @@ export function planReviewPublication(
   const payload = {
     commit_id: target.headSha,
     event: 'COMMENT',
-    body: `${reviewMarker(target)}${decisionMarker ? `\n${decisionMarker}` : ''}\n🐤 **Kanarek ${paidPhase ? '' : '免费'}代码审查** · ${reviewSourceBadge(generated.provider, generated.model)}${judged ? ` · L2 ${reviewSourceBadge(judged.provider, judged.model)}` : ''}\n\n${summary}${generated.partial ? '\n\n_此免费模型只检查了部分变更，其余文件未纳入本次扫描。_' : ''}`,
+    body: `${reviewMarker(target)}${decisionMarker ? `\n${decisionMarker}` : ''}\n🐤 **Kanarek ${paidPhase ? '' : '免费'}代码审查** · ${reviewSourceBadge(generated.provider, generated.model)}${judged ? ` · L2 ${reviewSourceBadge(judged.provider, judged.model)}` : ''}\n\n${summary}${generated.partial ? '\n\n_此模型只检查了部分变更，其余文件未纳入本次扫描。_' : ''}`,
     comments: publishFindings.map((finding) => ({
       path: finding.path,
       line: finding.line,

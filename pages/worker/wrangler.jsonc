@@ -62,7 +62,5 @@
       }
     }
   ],
-  "vars": {
-    "DIGEST_PUBLIC_SUBMISSIONS": "true"
-  }
+  "keep_vars": true
 }

@@ -48,7 +48,10 @@ Existing Worker `bartek`, binding `DIGEST_DB`. Apply all SQL migrations in
 Set distinct high-entropy Worker secrets `DIGEST_PUBLISH_TOKEN` (owner) and
 `DIGEST_SUBMIT_TOKEN` (optional guest, moderation only). Never put secrets in
 content, repo, URL or model prompt. API fails closed without owner token.
-Public intake: DIGEST_PUBLIC_SUBMISSIONS=true; DIGEST_SUBMIT_RATE and\nDIGEST_PUBLIC_RATE bindings. Disable via false. Migration 0004 before deploy.\nSee agent guide for limits. Rotate tokens independently. Public drafts never\nreserve dates against trusted drafts.
+Public intake: operator-controlled DIGEST_PUBLIC_SUBMISSIONS=true (keep_vars).
+DIGEST_SUBMIT_RATE and DIGEST_PUBLIC_RATE bindings required.
+Disable via false; migrations 0004 and 0005 before deploy.
+See agent guide for limits. Public and trusted submissions use separate hashes.
 
 Verify permalink, archive, JSON/Markdown, latest home and Teksty card, shared
 Atom feed (latest 100 by update). No per-issue sitemap entries. Preserve

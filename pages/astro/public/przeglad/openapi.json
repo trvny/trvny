@@ -128,7 +128,7 @@
             "$ref": "#/components/responses/Error503"
           },
           "202": {
-            "description": "Public submission received or already processed. No private IDs or moderation status disclosed.",
+            "description": "Public submission received or already processed, subject to the same admission limits. No private IDs or moderation status disclosed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -190,7 +190,8 @@
                 "schema": {
                   "type": "integer",
                   "minimum": 1
-                }
+                },
+                "description": "Present for short edge rate limits; pending quotas need moderation."
               }
             }
           }

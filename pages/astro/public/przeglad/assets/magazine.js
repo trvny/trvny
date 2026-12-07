@@ -8,7 +8,7 @@ function mountEmbeds() {
         button.replaceWith(template.content.cloneNode(true));
         const media = root.querySelector('iframe, video, img');
         if (media) {
-          media.setAttribute('tabindex', '-1');
+          if (media.tagName === 'IMG') media.setAttribute('tabindex', '-1');
           media.focus();
         }
       }, { once: true });

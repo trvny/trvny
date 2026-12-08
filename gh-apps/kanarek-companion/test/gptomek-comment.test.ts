@@ -128,3 +128,17 @@ test('one redundant marker on a header-only command is harmless', () => {
   assert.throws(() => decodeGptomekComment(raw(command, '')), /invalid_comment_raw_unused_block/);
   assert.throws(() => decodeGptomekComment(marked.replace('\n```', marker + '```')), /invalid_comment_raw_framing/);
 });
+
+test('mention-safe JSON header preserves source and reply bytes without literal mentions', () => {
+  const content = 'Mention @codex and @other-bot\r\nLiteral \\u0040; Unicode 雪\n';
+  const command = { ...common, op: 'batch', steps: [
+    { op: 'commit_files', branch: common.branch, expectedHeadSha: common.expectedHeadSha,
+      message: '@example', files: [{ path: 'example.md', content }] },
+    { op: 'reply_review', body: content },
+  ] };
+  const wire = '\x60\x60\x60gptomek\nraw-v1 example_123\n' +
+    JSON.stringify(command).replaceAll('@', '\\u0040') + '\n\x60\x60\x60';
+  assert.ok(!wire.includes('@'));
+  assert.equal(commentWireFormat(wire), 'raw-v1');
+  assert.deepEqual(decodeGptomekComment(wire), command);
+});

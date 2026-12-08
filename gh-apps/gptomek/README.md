@@ -45,7 +45,9 @@ reactions in `trvny/*` and `travnie/*`. Open PRs as `trvny`. Not a shell.
 
    Replace placeholders with live values. Follow the [framing rules](docs/REFERENCE.md#raw-text-blocks).
    No raw blocks (e.g. `commit_tree`)? Close the fence after JSON; no markers.
-   Never edit old commands.
+   Never edit old commands. Before posting, scan the entire wire body for literal `@`.
+   If present, use the [mention-safe JSON header](docs/REFERENCE.md#mention-safe-wire)
+   instead of raw blocks for affected strings. Never send literal mentions in mailbox commands.
 4. **Verify:** keep the comment ID; check #203 receipts and live state.
    Success normally deletes the command. 👎 + bot error receipt: inspect code,
    fix the command, use a fresh ID for changed payload. No receipt and no

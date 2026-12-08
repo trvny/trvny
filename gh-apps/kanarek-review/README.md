@@ -55,8 +55,13 @@ a fake or incompatible stream.
 Paid review requests get their initial output budget from
 `../kanarek-companion/wrangler.jsonc` via
 `KANAREK_WEBHOOK_REVIEW_PAID_MAX_OUTPUT_TOKENS` (currently `65536`,
-accepted 512–65536). Grok uses that requested budget directly, bounded by
-its adapter's 8192-token floor and 131072-token ceiling.
+accepted 512–65536). Grok clamps each direct or terminal request to 8192
+output tokens, tool rounds to 4096, and the sum of requested output limits
+to 24576 per agent session (at most six submissions). Lower requested limits
+are preserved. Missing usage never releases reserved budget. Existing input
+limits: 64 KiB/request, 192 KiB/session, 12 KiB/tool page. HTTP 403 stops the
+review; no second submission, since some rejections may incur fees. No redirects.
+These are request ceilings, not a guaranteed monetary ceiling.
 Other paid providers may override the request: DeepSeek uses
 `KANAREK_REVIEW_DEEPSEEK_MAX_TOKENS` (currently `131072`).
 
@@ -97,7 +102,7 @@ and `tool_choice` on the terminal request; empty tools plus choice
 Do not advance on failure. Remaining gates:
 
 - Tiny known PR via existing private RPC; verify findings and billing.
-- Bound total session input/output, rounds, and cost before enabling agents.
+- Validate bounded agent session on a tiny controlled fixture; measure actual cost.
 - Durable per-head paid receipt; no replay after ambiguous submission.
 - Keep quip xAI disabled; restore review queue only after successful gates.
 

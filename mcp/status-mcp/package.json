@@ -16,7 +16,7 @@
     "pretest": "npm run build:skills"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261202.1",
+    "@cloudflare/workers-types": "5.20261203.1",
     "js-yaml": "5.5.0",
     "jsdom": "31.0.1",
     "typescript": "7.0.2",

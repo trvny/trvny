@@ -2,7 +2,7 @@
 export const GROK_REQUEST_BYTES = 64 * 1024;
 export const GROK_SESSION_BYTES = 192 * 1024;
 export const GROK_TOOL_BYTES = 12 * 1024;
-// Reserve requested output, not reported usage; missing usage cannot expand the budget.
+// Reserve requested output; reconcile any larger reported usage. Missing usage never releases budget.
 export const GROK_OUTPUT_TOKENS = 8192;
 export const GROK_TOOL_OUTPUT_TOKENS = 4096;
 export const GROK_SESSION_OUTPUT_TOKENS = 24576;
@@ -131,4 +131,26 @@ export class DiffCoverage {
     }
     return end;
   }
+}
+
+function usageObject(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown> : {};
+}
+
+function usageCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+// Numeric telemetry only. output_tokens may include reasoning; never sum the two blindly.
+export function grokUsage(value: unknown) {
+  const usage = usageObject(value);
+  return {
+    inputTokens: usageCount(usage.input_tokens),
+    cachedTokens: usageCount(usageObject(usage.input_tokens_details).cached_tokens),
+    outputTokens: usageCount(usage.output_tokens),
+    reasoningTokens: usageCount(usageObject(usage.output_tokens_details).reasoning_tokens),
+    costInUsdTicks: usageCount(usage.cost_in_usd_ticks),
+    serverTools: usageCount(usage.num_server_side_tools_used),
+  };
 }

@@ -57,8 +57,13 @@ Paid review requests get their initial output budget from
 `KANAREK_WEBHOOK_REVIEW_PAID_MAX_OUTPUT_TOKENS` (currently `65536`,
 accepted 512–65536). Grok clamps each direct or terminal request to 8192
 output tokens, tool rounds to 4096, and the sum of requested output limits
-to 24576 per agent session (at most six submissions). Lower requested limits
-are preserved. Missing usage never releases reserved budget. Existing input
+to 24576 per agent session (at most six submissions). Reserve the full
+terminal allowance before evidence calls; default: four evidence rounds
+plus final. Lower requested limits are preserved; malformed limits rejected.
+Larger reported output usage consumes additional budget. Missing usage never
+releases reservation. Record numeric usage, reasoning and reported cost even
+on incomplete responses. Provider-side limits and accounting are not a hard
+billing guarantee; validate actual usage in the live recovery gates. Existing input
 limits: 64 KiB/request, 192 KiB/session, 12 KiB/tool page. HTTP 403 stops the
 review; no second submission, since some rejections may incur fees. No redirects.
 These are request ceilings, not a guaranteed monetary ceiling.

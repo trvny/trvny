@@ -30,10 +30,10 @@ export function withMcpApp(surface: McpSurface, app: ReadApp): McpSurface {
   return {
     ...surface,
     tools: () => [...surface.tools().map(tool => {
-      if (typeof tool.name !== 'string' || !app.readTools.includes(tool.name)) return tool;
+      if (typeof tool.name !== 'string') return tool;
       const meta = isObject(tool._meta) ? tool._meta : {};
       const ui = isObject(meta.ui) ? meta.ui : {};
-      return { ...tool, _meta: { ...meta, ui: { ...ui, visibility: ['model', 'app'] } } };
+      return { ...tool, _meta: { ...meta, ui: { ...ui, visibility: app.readTools.includes(tool.name) ? ['model', 'app'] : ['model'] } } };
     }), launcher],
     hasTool: name => name === app.name || surface.hasTool(name),
     async callTool(name, raw) {
@@ -104,8 +104,8 @@ export function readDashboard(config: DashboardConfig): string {
     if(msg.error)p.reject(Error(msg.error.message||'Host error'));else p.resolve(msg.result);
   });
   async function load(){
-    attached=null;el('attach').disabled=true;el('load').disabled=true;el('notice').textContent='Loading…';el('cards').replaceChildren();el('result').textContent='';
-    const status=config.kind==='status',value=scope.value.trim();
+    attached=null;scope.disabled=true;el('detail').disabled=true;el('attach').disabled=true;el('load').disabled=true;el('notice').textContent='Loading…';el('cards').replaceChildren();el('result').textContent='';
+    const status=config.kind==='status',value=scope.value.trim().replace(/^(trvny|travnie)(?=\\/)/i,owner=>owner.toLowerCase());
     try{
       if(!status&&!/^(trvny|travnie)\\/[A-Za-z0-9._-]+$/i.test(value))throw Error('Use a scoped owner/repo');
       const args=status?{...(value?{project:value}:{}),detail:el('detail').checked}:{repository:value};
@@ -122,17 +122,17 @@ export function readDashboard(config: DashboardConfig): string {
       }else if(!status){attached='Selected Gremlin repository: '+value;}
       el('result').textContent=JSON.stringify(result??null,null,2).slice(0,24000);
       el('notice').textContent='Loaded';el('attach').disabled=!attached;
-    }catch(error){el('notice').textContent=String(error)}finally{el('load').disabled=false}
+    }catch(error){el('notice').textContent=String(error)}finally{scope.disabled=false;el('detail').disabled=false;el('load').disabled=false}
   }
   el('form').addEventListener('submit',event=>{event.preventDefault();void load()});
-  scope.addEventListener('input',()=>{attached=null;el('attach').disabled=true});
-  el('attach').onclick=async()=>{if(!attached)return;el('attach').disabled=true;try{
+  function clearSelection(){attached=null;el('attach').disabled=true;el('cards').replaceChildren();el('result').textContent=''}
+  scope.addEventListener('input',clearSelection);el('detail').addEventListener('change',clearSelection);
+  el('attach').onclick=async()=>{if(!attached)return;el('attach').disabled=true;scope.disabled=true;el('detail').disabled=true;el('load').disabled=true;try{
     await request('ui/update-model-context',{content:[{type:'text',text:attached,_meta:{'openai/title':config.title,'openai/group':{title:config.title}}}]});
     el('notice').textContent='Attached to chat';
-  }catch(error){el('notice').textContent=String(error)}finally{el('attach').disabled=!attached}};
+  }catch(error){el('notice').textContent=String(error)}finally{scope.disabled=false;el('detail').disabled=false;el('load').disabled=false;el('attach').disabled=!attached}};
   request('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:config.title,version:'1.0.0'},appCapabilities:{}}).then(()=>{
     parent.postMessage({jsonrpc:'2.0',method:'ui/notifications/initialized',params:{}},'*');el('notice').textContent='Ready';el('load').disabled=false;
-    if(config.kind==='status')void load();
   }).catch(error=>{el('notice').textContent=String(error)});
   </script></body></html>`;
 }

@@ -166,9 +166,16 @@ test("dashboard is authenticated, app-only and does not probe on launch", async 
   const uri = app._meta.ui.resourceUri;
   const resource = (await rpc("resources/read", {uri})).body.result.contents[0];
   assert.match(resource.text, /ui\/update-model-context/);
+  assert.doesNotMatch(resource.text, /void load\(\);/);
   assert.deepEqual(resource._meta.ui.csp.connectDomains, []);
   assert.ok((await rpc("resources/list")).body.result.resources.some(item => item.uri === uri));
   assert.equal((await rpc("resources/read", {uri}, {auth:"wrong"})).status, 401);
-  assert.equal((await rpc("tools/call", {name:app.name, arguments:{}})).body.result.isError, false);
+  const originalFetch = globalThis.fetch;
+  let probes = 0;
+  try {
+    globalThis.fetch = async () => { probes++; throw new Error("Unexpected probe"); };
+    assert.deepEqual((await rpc("tools/call", {name:app.name, arguments:{}})).body.result.structuredContent, {});
+    assert.equal(probes, 0);
+  } finally { globalThis.fetch = originalFetch; }
   assert.equal((await rpc("tools/call", {name:app.name, arguments:{extra:true}})).body.error.code, -32602);
 });

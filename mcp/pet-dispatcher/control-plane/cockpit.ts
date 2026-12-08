@@ -362,14 +362,17 @@ export const PET_COCKPIT_HTML = String.raw`
   document.getElementById("load-sessions").onclick = loadSessions;
   document.getElementById("attach-task").onclick = async function () {
     if (!selectedTask || !selectedTaskStatus) return;
-    var id = selectedTask, status = selectedTaskStatus;
+    var id = selectedTask, status = selectedTaskStatus, target = selectedTarget;
     this.disabled = true;
     try {
       await request("ui/update-model-context", {
-        content: [{ type: "text", text: "Selected Pet Dispatcher task: " + id + " (" + status + ").",
-          _meta: { "openai/title": "Pet task", "openai/group": { title: "Pet Dispatcher" } } }]
+        content: [
+          ...(target ? [{ type: "text", text: "Selected Pet Dispatcher target: " + target + "." }] : []),
+          { type: "text", text: "Selected Pet Dispatcher task: " + id + " (status at last load: " + status + ").",
+            _meta: { "openai/title": "Pet task", "openai/group": { title: "Pet Dispatcher" } } }
+        ],
+        structuredContent: { ...(target ? { target: target } : {}), taskId: id }
       });
-      text("error", "");
     } catch (error) { report(error); }
     finally { this.disabled = !selectedTaskStatus; }
   };

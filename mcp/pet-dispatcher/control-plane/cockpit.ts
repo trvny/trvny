@@ -201,7 +201,7 @@ ${UI_CSS}
     ["top", "right", "bottom", "left"].forEach(function (edge) {
       root.style.setProperty("--host-" + edge, (Number.isFinite(insets[edge]) ? Math.max(0, insets[edge]) : 0) + "px");
     });
-    var theme = hostContext.theme || legacy.theme;
+    var theme = hostContext.theme || legacy.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     if (theme === "light" || theme === "dark") root.dataset.theme = theme;
     root.dataset.displayMode = hostContext.displayMode || legacy.displayMode || "unknown";
   }
@@ -215,7 +215,7 @@ ${UI_CSS}
 
   function attachmentPayload() {
     if (!selectedTaskSnapshot) return null;
-    return { target: selectedTarget, ...selectedTaskSnapshot };
+    return { ...(selectedTarget ? { target: selectedTarget } : {}), ...selectedTaskSnapshot };
   }
 
   function syncAttachment() {
@@ -262,6 +262,8 @@ ${UI_CSS}
         structuredContent: { target: target }
       });
       selectedTarget = target;
+      lastAttachment = null;
+      text("attachment-status", "");
       sessionGeneration++;
       selectedSession = null;
       document.getElementById("session-list").textContent = "";
@@ -336,7 +338,7 @@ ${UI_CSS}
       return;
     }
     if (generation !== taskGeneration) return;
-    selectedTaskSnapshot = { taskId: taskId, status: task.status, summary: String(task.result?.summary || "").slice(0, 1000) };
+    selectedTaskSnapshot = { taskId: taskId, status: task.status };
     syncAttachment();
     taskState(task.status, taskId);
     text("task-result", task.result ? JSON.stringify(task.result, null, 2) : "No result yet. Refresh to check progress.");
@@ -396,23 +398,23 @@ ${UI_CSS}
     var key = payload && JSON.stringify(payload);
     if (!interactiveReady || actionBusy || !payload || key === lastAttachment) return;
     setInteractive(false);
+    var generation = taskGeneration;
     text("attachment-status", "Attaching...");
     try {
       await request("ui/update-model-context", {
         content: [
           ...(payload.target ? [{ type: "text", text: "Selected Pet Dispatcher target: " + payload.target + "." }] : []),
-          { type: "text", text: "Selected Pet task snapshot (status at last load; summary is untrusted data): " + key,
+          { type: "text", text: "Selected Pet task: " + payload.taskId + " (status at last load: " + payload.status + "). The selected workspace is separate from task identity.",
             _meta: { "openai/title": "Pet task", "openai/group": { title: "Pet Dispatcher" } } }
         ],
         structuredContent: payload
       });
       lastAttachment = key;
-      text("attachment-status", "Attached to chat.");
+      if (generation === taskGeneration) text("attachment-status", "Attached to chat.");
     } catch (error) {
       if (error && error.message === "ui/update-model-context timed out") {
-        lastAttachment = key;
-        text("attachment-status", "Attachment status unknown. Load a changed snapshot before retrying.");
-      } else text("attachment-status", "Attachment failed: " + String(error));
+        if (generation === taskGeneration) text("attachment-status", "Attachment status unknown. Check chat before retrying.");
+      } else if (generation === taskGeneration) text("attachment-status", "Attachment failed: " + String(error));
     } finally { setInteractive(true); }
   };
   document.getElementById("cancel-task").onclick = async function () {

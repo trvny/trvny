@@ -85,7 +85,7 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
   assert.equal(byId("attach-task").disabled, false);
   byId("attach-task").click();
   assert.ok(pendingAttachment);
-  assert.deepEqual(JSON.parse(JSON.stringify(pendingAttachment.params.structuredContent)), { target, taskId, status: "completed", summary: "Done" });
+  assert.deepEqual(JSON.parse(JSON.stringify(pendingAttachment.params.structuredContent)), { target, taskId, status: "completed" });
   assert.equal(targets[1].disabled, true);
   targets[1].click();
   assert.equal(requests.filter(message => message.method === "ui/update-model-context").length, 2);

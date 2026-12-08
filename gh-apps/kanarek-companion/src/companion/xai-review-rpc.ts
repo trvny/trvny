@@ -1,7 +1,7 @@
 import { GROK_CACHE_ID, GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { agenticReviewTarget, requestAgenticGrokReview } from './xai-review-agent.ts';
 import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
-import { GROK_REQUEST_BYTES, jsonBytes } from './xai-review-context.ts';
+import { GROK_REQUEST_BYTES, grokOutputLimit, jsonBytes } from './xai-review-context.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
 type JsonObject = Record<string, unknown>;
@@ -44,14 +44,12 @@ export function grokReviewRequest(input: unknown): JsonObject | null {
   const effort = typeof reasoning.effort === 'string' &&
     ['low', 'medium', 'high', 'xhigh'].includes(reasoning.effort)
     ? reasoning.effort : 'high';
-  const wanted = typeof value.max_tokens === 'number' &&
-    Number.isFinite(value.max_tokens) ? Math.floor(value.max_tokens) : 36_864;
   return {
     model: value.model,
     store: false,
     prompt_cache_key: GROK_CACHE_ID,
     reasoning: { effort },
-    max_output_tokens: Math.max(8_192, Math.min(131_072, wanted)),
+    max_output_tokens: grokOutputLimit(value.max_tokens),
     input: messages,
     text: { format: {
       type: 'json_schema', name: 'kanarek_code_review',
@@ -82,13 +80,8 @@ export async function requestGrokReview(
     }) as typeof fetch;
     try {
       const gateway = await gatewayForRepository(agentTarget.repository);
-      const agentResult = await requestAgenticGrokReview(request, agentTarget, apiKey,
+      return await requestAgenticGrokReview(request, agentTarget, apiKey,
         gateway, trackedFetcher, deadlineAt);
-      if (agentResult.status !== 403 || agentResult.unbilledRejection !== true) return agentResult;
-      // Tool-mode denial is not proof the key cannot run a normal review.
-      // Only a first-round denial predates inference; never retry a later
-      // denial after earlier successful, possibly billed tool rounds.
-      console.warn(JSON.stringify({ kanarekXaiReview: 'agent_tool_denied_fallback', status: 403 }));
     } catch (cause) {
       console.warn(JSON.stringify({ kanarekXaiReview: 'agent_failed', code:
         cause instanceof Error ? cause.name : 'unknown' }));
@@ -114,6 +107,7 @@ export async function requestGrokReview(
         'Content-Type': 'application/json',
       },
       body,
+      redirect: 'error',
       signal: AbortSignal.timeout(Math.min(240_000, timeLeft)),
     });
   } catch (cause) {
@@ -127,7 +121,8 @@ export async function requestGrokReview(
       kanarekXaiReview: 'upstream_rejected', mode: 'direct',
       ...await grokRejectionDiagnostic(upstream),
     }));
-    return error(upstream.status, `xai_http_${upstream.status}`, retryAfter);
+    return { ...error(upstream.status, `xai_http_${upstream.status}`, retryAfter),
+      ...(upstream.status === 403 ? { billed: true as const } : {}) };
   }
   let data: JsonObject;
   try {

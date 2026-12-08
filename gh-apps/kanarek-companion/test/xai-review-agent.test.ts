@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agenticReviewTarget, runGrokAgentSession, requestAgenticGrokReview } from '../src/companion/xai-review-agent.ts';
-import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput, DiffCoverage } from '../src/companion/xai-review-context.ts';
+import { GROK_SESSION_OUTPUT_TOKENS, GROK_TOOL_OUTPUT_TOKENS, GROK_OUTPUT_TOKENS, GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput, DiffCoverage } from '../src/companion/xai-review-context.ts';
 
 const sha = 'a'.repeat(40);
 const scope = { messages: [{ role: 'system', content: 'Review' }, {
@@ -98,6 +98,10 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
   assert.equal(result.status, 200);
   assert.equal(requests.length, 6);
   assert.equal(toolsCalled, 1);
+  const reserved = requests.map((body) => Number(body.max_output_tokens));
+  assert.ok(reserved.slice(0, -1).every((limit) => limit === GROK_TOOL_OUTPUT_TOKENS));
+  assert.ok((reserved.at(-1) ?? Infinity) <= GROK_OUTPUT_TOKENS);
+  assert.equal(reserved.reduce((sum, limit) => sum + limit, 0), GROK_SESSION_OUTPUT_TOKENS);
   const lastHistory = requests.at(-1)?.input as Array<{ type?: string; output?: string }>;
   assert.ok(lastHistory.some((entry) => entry.type === 'function_call_output' && entry.output?.includes('already_returned')));
   assert.equal(requests[0]?.tool_choice, 'required');

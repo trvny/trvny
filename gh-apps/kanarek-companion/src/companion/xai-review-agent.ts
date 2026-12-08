@@ -1,6 +1,6 @@
 import { GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
-import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_REPLAY_RESERVE_BYTES, GROK_TOOL_BYTES, jsonBytes, fitToolPage, fitTextPage, compactToolOutput, completePatch, DiffCoverage } from './xai-review-context.ts';
+import { GROK_SESSION_OUTPUT_TOKENS, GROK_TOOL_OUTPUT_TOKENS, grokOutputLimit, GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_REPLAY_RESERVE_BYTES, GROK_TOOL_BYTES, jsonBytes, fitToolPage, fitTextPage, compactToolOutput, completePatch, DiffCoverage } from './xai-review-context.ts';
 import { reviewablePath, reviewInputState } from './webhook-review-context.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
@@ -8,7 +8,7 @@ type Json = Record<string, unknown>;
 type ToolCall = { type: 'function_call'; call_id: string; name: string; arguments: string };
 type Target = { repository: string; number: number; headSha: string };
 type ReadGateway = Pick<GithubGateway, 'read'>;
-type AgentResult = { status: number; payload: Json; retryAfter?: string; unbilledRejection?: true; billed?: true; partial?: true };
+type AgentResult = { status: number; payload: Json; retryAfter?: string; billed?: true; partial?: true };
 type ToolExecutor = (name: string, args: Json) => Promise<unknown>;
 
 const SHA = /^[a-f0-9]{40}$/i;
@@ -122,11 +122,14 @@ export async function runGrokAgentSession(
   let forceFinal = false;
   let evidenceLimited = false;
   let requestBytes = 0;
+  let reservedOutput = 0;
+  const outputLimit = grokOutputLimit(request.max_output_tokens);
+  const evidenceLimit = Math.min(outputLimit, GROK_TOOL_OUTPUT_TOKENS);
   const previousReads = new Map<string, string>();
   const abort = (code: string, status = 502): AgentResult => {
     console.warn(JSON.stringify({ kanarekXaiReview: 'agent_failed_usage', code,
       rounds: roundsUsed, toolCalls: totalToolCalls, inputTokens: cumulativeInput,
-      cachedTokens: cachedInput, outputTokens: cumulativeOutput, requestBytes }));
+      cachedTokens: cachedInput, outputTokens: cumulativeOutput, reservedOutput, requestBytes }));
     // A later round follows a completed generation, whatever the code says.
     return { ...fail(code, status), ...(receivedCompletion || roundsUsed > 1 ? { billed: true as const } : {}) };
   };
@@ -137,7 +140,7 @@ export async function runGrokAgentSession(
       include: ['reasoning.encrypted_content'],
       prompt_cache_key: cacheKey,
       reasoning: request.reasoning,
-      max_output_tokens: request.max_output_tokens,
+      max_output_tokens: Math.min(terminal ? outputLimit : evidenceLimit, GROK_SESSION_OUTPUT_TOKENS - reservedOutput),
       parallel_tool_calls: false,
       input: history,
       // xAI rejects tool_choice when tools is empty; omit both on the final round.
@@ -148,7 +151,9 @@ export async function runGrokAgentSession(
   }
   for (let round = 0; round < MAX_ROUNDS; round++) {
     roundsUsed = round + 1;
-    let finalize = forceFinal || round === MAX_ROUNDS - 1;
+    const outputRemaining = GROK_SESSION_OUTPUT_TOKENS - reservedOutput;
+    if (outputRemaining <= 0) return abort('agent_output_budget', 413);
+    let finalize = forceFinal || round === MAX_ROUNDS - 1 || outputRemaining < 2 * evidenceLimit;
     const remaining = deadlineAt - Date.now() - 8_000;
     if (remaining <= 0) return abort(round ? 'agent_deadline' : 'agent_setup_deadline', 504);
     let body = requestBody(finalize);
@@ -165,12 +170,14 @@ export async function runGrokAgentSession(
       return abort('agent_context_budget', 413);
     }
     requestBytes += bytes;
+    reservedOutput += Math.min(finalize ? outputLimit : evidenceLimit, outputRemaining);
     let response: Response;
     try {
       response = await fetcher('https://api.x.ai/v1/responses', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
         body,
+        redirect: 'error',
         signal: AbortSignal.timeout(Math.min(remaining, 120_000)),
       });
     } catch (cause) {
@@ -187,8 +194,8 @@ export async function runGrokAgentSession(
       return {
         ...result,
         ...(retryAfter ? { retryAfter } : {}),
-        // Only the first rejected HTTP attempt is known to precede billable output.
-        ...(response.status === 403 && round === 0 ? { unbilledRejection: true as const } : {}),
+        // A rejected request may incur a fee; do not retry tool denial.
+        ...(response.status === 403 ? { billed: true as const } : {}),
       };
     }
     receivedCompletion = true;
@@ -213,7 +220,7 @@ export async function runGrokAgentSession(
       if (partial && !hasFindings(text)) return abort('agent_context_budget_incomplete', 413);
       console.info(JSON.stringify({ kanarekXaiReview: 'agent_complete', model: request.model,
         rounds: round + 1, toolCalls: totalToolCalls, inputTokens: cumulativeInput,
-        cachedTokens: cachedInput, outputTokens: cumulativeOutput, requestBytes, evidenceLimited: partial }));
+        cachedTokens: cachedInput, outputTokens: cumulativeOutput, reservedOutput, requestBytes, evidenceLimited: partial }));
       return { status: 200, ...(partial ? { partial: true as const } : {}), payload: {
         object: 'chat.completion', model: request.model,
         choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],

@@ -14,8 +14,14 @@ import {
 } from 'kanarek-companion/runtime';
 import { operatorSurface, operatorToolNames } from './operator-mcp-surface.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
+import { withMcpApp, readDashboard } from '../../core/mcp-app.ts';
 import { withMcpSkills } from '../../core/mcp-skills.ts';
 
+const APP = {
+  name: 'gremlin_dashboard_open', uri: 'ui://gremlin/dashboard/v1', title: 'Gremlin repository cockpit',
+  description: 'Open the read-only repository cockpit.', readTools: ['getRepositoryContext'],
+  html: readDashboard({ title: 'Gremlin repository cockpit', kind: 'repository' }),
+};
 const SKILL_TOOL = 'gremlin_skill';
 const INSTRUCTIONS = 'Guarded GPTomek workflows and Feedseek. Load gremlin skill; fallback: gremlin_skill. Use direct provider apps for ordinary calls.';
 
@@ -61,7 +67,7 @@ function gremlinOperatorOpenApi(origin: string): JsonObject {
 
 function manifestForOpenApi(openApi: JsonObject): JsonObject {
   const manifest = scopedMcpManifest(operatorToolNames(openApi), GREMLIN_SPECIALIST_TOOL_NAMES);
-  return { ...manifest, toolNames: [...manifest.toolNames as string[], SKILL_TOOL].sort(), skillToolNames: [SKILL_TOOL] };
+  return { ...manifest, toolNames: [...manifest.toolNames as string[], SKILL_TOOL, APP.name].sort(), skillToolNames: [SKILL_TOOL] };
 }
 
 export function gremlinMcpManifest(origin: string): JsonObject {
@@ -92,5 +98,5 @@ export function handleGremlinMcp(
     selectedSpecialistSurface(env, fetcher, GREMLIN_SPECIALIST_TOOL_NAMES),
     INSTRUCTIONS,
   );
-  return handleMcp(request, githubGateway(request, env, fetcher), withMcpSkills(surface, SKILL_TOOL, entries, files));
+  return handleMcp(request, githubGateway(request, env, fetcher), withMcpApp(withMcpSkills(surface, SKILL_TOOL, entries, files), APP));
 }

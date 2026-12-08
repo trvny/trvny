@@ -157,3 +157,18 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     else Reflect.deleteProperty(globalThis,"caches");
   }
 });
+
+test("dashboard is authenticated, app-only and does not probe on launch", async () => {
+  const list = (await rpc("tools/list")).body.result.tools;
+  const app = list.find(tool => tool.name === "status_dashboard_open");
+  assert.deepEqual(app._meta.ui.visibility, ["app"]);
+  assert.deepEqual(app._meta["openai/ui"].entrypoints, [{type:"global"}, {type:"thread"}]);
+  const uri = app._meta.ui.resourceUri;
+  const resource = (await rpc("resources/read", {uri})).body.result.contents[0];
+  assert.match(resource.text, /ui\/update-model-context/);
+  assert.deepEqual(resource._meta.ui.csp.connectDomains, []);
+  assert.ok((await rpc("resources/list")).body.result.resources.some(item => item.uri === uri));
+  assert.equal((await rpc("resources/read", {uri}, {auth:"wrong"})).status, 401);
+  assert.equal((await rpc("tools/call", {name:app.name, arguments:{}})).body.result.isError, false);
+  assert.equal((await rpc("tools/call", {name:app.name, arguments:{extra:true}})).body.error.code, -32602);
+});

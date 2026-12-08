@@ -66,10 +66,15 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
 
   const listed = await rpc('tools/list');
   assert.deepEqual(listed.result?.tools?.map((tool) => tool.name).sort(), gremlinMcpManifest(ORIGIN).toolNames);
-  assert.equal(listed.result?.tools?.length, 22);
+  assert.equal(listed.result?.tools?.length, 23);
   const toolBytes = Buffer.byteLength(JSON.stringify(listed.result?.tools));
   t.diagnostic(`Gremlin tools/list: ${toolBytes} bytes`);
   assert.ok(listed.result?.tools?.some(tool => tool.name === 'gremlin_skill'));
+  assert.ok(listed.result?.tools?.some(tool => tool.name === 'gremlin_dashboard_open'));
+  const dashboard = await rpc('resources/read', { uri: 'ui://gremlin/dashboard/v1' });
+  assert.match(JSON.stringify(dashboard.result?.contents), /ui\/update-model-context/);
+  assert.equal((await rpc('tools/call', { name: 'gremlin_dashboard_open', arguments: {} })).result?.isError, false);
+  assert.equal((await rpc('tools/call', { name: 'gremlin_dashboard_open', arguments: { extra: true } })).error?.code, -32602);
   const skillUri = 'skill://gremlin/SKILL.md';
   const native = await rpc('skills/list');
   const legacyResource = await rpc('resources/read', { uri: skillUri }, '2025-11-25');

@@ -1,12 +1,18 @@
 /** One protected, read-only health sweep. Service bindings + published GitHub Pages data. */
 
 import { ICON_BYTES } from "./icon.ts";
+import { withMcpApp, readDashboard } from "../../../gh-apps/core/mcp-app.ts";
 import { withMcpSkills, InvalidToolArgumentsError } from "../../../gh-apps/core/mcp-skills.ts";
 import { isObject, boundedJson, type JsonObject } from "../../../gh-apps/core/http-response.ts";
 import { entries, files } from "../.cache/skills.ts";
 import { LATEST, LEGACY, SUPPORTED, inspectRpc, validRpc, type RpcRequest } from "./rpc-protocol.ts";
 import { autkaVerdict, feedVerdict, inspectCatalog, parseIndexHeader, parseStatusArgs, PROJECTS, type Project, type HealthVerdict } from "./status-logic.ts";
 
+const APP = {
+  name: "status_dashboard_open", uri: "ui://status/dashboard/v1", title: "Service health",
+  description: "Open the read-only service health dashboard.", readTools: ["status"],
+  html: readDashboard({ title: "Service health", kind: "status", projects: PROJECTS }),
+};
 const INSTRUCTIONS = "Read-only morning check: status without arguments. detail for diagnostics; deep for requested TVPI probes. Skill: trvny-service-health (fallback status_skill).";
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } };
 // Everything a client shows about this server comes from here, in the reply to
@@ -406,7 +412,7 @@ const ok = (id: RpcRequest["id"], result: unknown) => ({ jsonrpc: "2.0" as const
 const err = (id: RpcRequest["id"] | null, code: number, message: string, data?: object) => ({ jsonrpc: "2.0" as const, id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 
 function surface(env: Env) {
-  return withMcpSkills({
+  return withMcpApp(withMcpSkills({
     serverInfo: SERVER_INFO, instructions: INSTRUCTIONS,
     tools: () => [...TOOLS],
     hasTool: name => name === "status",
@@ -417,7 +423,7 @@ function surface(env: Env) {
       const { text, structured } = await runStatus(env, args.project, args.deep, args.detail);
       return { content: [{ type: "text", text }], structuredContent: structured, isError: false };
     },
-  }, "status_skill", entries, files);
+  }, "status_skill", entries, files), APP);
 }
 
 function complete(result: JsonObject, modern: boolean) {

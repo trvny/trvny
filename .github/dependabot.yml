@@ -17,7 +17,14 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: "npm"
-    directory: "/mcp/status-mcp"
+    directories:
+      - "/mcp/status-mcp"
+      - "/gh-apps"
+      - "/mcp/pet-dispatcher"
+      - "/tg-bots/cloudflare-assistant"
+      - "/pages"
+      - "/pages/astro"
+      - "/pages/token-worldcup"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -25,80 +32,24 @@ updates:
       timezone: "Europe/Warsaw"
     commit-message:
       prefix: "deps"
-    groups:
-      cloudflare-toolchain:
-        patterns:
-          - "wrangler"
-          - "@cloudflare/workers-types"
-      npm:
-        patterns:
-          - "*"
-  - package-ecosystem: "npm"
-    directory: "/gh-apps"
-    schedule:
-      interval: "weekly"
-      time: "21:37"
-      timezone: "Europe/Warsaw"
-    commit-message:
-      prefix: "deps"
-    groups:
-      cloudflare-toolchain:
-        patterns:
-          - "wrangler"
-          - "@cloudflare/workers-types"
-      npm:
-        patterns:
-          - "*"
-  - package-ecosystem: "npm"
-    directory: "/mcp/pet-dispatcher"
-    schedule:
-      interval: "weekly"
-      time: "21:37"
-      timezone: "Europe/Warsaw"
-    commit-message:
-      prefix: "deps"
-    groups:
-      cloudflare-toolchain:
-        patterns:
-          - "wrangler"
-          - "@cloudflare/workers-types"
-      npm:
-        patterns:
-          - "*"
     ignore:
-      # 1.0.0 reworked the API (no createConfigFromPolicy/spawnSandboxFromConfig); sandbox.ts needs a deliberate migration.
+      # 1.0.0 reworked the API; pet-dispatcher needs a deliberate migration.
       - dependency-name: "@microsoft/mxc-sdk"
         update-types: ["version-update:semver-major"]
-  - package-ecosystem: "npm"
-    directory: "/tg-bots/cloudflare-assistant"
-    schedule:
-      interval: "weekly"
-      time: "21:37"
-      timezone: "Europe/Warsaw"
-    commit-message:
-      prefix: "deps"
     groups:
+      # Same Astro release across Hub and Reactor, not one PR per installation.
+      astro:
+        patterns:
+          - "astro"
+        group-by: dependency-name
       cloudflare-toolchain:
         patterns:
           - "wrangler"
           - "@cloudflare/workers-types"
+      # Bundle the rest; do not generate one PR per dependency.
       npm:
         patterns:
           - "*"
-  - package-ecosystem: "npm"
-    directories:
-      - "/pages"
-      - "/pages/astro"
-      - "/pages/token-worldcup"
-    schedule:
-      interval: "weekly"
-      time: "21:37"
-      timezone: "Europe/Warsaw"
-    commit-message:
-      prefix: "deps"
-    groups:
-      pages-npm:
-        group-by: dependency-name
   - package-ecosystem: "pip"
     directory: "/pages/token-worldcup"
     schedule:

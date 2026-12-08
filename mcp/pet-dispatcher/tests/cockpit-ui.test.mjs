@@ -1,3 +1,4 @@
+import { Script } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
@@ -49,7 +50,7 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
   assert.equal(document.querySelectorAll("script[src], link[href], img[src], iframe[src], source[src], source[srcset]").length, 0);
   for (const style of document.querySelectorAll("style")) assert.equal(/@import\b|url\s*\(|image-set\s*\(/i.test(style.textContent), false);
   assert.equal(document.scripts.length, 2);
-  for (const script of document.scripts) hostWindow.eval(script.textContent);
+  for (const script of document.scripts) new Script(script.textContent).runInContext(dom.getInternalVMContext());
   await until(() => document.querySelector(".target"));
   assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(document.documentElement.style.getPropertyValue("--host-top"), "56px");

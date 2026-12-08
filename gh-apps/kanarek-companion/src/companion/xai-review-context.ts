@@ -2,6 +2,15 @@
 export const GROK_REQUEST_BYTES = 64 * 1024;
 export const GROK_SESSION_BYTES = 192 * 1024;
 export const GROK_TOOL_BYTES = 12 * 1024;
+// Reserve requested output, not reported usage; missing usage cannot expand the budget.
+export const GROK_OUTPUT_TOKENS = 8192;
+export const GROK_TOOL_OUTPUT_TOKENS = 4096;
+export const GROK_SESSION_OUTPUT_TOKENS = 24576;
+
+export function grokOutputLimit(wanted: unknown): number {
+  return typeof wanted === 'number' && Number.isFinite(wanted)
+    ? Math.max(1, Math.min(GROK_OUTPUT_TOKENS, Math.floor(wanted))) : GROK_OUTPUT_TOKENS;
+}
 // Reserve escaped tool output plus room for provider replay items. Exact admission follows.
 export const GROK_REPLAY_RESERVE_BYTES = 2 * GROK_TOOL_BYTES + 4096;
 

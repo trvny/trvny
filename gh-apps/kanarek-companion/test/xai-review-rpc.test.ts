@@ -18,7 +18,7 @@ test('Grok RPC request uses bounded, structured, stateless Responses', () => {
   assert.equal(request.model, 'grok-4.7');
   assert.equal(request.store, false);
   assert.equal(request.prompt_cache_key, 'kanarek-paid-code-review-v1');
-  assert.equal(request.max_output_tokens, 36_864);
+  assert.equal(request.max_output_tokens, 8192);
   assert.deepEqual(request.reasoning, { effort: 'high' });
   assert.equal((request.text as { format: { type: string } }).format.type, 'json_schema');
   assert.equal(request.tools, undefined);
@@ -35,7 +35,8 @@ test('Grok RPC carries configured model, effort and paid output budget', () => {
   })!;
   assert.equal(configured.model, 'grok-4.6');
   assert.deepEqual(configured.reasoning, { effort: 'xhigh' });
-  assert.equal(configured.max_output_tokens, 65_536);
+  assert.equal(configured.max_output_tokens, 8192);
+  assert.equal(grokReviewRequest({ ...review, max_tokens: 512 })?.max_output_tokens, 512);
   assert.equal(grokReviewRequest({ ...review, model: 'unknown' }), null);
   assert.deepEqual(grokReviewRequest({ ...review, reasoning: { effort: 'off' } })?.reasoning,
     { effort: 'high' });
@@ -80,7 +81,7 @@ test('Grok RPC distinguishes timed-out calls without leaking upstream data', asy
   assert.equal((timedOut.payload.error as { code: string }).code, 'xai_timeout');
 });
 
-test('Grok tool-mode 403 falls back once to ordinary paid review', async () => {
+test('Grok tool-mode 403 never triggers a second paid submission', async () => {
   const sha = 'a'.repeat(40);
   const scoped = {
     ...review,
@@ -110,12 +111,10 @@ test('Grok tool-mode 403 falls back once to ordinary paid review', async () => {
         ? [] : { state: 'open', head: { sha }, changed_files: 0 },
     }),
   );
-  assert.equal(result.status, 200);
-  assert.equal(calls.length, 2);
+  assert.equal(result.status, 403);
+  assert.equal(result.billed, true);
+  assert.equal(calls.length, 1);
   assert.ok(Array.isArray(calls[0].tools));
-  assert.equal(calls[1].tools, undefined);
-  assert.equal(calls[1].model, 'grok-4.7');
-  assert.deepEqual(calls[1].input, scoped.messages);
 });
 
 test('Grok does not double-charge or retry an agent result that may be billed', async () => {
@@ -246,6 +245,7 @@ test('single paid Grok RPC bypasses tool mode and never retries a rejection', as
     return new Response(null, { status: 403 });
   });
   assert.equal(result.status, 403);
+  assert.equal(result.billed, true);
   assert.equal(calls, 1);
 });
 
@@ -314,7 +314,7 @@ test('single paid Grok RPC rejects oversized direct context without a submission
   assert.equal(calls, 0);
 });
 
-test('Grok tool-mode denial never falls back to oversized direct context', async () => {
+test('Grok tool-mode denial stops even with oversized direct context', async () => {
   let calls = 0;
   const scoped = { ...review, messages: [{ role: 'user', content: JSON.stringify({
     review_scope: { repository: 'trvny/trvny', head_sha: 'a'.repeat(40) },
@@ -327,6 +327,7 @@ test('Grok tool-mode denial never falls back to oversized direct context', async
     read: (path) => Promise.resolve(path.includes('/files?')
       ? [] : { state: 'open', head: { sha: 'a'.repeat(40) }, changed_files: 0 }),
   }));
-  assert.equal(result.status, 413);
+  assert.equal(result.status, 403);
+  assert.equal(result.billed, true);
   assert.equal(calls, 1);
 });

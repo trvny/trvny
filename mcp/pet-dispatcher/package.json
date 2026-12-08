@@ -56,5 +56,8 @@
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "wrangler": "4.171.0"
+  },
+  "overrides": {
+    "lodash": "^4.18.1"
   }
 }

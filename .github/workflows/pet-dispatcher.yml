@@ -5,6 +5,7 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "mcp/pet-dispatcher/**"
+      - "gh-apps/core/build-mcp-app-ui.mjs"
       - ".github/workflows/pet-dispatcher.yml"
       - ".github/scripts/sync-cloudflare-worker-secret.sh"
       - ".github/scripts/sync-pet-oauth-credentials.sh"
@@ -14,6 +15,7 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "mcp/pet-dispatcher/**"
+      - "gh-apps/core/build-mcp-app-ui.mjs"
       - ".github/workflows/pet-dispatcher.yml"
       - ".github/scripts/sync-cloudflare-worker-secret.sh"
       - ".github/scripts/sync-pet-oauth-credentials.sh"

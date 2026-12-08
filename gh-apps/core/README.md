@@ -17,6 +17,8 @@ Dependency-free runtime modules shared by **two or more** Workers under `gh-apps
 | `mcp-modern.ts` | Claudiusz (dual-era transport), Companion (result envelopes, `server/discover`). MCP 2026-07-28: era detection, header/version validation (`-32020`/`-32022`), `resultType`. |
 | `build-mcp-skills.mjs` | Gremlin, Claudiusz and Status MCP. Build-only YAML dependency; bounded scripts/assets; canonical files stay with consumer. |
 
+Build-only UI tooling: build-mcp-app-ui.mjs. First consumer: Pet Dispatcher. Consumer owns SDK dependencies, UI source and RPC bridge; shared production bundling, inline-only asset policy and size budget. No shared runtime dependency.
+
 ## Change rules
 
 - Shared-code changes trigger [consumer CI](../../.github/workflows/gh-apps-ci.yml) and Worker watch paths. Validate affected app(s), not this folder alone.

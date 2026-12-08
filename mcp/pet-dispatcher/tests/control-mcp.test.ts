@@ -465,7 +465,7 @@ test("cockpit exposes a versioned app-only MCP App with global and thread entryp
   assert.match(html?.text ?? "", /ui\/notifications\/initialized/u);
   assert.match(html?.text ?? "", /result\.isError/u);
   assert.match(html?.text ?? "", /setTimeout/u);
-  assert.doesNotMatch(html?.text ?? "", /<script[^>]+src=|<link[^>]+href=/u);
+  // Executed and parsed by tests/cockpit-ui.test.mjs.
 
   const metaTool = ((listed.body?.result as {
     tools?: Array<{ name: string; _meta?: { ui?: { visibility?: string[] } } }>;

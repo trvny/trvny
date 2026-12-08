@@ -5,9 +5,9 @@ import { flushSync } from "react-dom";
 import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 
-const roots = new WeakMap();
+const roots = new WeakMap<HTMLElement, ReturnType<typeof createRoot>>();
 /** Reuse one React root per controller-owned mount. */
-function render(node, view) {
+function render(node: HTMLElement, view: React.ReactNode) {
   let root = roots.get(node);
   if (!root) {
     root = createRoot(node);
@@ -17,7 +17,7 @@ function render(node, view) {
 }
 
 /** Map task state to semantic badge color. */
-function taskColor(status) {
+function taskColor(status: string) {
   if (status === "completed") return "success";
   if (status === "failed") return "danger";
   if (["queued", "leased", "running"].includes(status)) return "info";
@@ -25,20 +25,22 @@ function taskColor(status) {
 }
 
 // Presentation only. Existing cockpit owns RPCs, selection and write guards.
-window.petUI = {
-  status(node, label, color) {
+type BadgeColor = NonNullable<React.ComponentProps<typeof Badge>["color"]>;
+type Task = { taskId: string; status: string; result?: { summary?: string } };
+const petUI = {
+  status(node: HTMLElement, label: string, color: BadgeColor) {
     render(node, <Badge size="lg" color={color}>{label}</Badge>);
   },
-  targets(node, targets, selected, disabled, onSelect) {
+  targets(node: HTMLElement, targets: string[] | null, selected: string | null, disabled: boolean, onSelect: (target: string) => void) {
     render(node, targets === null ? <span className="muted">No targets loaded.</span>
       : !targets.length ? <span className="muted">No configured targets.</span>
       : targets.map(target => (
-        <Button key={target} className="target" variant="outline" size="2xl"
+        <Button color="secondary" key={target} className="target" variant="outline" size="2xl"
           selected={target === selected} aria-pressed={target === selected}
           disabled={disabled} onClick={() => onSelect(target)}>{target}</Button>
       )));
   },
-  tasks(node, tasks, selected, onSelect) {
+  tasks(node: HTMLElement, tasks: Task[], selected: string | null, onSelect: (taskId: string) => void) {
     render(node, !tasks.length ? <span className="muted">No recent tasks.</span>
       : tasks.map(task => (
         <div className="task-row" key={task.taskId}>
@@ -51,7 +53,10 @@ window.petUI = {
         </div>
       )));
   },
-  taskState(node, status, label) {
+  taskState(node: HTMLElement, status: string | null, label: string) {
     render(node, <>{status && <Badge color={taskColor(status)} size="md">{status}</Badge>}<span>{label}</span></>);
   },
 };
+
+Object.assign(window, { petUI });
+

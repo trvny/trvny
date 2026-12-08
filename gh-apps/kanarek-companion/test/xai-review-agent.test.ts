@@ -96,11 +96,11 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
   'test-key', Date.now() + 30_000, [{ path: 'src/a.ts' }]);
 
   assert.equal(result.status, 200);
-  assert.equal(requests.length, 6);
+  assert.equal(requests.length, 5);
   assert.equal(toolsCalled, 1);
   const reserved = requests.map((body) => Number(body.max_output_tokens));
   assert.ok(reserved.slice(0, -1).every((limit) => limit === GROK_TOOL_OUTPUT_TOKENS));
-  assert.ok((reserved.at(-1) ?? Infinity) <= GROK_OUTPUT_TOKENS);
+  assert.equal(reserved.at(-1), GROK_OUTPUT_TOKENS);
   assert.equal(reserved.reduce((sum, limit) => sum + limit, 0), GROK_SESSION_OUTPUT_TOKENS);
   const lastHistory = requests.at(-1)?.input as Array<{ type?: string; output?: string }>;
   assert.ok(lastHistory.some((entry) => entry.type === 'function_call_output' && entry.output?.includes('already_returned')));
@@ -438,4 +438,20 @@ test('list_changed does not replay inlined patches', async () => {
     return Promise.resolve(cleanResponse());
   });
   assert.equal(result.status, 200);
+});
+
+test('reported overrun consumes session budget before another request', async () => {
+  let calls = 0;
+  const result = await runGrokAgentSession({ model: 'grok-4.7', max_output_tokens: 8192 },
+    { repository: 'trvny/trvny', number: 17, headSha: sha },
+    () => {
+      calls++;
+      return Promise.resolve(Response.json({ status: 'completed',
+        usage: { input_tokens: 100, output_tokens: 20_000 },
+        output: [{ type: 'function_call', name: 'read_pr', call_id: 'c1', arguments: '{}' }],
+      }));
+    }, () => Promise.resolve({}), 'test-key', Date.now() + 30_000, []);
+  assert.equal(result.status, 413);
+  assert.equal(result.billed, true);
+  assert.equal(calls, 1);
 });

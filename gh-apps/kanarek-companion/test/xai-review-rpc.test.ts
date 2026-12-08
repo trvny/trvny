@@ -37,6 +37,9 @@ test('Grok RPC carries configured model, effort and paid output budget', () => {
   assert.deepEqual(configured.reasoning, { effort: 'xhigh' });
   assert.equal(configured.max_output_tokens, 8192);
   assert.equal(grokReviewRequest({ ...review, max_tokens: 512 })?.max_output_tokens, 512);
+  for (const invalid of ['512', NaN, Infinity, null, 0, -1, 1.5]) {
+    assert.equal(grokReviewRequest({ ...review, max_tokens: invalid }), null);
+  }
   assert.equal(grokReviewRequest({ ...review, model: 'unknown' }), null);
   assert.deepEqual(grokReviewRequest({ ...review, reasoning: { effort: 'off' } })?.reasoning,
     { effort: 'high' });
@@ -330,4 +333,19 @@ test('Grok tool-mode denial stops even with oversized direct context', async () 
   assert.equal(result.status, 403);
   assert.equal(result.billed, true);
   assert.equal(calls, 1);
+});
+
+test('Grok records reported usage on an incomplete response', async (context) => {
+  const info = context.mock.method(console, 'info', () => {});
+  const result = await requestGrokReview(review, 'dummy', () => Promise.resolve(Response.json({
+    status: 'incomplete', output: [],
+    usage: { input_tokens: 123, output_tokens: 8192, cost_in_usd_ticks: 1000,
+      output_tokens_details: { reasoning_tokens: 7000 } },
+  })));
+  assert.equal(result.status, 502);
+  assert.equal(result.billed, true);
+  const log = JSON.parse(String(info.mock.calls[0]?.arguments[0]));
+  assert.equal(log.outputTokens, 8192);
+  assert.equal(log.reasoningTokens, 7000);
+  assert.equal(log.costInUsdTicks, 1000);
 });

@@ -1,6 +1,6 @@
 import { GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
-import { GROK_SESSION_OUTPUT_TOKENS, GROK_TOOL_OUTPUT_TOKENS, grokOutputLimit, GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_REPLAY_RESERVE_BYTES, GROK_TOOL_BYTES, jsonBytes, fitToolPage, fitTextPage, compactToolOutput, completePatch, DiffCoverage } from './xai-review-context.ts';
+import { GROK_SESSION_OUTPUT_TOKENS, GROK_TOOL_OUTPUT_TOKENS, grokOutputLimit, grokUsage, GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_REPLAY_RESERVE_BYTES, GROK_TOOL_BYTES, jsonBytes, fitToolPage, fitTextPage, compactToolOutput, completePatch, DiffCoverage } from './xai-review-context.ts';
 import { reviewablePath, reviewInputState } from './webhook-review-context.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
@@ -117,6 +117,10 @@ export async function runGrokAgentSession(
   let cumulativeInput = 0;
   let cumulativeOutput = 0;
   let cachedInput = 0;
+  let reasoningTokens = 0;
+  let costInUsdTicks = 0;
+  let usageMissing = false;
+  let costMissing = false;
   let roundsUsed = 0;
   let receivedCompletion = false;
   let forceFinal = false;
@@ -129,7 +133,8 @@ export async function runGrokAgentSession(
   const abort = (code: string, status = 502): AgentResult => {
     console.warn(JSON.stringify({ kanarekXaiReview: 'agent_failed_usage', code,
       rounds: roundsUsed, toolCalls: totalToolCalls, inputTokens: cumulativeInput,
-      cachedTokens: cachedInput, outputTokens: cumulativeOutput, reservedOutput, requestBytes }));
+      cachedTokens: cachedInput, outputTokens: cumulativeOutput, reasoningTokens, reservedOutput,
+      usageMissing, costInUsdTicks: costMissing ? null : costInUsdTicks, requestBytes }));
     // A later round follows a completed generation, whatever the code says.
     return { ...fail(code, status), ...(receivedCompletion || roundsUsed > 1 ? { billed: true as const } : {}) };
   };
@@ -153,7 +158,7 @@ export async function runGrokAgentSession(
     roundsUsed = round + 1;
     const outputRemaining = GROK_SESSION_OUTPUT_TOKENS - reservedOutput;
     if (outputRemaining <= 0) return abort('agent_output_budget', 413);
-    let finalize = forceFinal || round === MAX_ROUNDS - 1 || outputRemaining < 2 * evidenceLimit;
+    let finalize = forceFinal || round === MAX_ROUNDS - 1 || outputRemaining < evidenceLimit + outputLimit;
     const remaining = deadlineAt - Date.now() - 8_000;
     if (remaining <= 0) return abort(round ? 'agent_deadline' : 'agent_setup_deadline', 504);
     let body = requestBody(finalize);
@@ -170,7 +175,8 @@ export async function runGrokAgentSession(
       return abort('agent_context_budget', 413);
     }
     requestBytes += bytes;
-    reservedOutput += Math.min(finalize ? outputLimit : evidenceLimit, outputRemaining);
+    const roundOutput = Math.min(finalize ? outputLimit : evidenceLimit, outputRemaining);
+    reservedOutput += roundOutput;
     let response: Response;
     try {
       response = await fetcher('https://api.x.ai/v1/responses', {
@@ -201,12 +207,19 @@ export async function runGrokAgentSession(
     receivedCompletion = true;
     let result: Json;
     try { result = obj(await response.json()); } catch { return abort('agent_bad_response'); }
+    const usage = grokUsage(result.usage);
+    cumulativeInput += usage.inputTokens ?? 0;
+    cumulativeOutput += usage.outputTokens ?? 0;
+    cachedInput += usage.cachedTokens ?? 0;
+    reasoningTokens += usage.reasoningTokens ?? 0;
+    costInUsdTicks += usage.costInUsdTicks ?? 0;
+    usageMissing ||= usage.inputTokens === null || usage.outputTokens === null;
+    costMissing ||= usage.costInUsdTicks === null;
+    // Provider accounting can exceed the requested cap. Charge the larger
+    // observed count to the local budget; never grant a refund for small/missing usage.
+    reservedOutput += Math.max(0, (usage.outputTokens ?? 0) - roundOutput,
+      (usage.reasoningTokens ?? 0) - roundOutput);
     if (result.status !== 'completed' || !Array.isArray(result.output)) return abort('agent_incomplete');
-    const usage = obj(result.usage);
-    const inputDetails = obj(usage.input_tokens_details);
-    cumulativeInput += Number(usage.input_tokens || 0);
-    cumulativeOutput += Number(usage.output_tokens || 0);
-    cachedInput += Number(inputDetails.cached_tokens || 0);
     const outputs = result.output as Json[];
     const calls = outputs.filter((item): item is ToolCall => item.type === 'function_call' &&
       typeof item.name === 'string' && typeof item.call_id === 'string' && typeof item.arguments === 'string');
@@ -220,13 +233,16 @@ export async function runGrokAgentSession(
       if (partial && !hasFindings(text)) return abort('agent_context_budget_incomplete', 413);
       console.info(JSON.stringify({ kanarekXaiReview: 'agent_complete', model: request.model,
         rounds: round + 1, toolCalls: totalToolCalls, inputTokens: cumulativeInput,
-        cachedTokens: cachedInput, outputTokens: cumulativeOutput, reservedOutput, requestBytes, evidenceLimited: partial }));
+        cachedTokens: cachedInput, outputTokens: cumulativeOutput, reasoningTokens, reservedOutput,
+        usageMissing, costInUsdTicks: costMissing ? null : costInUsdTicks, requestBytes, evidenceLimited: partial }));
       return { status: 200, ...(partial ? { partial: true as const } : {}), payload: {
         object: 'chat.completion', model: request.model,
         choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
         usage: { prompt_tokens: cumulativeInput, completion_tokens: cumulativeOutput },
       } };
     }
+    // No new evidence round after spending the terminal reserve.
+    if (GROK_SESSION_OUTPUT_TOKENS - reservedOutput < outputLimit) return abort('agent_output_budget', 413);
     if (totalToolCalls + calls.length > MAX_TOOL_CALLS) {
       // Avoid discarding billed work when a tool batch exceeds the budget.
       forceFinal = true;

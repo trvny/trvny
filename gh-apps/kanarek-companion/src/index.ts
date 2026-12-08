@@ -399,6 +399,7 @@ function isCompanionTarget(value: unknown): value is CompanionTarget {
 
 function shouldCoalesceTarget(target: CompanionTarget): boolean {
   if (target.sourceEvent === 'issues' || target.sourceEvent === 'gptomek_comment' || target.sourceEvent === 'review_job') return false;
+  if (target.sourceEvent === 'pull_request_review_thread') return true;
   return !isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber);
 }
 
@@ -956,19 +957,26 @@ export class CommentProbeLock {
 
     const pending =
       (await this.state.storage.get<string[]>(PENDING_DELIVERIES_KEY)) ?? [];
-    await this.state.storage.put({
+    const deadline = Date.now() + (target.sourceEvent === 'pull_request_review_thread'
+      ? REVIEW_THREAD_WINDOW_MS
+      : COMMENT_WINDOW_MS);
+    const alarm = await this.state.storage.getAlarm();
+    const entries = {
       [PENDING_TARGET_KEY]: target,
       [PENDING_DELIVERIES_KEY]: [
         target.delivery,
         ...pending.filter((delivery) => delivery !== target.delivery),
       ].slice(0, 64),
-    });
-    const deadline = Date.now() + (target.sourceEvent === 'pull_request_review_thread'
-      ? REVIEW_THREAD_WINDOW_MS
-      : COMMENT_WINDOW_MS);
-    const alarm = await this.state.storage.getAlarm();
+    };
+    // No intervening await: DO storage batches writes into one atomic commit.
+    // A failed alarm write must not leave a newly queued target without a wake.
     if (alarm === null || deadline < alarm) {
-      await this.state.storage.setAlarm(deadline);
+      await Promise.all([
+        this.state.storage.setAlarm(deadline),
+        this.state.storage.put(entries),
+      ]);
+    } else {
+      await this.state.storage.put(entries);
     }
     return json({ ok: true, duplicate: false, queued: true });
   }

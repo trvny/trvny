@@ -302,11 +302,14 @@ test('review-thread bursts share an expedited, non-sliding companion alarm', asy
 
   const start = Date.now();
   await send('ci', 'check_run');
-  assert.ok(alarm! >= start + COMMENT_WINDOW_MS);
+  assert.ok(alarm! >= start + 600_000);
+  assert.ok(alarm! <= Date.now() + 600_000);
+  assert.equal(REVIEW_THREAD_WINDOW_MS, 15_000);
+  const threadStart = Date.now();
   await send('thread-0', 'pull_request_review_thread');
   const expedited = alarm;
-  assert.ok(expedited! >= start + REVIEW_THREAD_WINDOW_MS);
-  assert.ok(expedited! <= Date.now() + REVIEW_THREAD_WINDOW_MS);
+  assert.ok(expedited! >= threadStart + 15_000);
+  assert.ok(expedited! <= Date.now() + 15_000);
   await Promise.all(Array.from({ length: 30 }, (_, i) =>
     send('thread-' + (i + 1), 'pull_request_review_thread')));
   await send('ci-later', 'check_run');
@@ -359,6 +362,11 @@ test('coalesces normal companion activity into ten-minute refresh windows', () =
     }),
     false,
   );
+  assert.equal(shouldCoalesceTarget({
+    ...target,
+    pullRequestNumber: 176,
+    sourceEvent: 'pull_request_review_thread',
+  }), true);
 });
 
 test('routes only marked edits of the GPTomek control mailbox', async () => {

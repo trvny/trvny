@@ -142,3 +142,10 @@ test('mention-safe JSON header preserves source and reply bytes without literal 
   assert.equal(commentWireFormat(wire), 'raw-v1');
   assert.deepEqual(decodeGptomekComment(wire), command);
 });
+
+test('ordinary patch markers do not resemble GitHub mentions', () => {
+  const pattern = /@[A-Za-z0-9]/;
+  const patch = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n';
+  assert.ok(!pattern.test(raw({ ...common, op: 'apply_patch', patch: { raw: 1 } }, patch)));
+  assert.ok(pattern.test('mention @codex'));
+});

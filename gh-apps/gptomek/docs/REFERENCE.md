@@ -34,13 +34,17 @@ SHAs.
 ## Mention-safe wire
 
 Mailbox comments are transport, not conversation. GitHub Apps may react to mentions
-inside code fences. Before sending, ensure the entire wire contains no literal `@`.
-Keep the `raw-v1` preamble; put mention-bearing strings (including file contents,
-patches, messages and replies) directly in the JSON header, not raw blocks.
+inside code fences. Before sending, scan the complete wire for mention-like tokens (`@[A-Za-z0-9]`).
+Ordinary unified-diff hunk markers (`@@ -1 +1 @@`) do not match.
+If a token matches, keep the `raw-v1` preamble and hydrate every raw reference
+into the complete JSON header, including file contents, patches and replies.
 Serialize the complete hydrated command with `JSON.stringify(command).replaceAll('@', '\\u0040')`.
 Use one header-only command with no block delimiters. JSON decoding restores the
 original bytes/characters; never replace the actual source text with a lookalike.
-For oversized headers, use uploaded blobs and `commit_tree`.
+For oversized file contents, use uploaded blobs and `commit_tree`; patches,
+comments and review replies remain subject to operation-specific limits.
+For oversized patches, consider a file-based commit only if equivalent;
+never truncate payloads or silently split operations.
 Do not send literal bot mentions in retries or manual recovery comments either.
 
 ## Raw text blocks
@@ -49,7 +53,7 @@ One wire format for every operation, including batches:
 
 1. Open the `gptomek` fence. Next line: `raw-v1 <boundary>` (1–64 ASCII
    letters, digits, `_` or `-`). Then the JSON header.
-2. For text without literal `@`, put file contents, patches and comment/reply bodies in raw blocks. Use
+2. For text without mention-like tokens, put file contents, patches and comment/reply bodies in raw blocks. Use
    `{"raw":1}` for the first block, `{"raw":2}` for the next, etc. Applies to
    `files[].content`, `patch`, `replyBody`, `comment`/`reply_review` `body`, also
    inside `steps`. Keep `content:null` for deletion and structured metadata
@@ -538,7 +542,7 @@ Durable Object locking. One comment per command; no shared command overwritten.
 ### Direct webhook
 
 - GPTomek App: configure webhook `https://automation.travny.workers.dev/webhooks/gptomek`; subscribe to Issue comment. Dedicated matching `GPTOMEK_WEBHOOK_SECRET` Worker secret. Never share the secret in comments/chat.
-- Default standby: signed ping works; comments do not execute until Worker `GPTOMEK_WEBHOOK_PRIMARY=true` (runtime secret/setting). No automatic comment-triggered Actions runs; repository activation variable no longer controls transport. Keep `/gptomek/wake` and manual workflow dispatch `comment_id` for recovery. Rollback: disable Worker primary and use manual dispatch or restore the legacy trigger deliberately; keep checkpoint state.
+- Default standby: signed ping works; comments do not execute until Worker `GPTOMEK_WEBHOOK_PRIMARY=true` (runtime secret/setting). No automatic comment-triggered Actions runs; repository activation variable no longer controls transport. Production must keep Worker primary enabled; verify a fresh command receipt after rollout. Manual dispatch and issue-body wake remain recovery paths. Keep `/gptomek/wake` and manual workflow dispatch `comment_id` for recovery. Rollback: disable Worker primary and use manual dispatch or restore the legacy trigger deliberately; keep checkpoint state.
 - Signed `issue_comment.created`, exact issue/owner/installation, unedited body digest. Per-comment Durable Object persists job before ACK; alarm executes via existing serialized mailbox lock and checkpoint. Separate cleanup/failure phase. Bounded transport retries, no new Cron Triggers. Failed commands receive a bot error receipt and 👎; uncertain exhausted transport retains source and logs stopped job.
 - Missing delivery (no durable receipt): prefer agent issue-body wake below; humans can inspect App delivery, re-deliver or dispatch fallback using original comment ID, after checking live branch. Manual dispatch validates the unedited command and forwards its digest; errors are in the run summary, not a manual-target reaction. GitHub reaction writes have no compare-and-set; never edit a posted command. Existing daily Actions cleanup unchanged in cadence. Do not replay old failed commands automatically.
 

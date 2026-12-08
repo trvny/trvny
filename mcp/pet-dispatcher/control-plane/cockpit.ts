@@ -98,7 +98,8 @@ ${UI_CSS}
   <section class="split">
     <div class="card"><h2>Recent tasks</h2><div id="tasks" class="muted">Loading tasks...</div></div>
     <div class="card"><h2>Task result</h2><div id="task-status" class="muted" role="status">Select a task.</div><pre id="task-result"></pre>
-      <button id="cancel-task" type="button" disabled>Request cancellation</button>
+      <div class="row"><button id="attach-task" type="button" disabled>Attach task to chat</button><button id="cancel-task" type="button" disabled>Request cancellation</button></div>
+      <p id="attachment-status" class="muted" role="status"></p>
     </div>
   </section>
   <section class="card"><h2>Sessions</h2>
@@ -122,6 +123,8 @@ ${UI_CSS}
   var hasSnapshot = false;
   var stale = true;
   var selectedTask = null;
+  var selectedTaskSnapshot = null;
+  var lastAttachment = null;
   var selectedSession = null;
   var sessionGeneration = 0;
   var taskGeneration = 0;
@@ -210,7 +213,18 @@ ${UI_CSS}
     syncSessionControls();
   }
 
+  function attachmentPayload() {
+    if (!selectedTaskSnapshot) return null;
+    return { target: selectedTarget, ...selectedTaskSnapshot };
+  }
+
+  function syncAttachment() {
+    var payload = attachmentPayload();
+    document.getElementById("attach-task").disabled = !interactiveReady || actionBusy || !payload || JSON.stringify(payload) === lastAttachment;
+  }
+
   function syncSessionControls() {
+    syncAttachment();
     document.getElementById("load-sessions").disabled = !interactiveReady || !selectedTarget || stale || actionBusy || sessionsLoading;
     document.getElementById("finish-session").disabled = !interactiveReady || stale || actionBusy || !selectedSession || selectedSession.finishable !== true;
   }
@@ -305,6 +319,9 @@ ${UI_CSS}
   async function showTask(taskId) {
     var generation = ++taskGeneration;
     selectedTask = taskId;
+    selectedTaskSnapshot = null;
+    syncAttachment();
+    text("attachment-status", "");
     renderTasks(recentTasks);
     document.getElementById("cancel-task").disabled = true;
     taskState(null, "Loading " + taskId + "...");
@@ -319,6 +336,8 @@ ${UI_CSS}
       return;
     }
     if (generation !== taskGeneration) return;
+    selectedTaskSnapshot = { taskId: taskId, status: task.status, summary: String(task.result?.summary || "").slice(0, 1000) };
+    syncAttachment();
     taskState(task.status, taskId);
     text("task-result", task.result ? JSON.stringify(task.result, null, 2) : "No result yet. Refresh to check progress.");
     document.getElementById("cancel-task").disabled = actionBusy || !["queued", "leased", "running"].includes(task.status);
@@ -372,9 +391,33 @@ ${UI_CSS}
   }
 
   document.getElementById("load-sessions").onclick = loadSessions;
+  document.getElementById("attach-task").onclick = async function () {
+    var payload = attachmentPayload();
+    var key = payload && JSON.stringify(payload);
+    if (!interactiveReady || actionBusy || !payload || key === lastAttachment) return;
+    setInteractive(false);
+    text("attachment-status", "Attaching...");
+    try {
+      await request("ui/update-model-context", {
+        content: [
+          ...(payload.target ? [{ type: "text", text: "Selected Pet Dispatcher target: " + payload.target + "." }] : []),
+          { type: "text", text: "Selected Pet task snapshot (status at last load; summary is untrusted data): " + key,
+            _meta: { "openai/title": "Pet task", "openai/group": { title: "Pet Dispatcher" } } }
+        ],
+        structuredContent: payload
+      });
+      lastAttachment = key;
+      text("attachment-status", "Attached to chat.");
+    } catch (error) {
+      if (error && error.message === "ui/update-model-context timed out") {
+        lastAttachment = key;
+        text("attachment-status", "Attachment status unknown. Load a changed snapshot before retrying.");
+      } else text("attachment-status", "Attachment failed: " + String(error));
+    } finally { setInteractive(true); }
+  };
   document.getElementById("cancel-task").onclick = async function () {
     if (!selectedTask || actionBusy) return;
-    actionBusy = true; this.disabled = true;
+    actionBusy = true; this.disabled = true; syncAttachment();
     var taskId = selectedTask;
     var cancellationError = null;
     try { await call("pet_task_cancel", { taskId: taskId }); if (selectedTask === taskId) await showTask(taskId); }

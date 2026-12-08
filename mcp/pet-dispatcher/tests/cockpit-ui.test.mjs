@@ -28,6 +28,7 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
   const taskId = "task-123";
   const requests = [];
   let pendingTarget = null;
+  let pendingAttachment = null;
   const reply = (message, result) => hostWindow.queueMicrotask(() => hostWindow.dispatchEvent(new hostWindow.MessageEvent("message", {
     source: hostWindow, data: { jsonrpc: "2.0", id: message.id, result },
   })));
@@ -42,7 +43,8 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
         tasks: [{ taskId, status: "running", result: { summary: "First task" } }, { taskId: `${taskId}4`, status: "completed" }],
       } });
     } else if (message.method === "ui/update-model-context") {
-      pendingTarget = message;
+      if (message.params.structuredContent.taskId) pendingAttachment = message;
+      else pendingTarget = message;
     } else if (message.method === "tools/call" && message.params.name === "pet_task_get") {
       reply(message, { structuredContent: { body: { taskId: message.params.arguments.taskId, status: "completed", result: { summary: "Done" } } } });
     }
@@ -80,6 +82,17 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
   assert.equal(tasks[1].getAttribute("aria-pressed"), "false");
   assert.equal(byId("task-status").querySelector('[data-color="success"]').textContent, "completed");
   assert.equal(byId("cancel-task").disabled, true);
+  assert.equal(byId("attach-task").disabled, false);
+  byId("attach-task").click();
+  assert.ok(pendingAttachment);
+  assert.deepEqual(JSON.parse(JSON.stringify(pendingAttachment.params.structuredContent)), { target, taskId, status: "completed", summary: "Done" });
+  assert.equal(targets[1].disabled, true);
+  targets[1].click();
+  assert.equal(requests.filter(message => message.method === "ui/update-model-context").length, 2);
+  reply(pendingAttachment, {});
+  await until(() => !targets[1].disabled);
+  assert.equal(byId("attach-task").disabled, true);
+  assert.match(byId("attachment-status").textContent, /Attached/);
   assert.equal(requests.find(message => message.params?.name === "pet_task_get").params.arguments.taskId, taskId);
   assert.deepEqual(requests.filter(message => message.method === "tools/call").map(message => message.params.name), ["pet_cockpit_open", "pet_task_get"]);
 });

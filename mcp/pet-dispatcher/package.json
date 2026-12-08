@@ -58,6 +58,6 @@
     "wrangler": "4.171.0"
   },
   "overrides": {
-    "lodash": "^4.18.0"
+    "lodash": "^4.18.1"
   }
 }

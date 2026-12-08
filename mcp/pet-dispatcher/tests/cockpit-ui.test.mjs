@@ -38,7 +38,7 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
     } else if (message.method === "tools/call" && message.params.name === "pet_cockpit_open") {
       reply(message, { structuredContent: {
         body: { stale: false, repositories: [target], workspaces: ["workspace"], deviceId: "legion", activeSessions: 1, activeProcesses: 0 },
-        tasks: [{ taskId, status: "running", result: { summary: "First task" } }, { taskId: taskId + "4", status: "completed" }],
+        tasks: [{ taskId, status: "running", result: { summary: "First task" } }, { taskId: `${taskId}4`, status: "completed" }],
       } });
     } else if (message.method === "ui/update-model-context") {
       pendingTarget = message;

@@ -1,3 +1,4 @@
+import { PET_COCKPIT_HTML } from "../control-plane/cockpit.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { handleControlMcp, pollDelayMs, type ControlMcpOperations } from "../control-plane/mcp.js";
@@ -465,7 +466,7 @@ test("cockpit exposes a versioned app-only MCP App with global and thread entryp
   assert.match(html?.text ?? "", /ui\/notifications\/initialized/u);
   assert.match(html?.text ?? "", /result\.isError/u);
   assert.match(html?.text ?? "", /setTimeout/u);
-  assert.doesNotMatch(html?.text ?? "", /<script[^>]+src=|<link[^>]+href=/u);
+  assert.equal(html?.text, PET_COCKPIT_HTML); // Same HTML executed by cockpit-ui.test.mjs.
 
   const metaTool = ((listed.body?.result as {
     tools?: Array<{ name: string; _meta?: { ui?: { visibility?: string[] } } }>;

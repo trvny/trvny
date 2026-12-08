@@ -1,3 +1,5 @@
+import { UI_CSS, UI_JS } from "../.cache/cockpit-ui.js";
+
 export const PET_COCKPIT_URI = "ui://pet-dispatcher/cockpit/v1";
 
 export const PET_COCKPIT_HTML = String.raw`
@@ -5,39 +7,59 @@ export const PET_COCKPIT_HTML = String.raw`
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-  :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+${UI_CSS}
+</style>
+<style>
+  :root { color-scheme: light dark; font-family: var(--font-sans, system-ui), sans-serif; --gutter: 18px; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  [hidden] { display: none !important; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 18px; background: transparent; color: CanvasText; }
+  body {
+    margin: 0; background: transparent; color: var(--color-text, CanvasText);
+    padding: var(--gutter);
+    padding-top: calc(var(--gutter) + max(env(safe-area-inset-top, 0px), var(--host-top, 0px), var(--host-toolbar, 0px)));
+    padding-right: calc(var(--gutter) + max(env(safe-area-inset-right, 0px), var(--host-right, 0px)));
+    padding-bottom: calc(var(--gutter) + max(env(safe-area-inset-bottom, 0px), var(--host-bottom, 0px)));
+    padding-left: calc(var(--gutter) + max(env(safe-area-inset-left, 0px), var(--host-left, 0px)));
+  }
   main { max-width: 900px; margin: 0 auto; display: grid; gap: 14px; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
-  .muted { opacity: .68; font-size: 13px; }
-  .card { border: 1px solid color-mix(in srgb, CanvasText 16%, transparent); border-radius: 14px; padding: 14px; background: color-mix(in srgb, Canvas 92%, CanvasText 8%); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 10px; }
+  .muted { color: var(--color-text-secondary, CanvasText); font-size: 13px; overflow-wrap: anywhere; }
+  .card { min-width: 0; border: 1px solid var(--color-border-primary-outline, GrayText); border-radius: 14px; padding: 14px; background: var(--color-background-primary-surface, Canvas); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap: 10px; }
   .stat { min-height: 80px; }
   .label { font-size: 12px; opacity: .65; margin-bottom: 6px; }
   .value { font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  button { font: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: ButtonFace; color: ButtonText; border-radius: 10px; padding: 8px 11px; cursor: pointer; }
-  button:hover { filter: brightness(.96); }
-  .target { font-size: 13px; }
-  .target[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: 1px; }
+  button:not([data-variant]) { min-height: 44px; font: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: ButtonFace; color: ButtonText; border-radius: 10px; padding: 8px 11px; cursor: pointer; }
+  button:not([data-variant]):hover:enabled { filter: brightness(.96); }
+  .target { max-width: 100%; min-width: 0; min-height: 44px; height: auto; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+  .target span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .target[aria-pressed="true"] { outline: 2px solid var(--color-ring, Highlight); outline-offset: 1px; }
   .status { display: inline-flex; gap: 7px; align-items: center; font-weight: 650; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: GrayText; }
-  .ok .dot { background: #2e9b50; }
-  .warn .dot { background: #d08b20; }
   .error { color: #c43b3b; white-space: pre-wrap; }
   code { font-size: .92em; }
   input { font: inherit; color: CanvasText; background: Canvas; padding: 9px; border: 1px solid GrayText; border-radius: 8px; max-width: 100%; }
   h2 { font-size: 16px; margin: 0 0 12px; }
   .task { display: block; width: 100%; text-align: left; margin: 6px 0; overflow-wrap: anywhere; }
-  .task[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .task[aria-pressed="true"] { outline: 2px solid var(--color-ring, Highlight); }
+  .task-row { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 8px; }
+  .task-id, .task-summary { display: block; overflow-wrap: anywhere; }
+  #task-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #tasks .task { min-width: 0; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 320px; overflow: auto; }
   .split { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
   button:disabled { opacity: .5; cursor: default; }
-  @media(max-width:600px) { .split { grid-template-columns: 1fr; } body { padding: 12px; } }
+  @media(max-width:600px) {
+    :root { --gutter: 12px; }
+    :root[data-display-mode="fullscreen"] { --host-toolbar: 48px; }
+    .split { grid-template-columns: 1fr; }
+    header { flex-wrap: wrap; }
+  }
 </style>
 </head>
 <body>
@@ -51,7 +73,7 @@ export const PET_COCKPIT_HTML = String.raw`
   </header>
 
   <section class="card">
-    <div id="status" class="status"><span class="dot"></span><span>Loading...</span></div>
+    <div id="status" class="status" role="status">Loading...</div>
     <div id="updated" class="muted"></div>
   </section>
 
@@ -75,8 +97,9 @@ export const PET_COCKPIT_HTML = String.raw`
 
   <section class="split">
     <div class="card"><h2>Recent tasks</h2><div id="tasks" class="muted">Loading tasks...</div></div>
-    <div class="card"><h2>Task result</h2><div id="task-status" class="muted">Select a task.</div><pre id="task-result"></pre>
-      <button id="cancel-task" type="button" disabled>Request cancellation</button>
+    <div class="card"><h2>Task result</h2><div id="task-status" class="muted" role="status">Select a task.</div><pre id="task-result"></pre>
+      <div class="row"><button id="attach-task" type="button" disabled>Attach task to chat</button><button id="cancel-task" type="button" disabled>Request cancellation</button></div>
+      <p id="attachment-status" class="muted" role="status"></p>
     </div>
   </section>
   <section class="card"><h2>Sessions</h2>
@@ -90,6 +113,7 @@ export const PET_COCKPIT_HTML = String.raw`
   </section>
   <div id="error" class="error" role="alert"></div>
 </main>
+<script>${UI_JS}</script>
 <script>
 (function () {
   var pending = new Map();
@@ -99,12 +123,17 @@ export const PET_COCKPIT_HTML = String.raw`
   var hasSnapshot = false;
   var stale = true;
   var selectedTask = null;
+  var selectedTaskSnapshot = null;
+  var lastAttachment = null;
   var selectedSession = null;
   var sessionGeneration = 0;
   var taskGeneration = 0;
   var actionBusy = false;
   var interactiveReady = false;
   var sessionsLoading = false;
+  var currentTargets = null;
+  var recentTasks = [];
+  var hostContext = {};
 
   function request(method, params, timeoutMs) {
     var id = nextId++;
@@ -160,16 +189,42 @@ export const PET_COCKPIT_HTML = String.raw`
     return true;
   }
 
+  function renderTargets() {
+    window.petUI.targets(document.getElementById("targets"), currentTargets, selectedTarget, !interactiveReady, selectTarget);
+  }
+
+  function applyHostContext(change) {
+    Object.assign(hostContext, change || {});
+    var legacy = window.openai || {};
+    var root = document.documentElement;
+    var insets = hostContext.safeAreaInsets || (legacy.safeArea && legacy.safeArea.insets) || {};
+    ["top", "right", "bottom", "left"].forEach(function (edge) {
+      root.style.setProperty("--host-" + edge, (Number.isFinite(insets[edge]) ? Math.max(0, insets[edge]) : 0) + "px");
+    });
+    var theme = hostContext.theme || legacy.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+    root.dataset.displayMode = hostContext.displayMode || legacy.displayMode || "unknown";
+  }
+
   function setInteractive(value) {
     interactiveReady = value;
     document.getElementById("refresh").disabled = !value;
-    document.querySelectorAll(".target").forEach(function (button) {
-      button.disabled = !value;
-    });
+    renderTargets();
     syncSessionControls();
   }
 
+  function attachmentPayload() {
+    if (!selectedTaskSnapshot) return null;
+    return { ...(selectedTarget ? { target: selectedTarget } : {}), ...selectedTaskSnapshot };
+  }
+
+  function syncAttachment() {
+    var payload = attachmentPayload();
+    document.getElementById("attach-task").disabled = !interactiveReady || actionBusy || !payload || JSON.stringify(payload) === lastAttachment;
+  }
+
   function syncSessionControls() {
+    syncAttachment();
     document.getElementById("load-sessions").disabled = !interactiveReady || !selectedTarget || stale || actionBusy || sessionsLoading;
     document.getElementById("finish-session").disabled = !interactiveReady || stale || actionBusy || !selectedSession || selectedSession.finishable !== true;
   }
@@ -181,9 +236,7 @@ export const PET_COCKPIT_HTML = String.raw`
     syncSessionControls();
     if (stale) text("session-status", "Worker offline or stale; session inventory is unavailable.");
     if (result.structuredContent && Array.isArray(result.structuredContent.tasks)) renderTasks(result.structuredContent.tasks);
-    var status = document.getElementById("status");
-    status.className = "status " + (body.stale ? "warn" : "ok");
-    status.querySelector("span:last-child").textContent = body.stale ? "Worker metadata is stale" : "Worker online";
+    window.petUI.status(document.getElementById("status"), body.stale ? "Worker metadata is stale" : "Worker online", body.stale ? "warning" : "success");
     text("updated", body.updatedAt ? "Last update: " + body.updatedAt : "No heartbeat timestamp");
     text("device", body.deviceId);
     text("sessions", body.activeSessions);
@@ -193,31 +246,14 @@ export const PET_COCKPIT_HTML = String.raw`
       ? "process guard: " + body.sandbox.processGuard + " | network: " + body.sandbox.networkDefault
       : "unknown");
 
-    var root = document.getElementById("targets");
-    root.textContent = "";
-    var targets = []
+    currentTargets = Array.from(new Set([]
       .concat(Array.isArray(body.repositories) ? body.repositories : [])
-      .concat(Array.isArray(body.workspaces) ? body.workspaces : []);
-    targets.forEach(function (target) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "target";
-      button.textContent = target;
-      button.setAttribute("aria-pressed", String(target === selectedTarget));
-      button.disabled = !initialized;
-      button.onclick = function () { selectTarget(target); };
-      root.appendChild(button);
-    });
-    if (targets.length === 0) {
-      var empty = document.createElement("span");
-      empty.className = "muted";
-      empty.textContent = "No configured targets.";
-      root.appendChild(empty);
-    }
+      .concat(Array.isArray(body.workspaces) ? body.workspaces : [])));
+    renderTargets();
   }
 
   async function selectTarget(target) {
-    if (!initialized || target === selectedTarget) return;
+    if (!initialized || !interactiveReady || target === selectedTarget) return;
     setInteractive(false);
     text("selection", "Syncing target: " + target + "...");
     try {
@@ -226,6 +262,8 @@ export const PET_COCKPIT_HTML = String.raw`
         structuredContent: { target: target }
       });
       selectedTarget = target;
+      lastAttachment = null;
+      text("attachment-status", "");
       sessionGeneration++;
       selectedSession = null;
       document.getElementById("session-list").textContent = "";
@@ -233,9 +271,7 @@ export const PET_COCKPIT_HTML = String.raw`
       syncSessionControls();
       text("session-status", stale ? "Worker offline or stale; session inventory is unavailable." : "Load sessions for " + target + ".");
       text("selection", "Selected target: " + target);
-      document.querySelectorAll(".target").forEach(function (button) {
-        button.setAttribute("aria-pressed", String(button.textContent === target));
-      });
+      renderTargets();
     } catch (error) {
       text("selection", selectedTarget ? "Selected target: " + selectedTarget : "No target selected.");
       text("error", "Target selection was not changed: " + String(error));
@@ -270,16 +306,14 @@ export const PET_COCKPIT_HTML = String.raw`
   }
 
   function renderTasks(tasks) {
-    var root = document.getElementById("tasks");
-    root.textContent = tasks.length ? "" : "No recent tasks.";
-    tasks.forEach(function (task) {
-      var button = document.createElement("button");
-      button.type = "button"; button.className = "task";
-      button.textContent = task.status + " · " + task.taskId + (task.result ? "\n" + task.result.summary : "");
-      button.setAttribute("aria-pressed", String(task.taskId === selectedTask));
-      button.onclick = function () { showTask(task.taskId).catch(report); };
-      root.appendChild(button);
+    recentTasks = tasks;
+    window.petUI.tasks(document.getElementById("tasks"), tasks, selectedTask, function (taskId) {
+      showTask(taskId).catch(report);
     });
+  }
+
+  function taskState(status, label) {
+    window.petUI.taskState(document.getElementById("task-status"), status, label);
   }
 
   function report(error) { text("error", String(error)); }
@@ -287,23 +321,28 @@ export const PET_COCKPIT_HTML = String.raw`
   async function showTask(taskId) {
     var generation = ++taskGeneration;
     selectedTask = taskId;
+    selectedTaskSnapshot = null;
+    syncAttachment();
+    text("attachment-status", "");
+    renderTasks(recentTasks);
     document.getElementById("cancel-task").disabled = true;
-    text("task-status", "Loading " + taskId + "...");
+    taskState(null, "Loading " + taskId + "...");
     text("task-result", "");
     var task;
     try {
       task = await call("pet_task_get", { taskId: taskId, debug: true });
     } catch (error) {
       if (generation !== taskGeneration) return;
-      text("task-status", "Failed to load " + taskId + ".");
+      taskState(null, "Failed to load " + taskId + ".");
       report(error);
       return;
     }
     if (generation !== taskGeneration) return;
-    text("task-status", task.status + " · " + taskId);
+    selectedTaskSnapshot = { taskId: taskId, status: task.status };
+    syncAttachment();
+    taskState(task.status, taskId);
     text("task-result", task.result ? JSON.stringify(task.result, null, 2) : "No result yet. Refresh to check progress.");
     document.getElementById("cancel-task").disabled = actionBusy || !["queued", "leased", "running"].includes(task.status);
-    document.querySelectorAll(".task").forEach(function (button) { button.setAttribute("aria-pressed", String(button.textContent.includes(taskId))); });
   }
 
   async function resolveQueued(task, generation) {
@@ -354,9 +393,33 @@ export const PET_COCKPIT_HTML = String.raw`
   }
 
   document.getElementById("load-sessions").onclick = loadSessions;
+  document.getElementById("attach-task").onclick = async function () {
+    var payload = attachmentPayload();
+    var key = payload && JSON.stringify(payload);
+    if (!interactiveReady || actionBusy || !payload || key === lastAttachment) return;
+    setInteractive(false);
+    var generation = taskGeneration;
+    text("attachment-status", "Attaching...");
+    try {
+      await request("ui/update-model-context", {
+        content: [
+          ...(payload.target ? [{ type: "text", text: "Selected Pet Dispatcher target: " + payload.target + "." }] : []),
+          { type: "text", text: "Selected Pet task: " + payload.taskId + " (status at last load: " + payload.status + "). The selected workspace is separate from task identity.",
+            _meta: { "openai/title": "Pet task", "openai/group": { title: "Pet Dispatcher" } } }
+        ],
+        structuredContent: payload
+      });
+      lastAttachment = key;
+      if (generation === taskGeneration) text("attachment-status", "Attached to chat.");
+    } catch (error) {
+      if (error && error.message === "ui/update-model-context timed out") {
+        if (generation === taskGeneration) text("attachment-status", "Attachment status unknown. Check chat before retrying.");
+      } else if (generation === taskGeneration) text("attachment-status", "Attachment failed: " + String(error));
+    } finally { setInteractive(true); }
+  };
   document.getElementById("cancel-task").onclick = async function () {
     if (!selectedTask || actionBusy) return;
-    actionBusy = true; this.disabled = true;
+    actionBusy = true; this.disabled = true; syncAttachment();
     var taskId = selectedTask;
     var cancellationError = null;
     try { await call("pet_task_cancel", { taskId: taskId }); if (selectedTask === taskId) await showTask(taskId); }
@@ -398,21 +461,23 @@ export const PET_COCKPIT_HTML = String.raw`
   };
 
   async function initialize() {
-    setInteractive(false);
     try {
-      await request("ui/initialize", {
+      if (!window.petUI) throw new Error("UI bundle unavailable");
+      setInteractive(false);
+      applyHostContext();
+      var init = await request("ui/initialize", {
         protocolVersion: "2026-01-26",
         appInfo: { name: "Pet Dispatcher Cockpit", version: "1.0.0" },
         appCapabilities: {}
       });
+      applyHostContext(init && init.hostContext);
       notify("ui/notifications/initialized", {});
       initialized = true;
       setInteractive(true);
       if (!hasSnapshot) await refresh();
     } catch (error) {
-      var status = document.getElementById("status");
-      status.className = "status warn";
-      status.querySelector("span:last-child").textContent = "Cockpit bridge unavailable";
+      if (window.petUI) window.petUI.status(document.getElementById("status"), "Cockpit bridge unavailable", "warning");
+      else text("status", "Cockpit UI unavailable");
       text("error", "Initialization failed: " + String(error));
     }
   }
@@ -428,11 +493,14 @@ export const PET_COCKPIT_HTML = String.raw`
       else waiter.resolve(message.result);
       return;
     }
-    if (message.method === "ui/notifications/tool-result") {
+    if (message.method === "ui/notifications/host-context-changed") {
+      applyHostContext(message.params);
+    } else if (message.method === "ui/notifications/tool-result" && window.petUI) {
       handleToolResult(message.params);
     }
   }, { passive: true });
 
+  window.addEventListener("openai:set_globals", function () { applyHostContext(); });
   document.getElementById("refresh").onclick = refresh;
   initialize();
 }());

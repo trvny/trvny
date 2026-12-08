@@ -78,7 +78,7 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
   const dashboard = await rpc('resources/read', { uri });
   const resource = (dashboard.result?.contents as { uri: string; text: string }[])[0];
   assert.equal(resource.uri, uri);
-  await exerciseDashboard(JSDOM, resource.text, { scope: 'TRVNY/trvny', tool: 'getRepositoryContext', result: { repository: { defaultBranch: 'main' }, headSha: 'abc123', openPullRequests: [{number: 42, title: 'Review me'}], recentFailedWorkflowRuns: [] }, attachment: /Review me/ });
+  await exerciseDashboard(JSDOM, resource.text, { scope: 'TRVNY/trvny', tool: 'getRepositoryContext', result: { repository: { defaultBranch: 'main' }, headSha: 'abc123', openPullRequests: [{number: 42, title: 'Review me'}], recentFailedWorkflowRuns: [] }, attachment: /"openPullRequests":\[42\]/ });
   assert.equal((await rpc('tools/call', { name: 'gremlin_dashboard_open', arguments: {} })).result?.isError, false);
   assert.equal((await rpc('tools/call', { name: 'gremlin_dashboard_open', arguments: { extra: true } })).error?.code, -32602);
   const skillUri = 'skill://gremlin/SKILL.md';

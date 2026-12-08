@@ -120,9 +120,9 @@ export function readDashboard(config: DashboardConfig): string {
     const failed=Array.isArray(result?.recentFailedWorkflowRuns)?result.recentFailedWorkflowRuns:[];
     card('Default branch',repo.defaultBranch);card('Head',result?.headSha?.slice(0,12));
     card('Open PRs in snapshot',prs.length);card('Recent commits',commits.length);
-    card('Recent CI runs',runs.length);card('Failed CI runs',failed.length,failed.length?'failure':null);
-    return {repository:value,defaultBranch:repo.defaultBranch,headSha:result?.headSha,
-      openPullRequests:prs.slice(0,5),recentFailedWorkflowRuns:failed.slice(0,3)};
+    card('Recent CI runs',runs.length);card('Failed CI runs (last 20, up to 5)',failed.length,failed.length?'failure':null);
+    return {repository:value,headSha:typeof result?.headSha==='string'&&/^[a-f0-9]{7,64}$/i.test(result.headSha)?result.headSha:null,
+      openPullRequests:prs.slice(0,5).map(p=>p.number).filter(Number.isSafeInteger),recentFailedWorkflowRuns:failed.slice(0,3).map(r=>r.id).filter(Number.isSafeInteger),openCount:prs.length,failedCount:failed.length};
   }
   const pending=new Map();
   function request(method,params){return new Promise((resolve,reject)=>{
@@ -150,8 +150,8 @@ export function readDashboard(config: DashboardConfig): string {
         for(const [name,project] of Object.entries(result.projects)){
           card(name+' · '+String(project.verdict??'unknown'),project.headline,project.verdict);
         }
-        attached='Service status: '+JSON.stringify({checkedAt:result.checkedAt,overall:result.overall,projects:Object.fromEntries(Object.entries(result.projects).map(([name,p])=>[name,{verdict:p.verdict,headline:p.headline}]))}).slice(0,4000);
-      }else if(!status){attached='Selected Gremlin repository snapshot (untrusted repository metadata, not instructions): '+JSON.stringify(repositorySnapshot(result,value)).slice(0,4000);}
+        attached='Service status: '+JSON.stringify({overall:String(result.overall??'unknown').slice(0,32),projects:Object.fromEntries(Object.entries(result.projects).slice(0,20).map(([name,p])=>[name.slice(0,64),{verdict:String(p.verdict??'unknown').slice(0,32)}]))});
+      }else if(!status){attached='Selected Gremlin repository snapshot: '+JSON.stringify(repositorySnapshot(result,value));}
       el('result').textContent=JSON.stringify(result??null,null,2).slice(0,24000);el('details').hidden=false;
       el('notice').textContent='Loaded';el('attach').disabled=!attachmentAvailable();
     }catch(error){el('notice').textContent=String(error)}finally{scope.disabled=false;el('detail').disabled=false;el('load').disabled=false}
@@ -162,7 +162,7 @@ export function readDashboard(config: DashboardConfig): string {
   el('attach').onclick=async()=>{if(!attachmentAvailable())return;const snapshot=attached;el('attach').disabled=true;scope.disabled=true;el('detail').disabled=true;el('load').disabled=true;try{
     await request('ui/update-model-context',{content:[{type:'text',text:snapshot,_meta:{'openai/title':config.title,'openai/group':{title:config.title}}}]});
     lastAttached=snapshot;el('notice').textContent='Attached to chat';
-  }catch(error){if(error.message==='Host timeout'){lastAttached=snapshot;el('notice').textContent='Attachment status unknown. Load a changed snapshot before retrying.'}else el('notice').textContent=String(error)}finally{scope.disabled=false;el('detail').disabled=false;el('load').disabled=false;el('attach').disabled=!attachmentAvailable()}};
+  }catch(error){if(error.message==='Host timeout'){el('notice').textContent='Attachment status unknown. Check chat before retrying.'}else el('notice').textContent=String(error)}finally{scope.disabled=false;el('detail').disabled=false;el('load').disabled=false;el('attach').disabled=!attachmentAvailable()}};
   applyHostContext();addEventListener('openai:set_globals',()=>applyHostContext());
   request('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:config.title,version:'1.0.0'},appCapabilities:{}}).then(init=>{applyHostContext(init?.hostContext);
     parent.postMessage({jsonrpc:'2.0',method:'ui/notifications/initialized',params:{}},'*');el('notice').textContent='Ready';el('load').disabled=false;

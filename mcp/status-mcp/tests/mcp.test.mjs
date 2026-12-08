@@ -167,7 +167,7 @@ test("dashboard is authenticated, app-only and does not probe on launch", async 
   assert.deepEqual(app._meta["openai/ui"].entrypoints, [{type:"global"}, {type:"thread"}]);
   const uri = app._meta.ui.resourceUri;
   const resource = (await rpc("resources/read", {uri})).body.result.contents[0];
-  await exerciseDashboard(JSDOM, resource.text, { scope: "feeds", tool: "status", result: { checkedAt: "2026-12-08", overall: "ok", projects: { feeds: { verdict: "ok", headline: "Feedseek healthy" } } }, attachment: /Feedseek healthy/ });
+  await exerciseDashboard(JSDOM, resource.text, { scope: "feeds", tool: "status", result: { checkedAt: "2026-12-08", overall: "ok", projects: { feeds: { verdict: "ok", headline: "Feedseek healthy" } } }, attachment: /"feeds":\{"verdict":"ok"\}/ });
   assert.deepEqual(resource._meta.ui.csp.connectDomains, []);
   assert.ok((await rpc("resources/list")).body.result.resources.some(item => item.uri === uri));
   assert.equal((await rpc("resources/read", {uri}, {auth:"wrong"})).status, 401);

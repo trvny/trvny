@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { exerciseDashboard } from '../../core/test-mcp-app.mjs';
 
 import { gremlinMcpManifest, handleGremlinMcp } from '../src/mcp-runtime.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
@@ -49,7 +51,7 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
     assert.ok(response);
     assert.equal(response.status, 200);
     return await response.json() as {
-      result?: { capabilities?: { extensions?: Record<string, unknown> }; skills?: unknown; skill?: unknown; contents?: unknown; instructions?: string; serverInfo?: { name: string; icons?: unknown }; _meta?: { 'io.modelcontextprotocol/serverInfo'?: { icons?: unknown } }; tools?: Array<{ name: string }>; isError?: boolean };
+      result?: { capabilities?: { extensions?: Record<string, unknown> }; skills?: unknown; skill?: unknown; contents?: unknown; instructions?: string; serverInfo?: { name: string; icons?: unknown }; _meta?: { 'io.modelcontextprotocol/serverInfo'?: { icons?: unknown } }; tools?: Array<{ name: string; _meta?: { ui?: { resourceUri?: string } } }>; isError?: boolean };
       error?: { code: number };
     };
   }
@@ -70,9 +72,13 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
   const toolBytes = Buffer.byteLength(JSON.stringify(listed.result?.tools));
   t.diagnostic(`Gremlin tools/list: ${toolBytes} bytes`);
   assert.ok(listed.result?.tools?.some(tool => tool.name === 'gremlin_skill'));
-  assert.ok(listed.result?.tools?.some(tool => tool.name === 'gremlin_dashboard_open'));
-  const dashboard = await rpc('resources/read', { uri: 'ui://gremlin/dashboard/v1' });
-  assert.match(JSON.stringify(dashboard.result?.contents), /ui\/update-model-context/);
+  const launcher = listed.result?.tools?.find(tool => tool.name === 'gremlin_dashboard_open');
+  const uri = launcher?._meta?.ui?.resourceUri;
+  assert.equal(uri, 'ui://gremlin/dashboard/v1');
+  const dashboard = await rpc('resources/read', { uri });
+  const resource = (dashboard.result?.contents as { uri: string; text: string }[])[0];
+  assert.equal(resource.uri, uri);
+  await exerciseDashboard(JSDOM, resource.text, { scope: 'TRVNY/trvny', tool: 'getRepositoryContext', result: { repository: { defaultBranch: 'main' }, headSha: 'abc123', openPullRequests: [{number: 42, title: 'Review me'}], recentFailedWorkflowRuns: [] }, attachment: /Review me/ });
   assert.equal((await rpc('tools/call', { name: 'gremlin_dashboard_open', arguments: {} })).result?.isError, false);
   assert.equal((await rpc('tools/call', { name: 'gremlin_dashboard_open', arguments: { extra: true } })).error?.code, -32602);
   const skillUri = 'skill://gremlin/SKILL.md';

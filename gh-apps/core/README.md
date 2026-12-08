@@ -26,4 +26,4 @@ Dependency-free runtime modules shared by **two or more** Workers under `gh-apps
 
 ### MCP Apps
 
-`mcp-app.ts`: shared authenticated resource/launcher adapter for Gremlin and Status MCP. Global + thread entrypoints; app-only launchers, existing read tools, no direct network. User-triggered context attachment. No additional storage or mutation paths. Pet cockpit uses its existing SDK/bridge.
+`mcp-app.ts`: shared authenticated resource/launcher adapter for Gremlin and Status MCP. Global + thread entrypoints; app-only launchers, existing read tools, no direct network. User-triggered bounded snapshot attachment; duplicate/uncertain retries blocked. Host theme and safe-area handling. Gremlin cards: branch, head, PR/commit/CI counts. DOM host regression: test-mcp-app.mjs. No additional storage or mutation paths. Pet cockpit uses its existing bridge.

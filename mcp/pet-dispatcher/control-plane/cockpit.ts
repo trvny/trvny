@@ -76,7 +76,6 @@ export const PET_COCKPIT_HTML = String.raw`
   <section class="split">
     <div class="card"><h2>Recent tasks</h2><div id="tasks" class="muted">Loading tasks...</div></div>
     <div class="card"><h2>Task result</h2><div id="task-status" class="muted">Select a task.</div><pre id="task-result"></pre>
-      <button id="attach-task" type="button" disabled>Attach task to chat</button>
       <button id="cancel-task" type="button" disabled>Request cancellation</button>
     </div>
   </section>
@@ -100,7 +99,6 @@ export const PET_COCKPIT_HTML = String.raw`
   var hasSnapshot = false;
   var stale = true;
   var selectedTask = null;
-  var selectedTaskStatus = null;
   var selectedSession = null;
   var sessionGeneration = 0;
   var taskGeneration = 0;
@@ -289,8 +287,6 @@ export const PET_COCKPIT_HTML = String.raw`
   async function showTask(taskId) {
     var generation = ++taskGeneration;
     selectedTask = taskId;
-    selectedTaskStatus = null;
-    document.getElementById("attach-task").disabled = true;
     document.getElementById("cancel-task").disabled = true;
     text("task-status", "Loading " + taskId + "...");
     text("task-result", "");
@@ -304,8 +300,6 @@ export const PET_COCKPIT_HTML = String.raw`
       return;
     }
     if (generation !== taskGeneration) return;
-    selectedTaskStatus = task.status;
-    document.getElementById("attach-task").disabled = false;
     text("task-status", task.status + " · " + taskId);
     text("task-result", task.result ? JSON.stringify(task.result, null, 2) : "No result yet. Refresh to check progress.");
     document.getElementById("cancel-task").disabled = actionBusy || !["queued", "leased", "running"].includes(task.status);
@@ -360,22 +354,6 @@ export const PET_COCKPIT_HTML = String.raw`
   }
 
   document.getElementById("load-sessions").onclick = loadSessions;
-  document.getElementById("attach-task").onclick = async function () {
-    if (!selectedTask || !selectedTaskStatus) return;
-    var id = selectedTask, status = selectedTaskStatus, target = selectedTarget;
-    this.disabled = true;
-    try {
-      await request("ui/update-model-context", {
-        content: [
-          ...(target ? [{ type: "text", text: "Selected Pet Dispatcher target: " + target + "." }] : []),
-          { type: "text", text: "Selected Pet Dispatcher task: " + id + " (status at last load: " + status + ").",
-            _meta: { "openai/title": "Pet task", "openai/group": { title: "Pet Dispatcher" } } }
-        ],
-        structuredContent: { ...(target ? { target: target } : {}), taskId: id }
-      });
-    } catch (error) { report(error); }
-    finally { this.disabled = !selectedTaskStatus; }
-  };
   document.getElementById("cancel-task").onclick = async function () {
     if (!selectedTask || actionBusy) return;
     actionBusy = true; this.disabled = true;

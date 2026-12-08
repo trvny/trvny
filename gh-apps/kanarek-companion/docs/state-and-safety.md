@@ -19,8 +19,10 @@ single route name.
 
 Companion coalescing and code-review scheduling are separate mechanisms.
 
-`pull_request_review_thread` (`resolved`, `unresolved`) bypasses coalescing.
-Refresh only; no new review job. For a current-head findings or recovered
+`pull_request_review_thread` (`resolved`, `unresolved`) uses the same per-PR
+queue with a 15s non-sliding deadline; expedites an existing later alarm.
+Normal activity retains the 10min window. GPTomek control and review-job
+completion remain immediate. Refresh only; no new review job. For a current-head findings or recovered
 posted outcome, read actual GitHub review threads (root review author, marker,
 commit). All matched findings resolved -> `AI review ✅ resolved`; an open
 finding restores `AI review 🐤 findings`. No match, stale head, incomplete

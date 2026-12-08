@@ -56,6 +56,7 @@ interface CompanionLockResponse {
 const MAX_BODY_BYTES = 1_048_576;
 const GPTOMEK_WAKE_PATH = '/gptomek/wake';
 const COMMENT_WINDOW_MS = 10 * 60 * 1_000;
+const REVIEW_THREAD_WINDOW_MS = 15 * 1_000;
 const PENDING_TARGET_KEY = 'pending-target';
 const PENDING_DELIVERIES_KEY = 'pending-deliveries';
 const PROCESSED_DELIVERIES_KEY = 'processed-deliveries';
@@ -397,7 +398,7 @@ function isCompanionTarget(value: unknown): value is CompanionTarget {
 }
 
 function shouldCoalesceTarget(target: CompanionTarget): boolean {
-  if (target.sourceEvent === 'issues' || target.sourceEvent === 'gptomek_comment' || target.sourceEvent === 'review_job' || target.sourceEvent === 'pull_request_review_thread') return false;
+  if (target.sourceEvent === 'issues' || target.sourceEvent === 'gptomek_comment' || target.sourceEvent === 'review_job') return false;
   return !isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber);
 }
 
@@ -962,8 +963,12 @@ export class CommentProbeLock {
         ...pending.filter((delivery) => delivery !== target.delivery),
       ].slice(0, 64),
     });
-    if ((await this.state.storage.getAlarm()) === null) {
-      await this.state.storage.setAlarm(Date.now() + COMMENT_WINDOW_MS);
+    const deadline = Date.now() + (target.sourceEvent === 'pull_request_review_thread'
+      ? REVIEW_THREAD_WINDOW_MS
+      : COMMENT_WINDOW_MS);
+    const alarm = await this.state.storage.getAlarm();
+    if (alarm === null || deadline < alarm) {
+      await this.state.storage.setAlarm(deadline);
     }
     return json({ ok: true, duplicate: false, queued: true });
   }
@@ -1118,6 +1123,7 @@ const worker = {
 export default worker;
 export {
   COMMENT_WINDOW_MS,
+  REVIEW_THREAD_WINDOW_MS,
   companionTargets,
   isCompanionEvent,
   readLimitedBody,

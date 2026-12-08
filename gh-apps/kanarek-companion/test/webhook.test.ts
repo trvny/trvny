@@ -5,6 +5,8 @@ import { GptomekWebhookJob } from '../src/gptomek/gptomek-webhook.ts';
 
 import worker, {
   COMMENT_WINDOW_MS,
+  REVIEW_THREAD_WINDOW_MS,
+  CommentProbeLock,
   companionTargets,
   isCompanionEvent,
   readLimitedBody,
@@ -258,10 +260,50 @@ test('routes resolved and reopened review threads directly to the affected PR', 
       repository: 'trvny/trvny',
       sourceEvent: event,
     }]);
-    assert.equal(shouldCoalesceTarget(targets[0]), false);
+    assert.equal(shouldCoalesceTarget(targets[0]), true);
     assert.deepEqual(await companionTargets(metadata, {}, env), []);
   }
   assert.equal(isCompanionEvent({ ...testMetadata, event, action: 'edited' }, payload), false);
+});
+
+test('review-thread bursts share an expedited, non-sliding companion alarm', async () => {
+  const values = new Map<string, unknown>();
+  let alarm: number | null = null;
+  let alarmWrites = 0;
+  const storage = {
+    get: async (key: string) => values.get(key),
+    put: async (entries: Record<string, unknown>) => {
+      for (const [key, value] of Object.entries(entries)) values.set(key, value);
+    },
+    getAlarm: async () => alarm,
+    setAlarm: async (at: number) => { alarm = at; alarmWrites += 1; },
+  };
+  const lock = new CommentProbeLock({ storage } as unknown as DurableObjectState, env);
+  const send = async (delivery: string, sourceEvent: string) => {
+    const response = await lock.fetch(new Request('https://internal/refresh', {
+      method: 'POST',
+      body: JSON.stringify({
+        delivery, sourceEvent, installationId: 123,
+        repository: 'trvny/trvny', pullRequestNumber: 289,
+      }),
+    }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, duplicate: false, queued: true });
+  };
+
+  const start = Date.now();
+  await send('ci', 'check_run');
+  assert.ok(alarm! >= start + COMMENT_WINDOW_MS);
+  await send('thread-0', 'pull_request_review_thread');
+  const expedited = alarm;
+  assert.ok(expedited! >= start + REVIEW_THREAD_WINDOW_MS);
+  assert.ok(expedited! <= Date.now() + REVIEW_THREAD_WINDOW_MS);
+  await Promise.all(Array.from({ length: 30 }, (_, i) =>
+    send('thread-' + (i + 1), 'pull_request_review_thread')));
+  await send('ci-later', 'check_run');
+  assert.equal(alarm, expedited);
+  assert.equal(alarmWrites, 2);
+  assert.equal((values.get('pending-deliveries') as string[]).length, 33);
 });
 
 test('coalesces normal companion activity into ten-minute refresh windows', () => {

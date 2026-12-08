@@ -272,13 +272,22 @@ test('review-thread bursts share an expedited, non-sliding companion alarm', asy
   let alarmWrites = 0;
   const storage = {
     get: async (key: string) => values.get(key),
-    put: async (entries: Record<string, unknown>) => {
-      for (const [key, value] of Object.entries(entries)) values.set(key, value);
+    put: async (entries: Record<string, unknown> | string, value?: unknown) => {
+      if (typeof entries === 'string') values.set(entries, value);
+      else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
     },
+    delete: async (keys: string[]) => { for (const key of keys) values.delete(key); },
     getAlarm: async () => alarm,
     setAlarm: async (at: number) => { alarm = at; alarmWrites += 1; },
   };
-  const lock = new CommentProbeLock({ storage } as unknown as DurableObjectState, env);
+  let refreshes = 0;
+  class TestLock extends CommentProbeLock {
+    protected override async refresh() {
+      refreshes += 1;
+      return { changed: true, commentId: 1, quipSource: 'preset' as const, state: 'test' };
+    }
+  }
+  const lock = new TestLock({ storage } as unknown as DurableObjectState, env);
   const send = async (delivery: string, sourceEvent: string) => {
     const response = await lock.fetch(new Request('https://internal/refresh', {
       method: 'POST',
@@ -304,6 +313,15 @@ test('review-thread bursts share an expedited, non-sliding companion alarm', asy
   assert.equal(alarm, expedited);
   assert.equal(alarmWrites, 2);
   assert.equal((values.get('pending-deliveries') as string[]).length, 33);
+  assert.equal(refreshes, 0);
+  alarm = null;
+  await lock.alarm();
+  assert.equal(refreshes, 1);
+  assert.equal(values.has('pending-target'), false);
+  assert.equal(values.has('pending-deliveries'), false);
+  assert.equal((values.get('processed-deliveries') as string[]).length, 33);
+  await lock.alarm();
+  assert.equal(refreshes, 1);
 });
 
 test('coalesces normal companion activity into ten-minute refresh windows', () => {

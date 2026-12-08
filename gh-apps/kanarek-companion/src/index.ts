@@ -1049,6 +1049,10 @@ export class CommentProbeLock {
     }
   }
 
+  protected refresh(target: CompanionTarget): Promise<CompanionResult> {
+    return refreshCompanion(target, this.env);
+  }
+
   private async performRefresh(
     target: CompanionTarget,
     deliveryValues: string[],
@@ -1067,7 +1071,7 @@ export class CommentProbeLock {
         ? await handleGptomekIssueControl(target, this.env)
         : target.sourceEvent === 'gptomek_comment'
           ? await handleGptomekCommentControl(target, this.env)
-          : await refreshCompanion(target, this.env);
+          : await this.refresh(target);
     await this.state.storage.put(
       PROCESSED_DELIVERIES_KEY,
       [

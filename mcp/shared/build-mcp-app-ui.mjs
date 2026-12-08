@@ -18,9 +18,7 @@ export async function buildMcpAppUi({ root, entry, outDir, output, build, tailwi
   const [js, rawCss] = await Promise.all(["ui.js", "ui.css"].map(name => readFile(join(outDir, name), "utf8")));
   // No math rendering. Omit unused remote KaTeX fonts from SDK foundation CSS.
   const css = rawCss.replace(/@font-face\s*\{[^{}]*\}/g, rule => /font-family:KaTeX_/i.test(rule) ? "" : rule);
-  if (Array.from(css.matchAll(/url\(([^)]*)\)/gi)).some(([, url]) => !url.trim().replace(/^["']/, "").startsWith("data:"))) {
-    throw new Error("MCP App UI contains non-inline CSS assets");
-  }
+  if (/@import\b|url\s*\(|image-set\s*\(/i.test(css)) throw new Error("MCP App UI contains CSS asset references");
   if (Buffer.byteLength(js) + Buffer.byteLength(css) > 500_000) throw new Error("MCP App UI exceeds 500 KB budget");
   await mkdir(dirname(output), { recursive: true });
   const style = css.replace(/<\/style/gi, "<\\/style");

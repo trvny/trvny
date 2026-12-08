@@ -19,8 +19,8 @@ function render(node: HTMLElement, view: React.ReactNode) {
 /** Map task state to semantic badge color. */
 function taskColor(status: string) {
   if (status === "completed") return "success";
-  if (status === "failed") return "danger";
-  if (["queued", "leased", "running"].includes(status)) return "info";
+  if (status === "failed" || status === "recovery_required") return "danger";
+  if (["queued", "leased", "running", "cancel_requested"].includes(status)) return "info";
   return "secondary";
 }
 
@@ -45,7 +45,7 @@ const petUI = {
       : tasks.map(task => (
         <div className="task-row" key={task.taskId}>
           <Badge color={taskColor(task.status)} size="md">{task.status}</Badge>
-          <button type="button" className="task" aria-pressed={task.taskId === selected}
+          <button type="button" className="task" aria-label={[task.status, task.taskId, task.result?.summary].filter(Boolean).join(" · ")} aria-pressed={task.taskId === selected}
             onClick={() => onSelect(task.taskId)}>
             <span className="task-id">{task.taskId}</span>
             {task.result?.summary && <span className="muted task-summary">{task.result.summary}</span>}

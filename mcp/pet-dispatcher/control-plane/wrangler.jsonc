@@ -2,7 +2,7 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "pet-dispatcher-control",
   "main": "entry.ts",
-  "build": { "command": "npm run build:cockpit", "watch_dir": ["ui", "scripts/build-cockpit.mjs", "../../gh-apps/core/build-mcp-app-ui.mjs"] },
+  "build": { "command": "npm run build:cockpit", "watch_dir": ["../ui", "../scripts/build-cockpit.mjs", "../../shared/build-mcp-app-ui.mjs"] },
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "workers_dev": true,

@@ -37,7 +37,8 @@ ${UI_CSS}
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   button:not([data-variant]) { min-height: 44px; font: inherit; border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); background: ButtonFace; color: ButtonText; border-radius: 10px; padding: 8px 11px; cursor: pointer; }
   button:not([data-variant]):hover:enabled { filter: brightness(.96); }
-  .target { max-width: 100%; min-width: 0; font-size: 13px; overflow: hidden; }
+  .target { max-width: 100%; min-width: 0; min-height: 44px; height: auto; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+  .target span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .target[aria-pressed="true"] { outline: 2px solid var(--color-ring, Highlight); outline-offset: 1px; }
   .status { display: inline-flex; gap: 7px; align-items: center; font-weight: 650; }
   .error { color: #c43b3b; white-space: pre-wrap; }
@@ -415,8 +416,9 @@ ${UI_CSS}
   };
 
   async function initialize() {
-    setInteractive(false);
     try {
+      if (!window.petUI) throw new Error("UI bundle unavailable");
+      setInteractive(false);
       applyHostContext();
       var init = await request("ui/initialize", {
         protocolVersion: "2026-01-26",
@@ -429,7 +431,8 @@ ${UI_CSS}
       setInteractive(true);
       if (!hasSnapshot) await refresh();
     } catch (error) {
-      window.petUI.status(document.getElementById("status"), "Cockpit bridge unavailable", "warning");
+      if (window.petUI) window.petUI.status(document.getElementById("status"), "Cockpit bridge unavailable", "warning");
+      else text("status", "Cockpit UI unavailable");
       text("error", "Initialization failed: " + String(error));
     }
   }
@@ -447,7 +450,7 @@ ${UI_CSS}
     }
     if (message.method === "ui/notifications/host-context-changed") {
       applyHostContext(message.params);
-    } else if (message.method === "ui/notifications/tool-result") {
+    } else if (message.method === "ui/notifications/tool-result" && window.petUI) {
       handleToolResult(message.params);
     }
   }, { passive: true });

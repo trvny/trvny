@@ -46,7 +46,8 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
       reply(message, { structuredContent: { body: { taskId: message.params.arguments.taskId, status: "completed", result: { summary: "Done" } } } });
     }
   };
-  assert.equal(document.querySelectorAll("script[src], link[href]").length, 0);
+  assert.equal(document.querySelectorAll("script[src], link[href], img[src], iframe[src], source[src], source[srcset]").length, 0);
+  for (const style of document.querySelectorAll("style")) assert.equal(/@import\b|url\s*\(|image-set\s*\(/i.test(style.textContent), false);
   assert.equal(document.scripts.length, 2);
   for (const script of document.scripts) hostWindow.eval(script.textContent);
   await until(() => document.querySelector(".target"));
@@ -73,6 +74,7 @@ test("Pet cockpit uses SDK controls without changing MCP authority or task ident
   assert.equal(document.querySelectorAll("#tasks [data-color]").length, 2);
   tasks[0].click();
   await until(() => byId("task-result").textContent.includes("Done"));
+  assert.match(tasks[0].getAttribute("aria-label"), /running/);
   assert.equal(tasks[0].getAttribute("aria-pressed"), "true");
   assert.equal(tasks[1].getAttribute("aria-pressed"), "false");
   assert.equal(byId("task-status").querySelector('[data-color="success"]').textContent, "completed");

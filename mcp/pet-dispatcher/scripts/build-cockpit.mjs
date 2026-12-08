@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import tailwindcss from "@tailwindcss/vite";
-import { buildMcpAppUi } from "../../../gh-apps/core/build-mcp-app-ui.mjs";
+import { buildMcpAppUi } from "../../shared/build-mcp-app-ui.mjs";
 
 const path = name => fileURLToPath(new URL(`../${name}`, import.meta.url));
 await buildMcpAppUi({

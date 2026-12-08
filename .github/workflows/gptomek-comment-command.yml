@@ -1,10 +1,8 @@
-name: GPTomek JSON comment
+name: GPTomek mailbox recovery
 run-name: >-
-  ${{ github.event_name == 'issue_comment' && format('GPTomek #{0}', github.event.comment.id) || (github.event_name == 'workflow_dispatch' && inputs.comment_id != '' && format('GPTomek #{0} manual', inputs.comment_id)) || 'GPTomek mailbox cleanup' }}
+  ${{ (github.event_name == 'workflow_dispatch' && inputs.comment_id != '' && format('GPTomek #{0} manual', inputs.comment_id)) || 'GPTomek mailbox cleanup' }}
 
 on: # yamllint disable-line rule:truthy
-  issue_comment:
-    types: [created]
   schedule:
     - cron: '23 3 * * *'
   workflow_dispatch:
@@ -22,14 +20,8 @@ jobs:
     permissions:
       issues: write
     if: >-
-      github.actor == 'trvny' && (
-        (github.event_name == 'issue_comment' &&
-         vars.GPTOMEK_WEBHOOK_PRIMARY != 'true' &&
-         github.event.issue.number == 203 &&
-         github.event.issue.user.login == 'trvny' &&
-         github.event.comment.user.login == 'trvny') ||
-        (github.event_name == 'workflow_dispatch' && inputs.comment_id != '')
-      )
+      github.actor == 'trvny' &&
+      github.event_name == 'workflow_dispatch' && inputs.comment_id != ''
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
@@ -57,7 +49,7 @@ jobs:
         continue-on-error: true
         env:
           GPTOMEK_WAKE_TOKEN: ${{ secrets.GPTOMEK_WAKE_TOKEN }}
-          COMMENT_ID: ${{ inputs.comment_id || github.event.comment.id }}
+          COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_DIGEST: ${{ steps.verify.outputs.digest }}
         shell: bash
         run: |
@@ -112,7 +104,7 @@ jobs:
           steps.execute.outputs.duplicate != 'true'
         env:
           GPTOMEK_WAKE_TOKEN: ${{ secrets.GPTOMEK_WAKE_TOKEN }}
-          COMMENT_ID: ${{ inputs.comment_id || github.event.comment.id }}
+          COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_DIGEST: ${{ steps.verify.outputs.digest }}
         shell: bash
         run: |
@@ -134,24 +126,6 @@ jobs:
           if [[ "$cleanup" != "deleted" ]]; then
             echo "::warning::Command succeeded; cleanup=${cleanup:-unknown}. Source preserved."
           fi
-
-      - name: Mark command failure
-        if: >-
-          always() && github.event_name == 'issue_comment' && (
-            steps.execute.outcome == 'failure' ||
-            steps.execute.outputs.state == 'gptomek-comment-error'
-          )
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMENT_ID: ${{ inputs.comment_id || github.event.comment.id }}
-        shell: bash
-        run: |
-          [[ "$COMMENT_ID" =~ ^[1-9][0-9]{0,15}$ ]] || exit 0
-          gh api \
-            --method POST \
-            "repos/trvny/trvny/issues/comments/${COMMENT_ID}/reactions" \
-            -f content='-1' \
-            >/dev/null || true
 
       - name: Fail rejected command
         if: >-

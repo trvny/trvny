@@ -9,6 +9,8 @@ on:
       - "mcp/status-mcp/plugin/skills/**"
       - "gh-apps/core/build-mcp-skills.mjs"
       - "gh-apps/core/mcp-skills.ts"
+      - "gh-apps/core/mcp-app.ts"
+      - "gh-apps/core/test-mcp-app.mjs"
       - "gh-apps/core/http-response.ts"
       - ".github/workflows/status-mcp-ci.yml"
   pull_request:
@@ -19,6 +21,8 @@ on:
       - "mcp/status-mcp/plugin/skills/**"
       - "gh-apps/core/build-mcp-skills.mjs"
       - "gh-apps/core/mcp-skills.ts"
+      - "gh-apps/core/mcp-app.ts"
+      - "gh-apps/core/test-mcp-app.mjs"
       - "gh-apps/core/http-response.ts"
       - ".github/workflows/status-mcp-ci.yml"
   workflow_dispatch:

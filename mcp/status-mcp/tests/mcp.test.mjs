@@ -1,3 +1,5 @@
+import { JSDOM } from "jsdom";
+import { exerciseDashboard } from "../../../gh-apps/core/test-mcp-app.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -156,4 +158,25 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     if (cacheDescriptor) Object.defineProperty(globalThis,"caches",cacheDescriptor);
     else Reflect.deleteProperty(globalThis,"caches");
   }
+});
+
+test("dashboard is authenticated, app-only and does not probe on launch", async () => {
+  const list = (await rpc("tools/list")).body.result.tools;
+  const app = list.find(tool => tool.name === "status_dashboard_open");
+  assert.deepEqual(app._meta.ui.visibility, ["app"]);
+  assert.deepEqual(app._meta["openai/ui"].entrypoints, [{type:"global"}, {type:"thread"}]);
+  const uri = app._meta.ui.resourceUri;
+  const resource = (await rpc("resources/read", {uri})).body.result.contents[0];
+  await exerciseDashboard(JSDOM, resource.text, { scope: "feeds", tool: "status", result: { checkedAt: "2026-12-08", overall: "ok", projects: { feeds: { verdict: "ok", headline: "Feedseek healthy" } } }, attachment: /"feeds":\{"verdict":"ok"\}/ });
+  assert.deepEqual(resource._meta.ui.csp.connectDomains, []);
+  assert.ok((await rpc("resources/list")).body.result.resources.some(item => item.uri === uri));
+  assert.equal((await rpc("resources/read", {uri}, {auth:"wrong"})).status, 401);
+  const originalFetch = globalThis.fetch;
+  let probes = 0;
+  try {
+    globalThis.fetch = () => { probes++; return Promise.reject(new Error("Unexpected probe")); };
+    assert.deepEqual((await rpc("tools/call", {name:app.name, arguments:{}})).body.result.structuredContent, {});
+    assert.equal(probes, 0);
+  } finally { globalThis.fetch = originalFetch; }
+  assert.equal((await rpc("tools/call", {name:app.name, arguments:{extra:true}})).body.error.code, -32602);
 });

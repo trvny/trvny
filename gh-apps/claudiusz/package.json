@@ -17,9 +17,9 @@
     "check": "npm run typecheck && npm test && node --check scripts/manufact-oauth.mjs && node --check scripts/manufact-server.mjs && wrangler deploy --dry-run --outdir dist"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261129.1",
+    "@cloudflare/workers-types": "5.20261203.1",
     "js-yaml": "5.5.0",
     "typescript": "7.0.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.171.0"
   }
 }

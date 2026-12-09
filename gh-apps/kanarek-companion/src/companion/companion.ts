@@ -1,5 +1,7 @@
 import { createInstallationClient } from '../../../core/github-app.ts';
 import { handleGptomekControl } from '../gptomek/gptomek.ts';
+import { isGptomekFallbackPullRequest } from '../gptomek/gptomek-control.ts';
+import { CompanionEvidenceIncomplete, CompanionRequestBudget, CompanionRequestLimit, completeEvidence } from './companion-budget.ts';
 import {
   archiveQuip,
   bankContext,
@@ -192,6 +194,45 @@ export async function refreshCompanion(
   env: CompanionEnv,
   fetcher: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<CompanionResult> {
+  // The fallback mailbox executes guarded GPTomek commands, not ordinary quips.
+  if (isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber)) {
+    return refreshWithBudget(target, env, fetcher);
+  }
+  const budget = new CompanionRequestBudget(fetcher);
+  try {
+    return await refreshWithBudget(target, env, budget.fetch, budget);
+  } catch (error) {
+    if (!(error instanceof CompanionEvidenceIncomplete) && !(error instanceof CompanionRequestLimit)) throw error;
+    const state = error instanceof CompanionRequestLimit && error.phase === 'mutation'
+      ? 'subrequest-budget-exhausted'
+      : 'evidence-incomplete';
+    console.warn(JSON.stringify({
+      event: 'kanarek_companion_budget_stop',
+      repository: target.repository,
+      pullRequestNumber: target.pullRequestNumber,
+      state,
+      reason: error.message,
+    }));
+    // No ready badge/branch update/quip from incomplete evidence. Mutation-phase
+    // exhaustion may have applied some writes; paid receipts remain recoverable.
+    // Do not repeatedly alarm-retry a deterministic oversized refresh.
+    return { changed: false, commentId: null, quipSource: 'preset', state };
+  } finally {
+    console.info(JSON.stringify({
+      event: 'kanarek_companion_requests',
+      repository: target.repository,
+      pullRequestNumber: target.pullRequestNumber,
+      ...budget.snapshot(),
+    }));
+  }
+}
+
+async function refreshWithBudget(
+  target: CompanionTarget,
+  env: CompanionEnv,
+  fetcher: typeof fetch,
+  budget?: CompanionRequestBudget,
+): Promise<CompanionResult> {
   const client = await createInstallationClient(
     env.GITHUB_APP_ID,
     env.GITHUB_PRIVATE_KEY,
@@ -214,6 +255,7 @@ export async function refreshCompanion(
       target.repository,
       target.pullRequestNumber,
     );
+    budget?.allowMutations();
     const [commentChanged, reactionChanged] = await Promise.all([
       clearCompanionComments(
         client,
@@ -237,15 +279,22 @@ export async function refreshCompanion(
     };
   }
 
-  const bankMaintenance = maintainBank(env);
   const ciRequired = requireCi(env, target.repository);
-  const [changedFiles, branch, ci, review, oldComments] = await Promise.all([
+  const [fileResult, branchResult, ciResult, reviewResult, commentResult] = await Promise.allSettled([
     files(client, target.repository, target.pullRequestNumber),
     comparison(client, target.repository, pr),
     checks(client, target.repository, pr.head.sha),
     reviews(client, target.repository, target.pullRequestNumber),
     comments(client, target.repository, target.pullRequestNumber),
   ]);
+  const changedFiles = completeEvidence(fileResult);
+  const branch = completeEvidence(branchResult);
+  const ci = completeEvidence(ciResult);
+  const review = completeEvidence(reviewResult);
+  const oldComments = completeEvidence(commentResult);
+  if (changedFiles.length !== pr.changed_files) {
+    throw new CompanionEvidenceIncomplete('list_pull_request_files');
+  }
   const reviewJobState = isDependabotPullRequest(pr)
     ? { settled: true, badge: null }
     : await webhookReviewState(
@@ -264,6 +313,8 @@ export async function refreshCompanion(
         env.GITHUB_APP_SLUG,
         reviewJobState.badge,
       );
+  budget?.allowMutations();
+  const bankMaintenance = maintainBank(env);
   const projectAreas = areas(changedFiles, target.repository);
   const prSize = size(pr);
   const branchUpdateCandidate = shouldUpdateBranch(

@@ -4,6 +4,7 @@ import {
   type GitHubInstallationClient,
 } from '../../../core/github-app.ts';
 import { MARKER } from './companion-view.ts';
+import { CompanionEvidenceIncomplete, completeEvidence } from './companion-budget.ts';
 import type {
   BranchState,
   CheckRun,
@@ -53,8 +54,7 @@ async function paginateArray<T>(
     output.push(...(data as T[]));
     if (data.length < PAGE_SIZE) return output;
   }
-  console.warn(`${operation} truncated after ${MAX_PAGES * PAGE_SIZE} items.`);
-  return output;
+  throw new CompanionEvidenceIncomplete(operation);
 }
 
 export async function pull(
@@ -103,14 +103,12 @@ async function checkRuns(
       `/repos/${owner}/${repo}/commits/${sha}/check-runs?filter=latest&per_page=${PAGE_SIZE}&page=${page}`,
       'list_check_runs',
     );
-    const values = Array.isArray(response.check_runs)
-      ? (response.check_runs as CheckRun[])
-      : [];
+    if (!Array.isArray(response.check_runs)) throw new CompanionEvidenceIncomplete('list_check_runs');
+    const values = response.check_runs as CheckRun[];
     output.push(...values);
     if (values.length < PAGE_SIZE) return output;
   }
-  console.warn(`list_check_runs truncated after ${MAX_PAGES * PAGE_SIZE} items.`);
-  return output;
+  throw new CompanionEvidenceIncomplete('list_check_runs');
 }
 
 async function commitStatuses(
@@ -125,14 +123,12 @@ async function commitStatuses(
       `/repos/${owner}/${repo}/commits/${sha}/status?per_page=${PAGE_SIZE}&page=${page}`,
       'list_commit_statuses',
     );
-    const values = Array.isArray(response.statuses)
-      ? (response.statuses as CommitStatus[])
-      : [];
+    if (!Array.isArray(response.statuses)) throw new CompanionEvidenceIncomplete('list_commit_statuses');
+    const values = response.statuses as CommitStatus[];
     output.push(...values);
     if (values.length < PAGE_SIZE) return output;
   }
-  console.warn(`list_commit_statuses truncated after ${MAX_PAGES * PAGE_SIZE} items.`);
-  return output;
+  throw new CompanionEvidenceIncomplete('list_commit_statuses');
 }
 
 export async function checks(
@@ -140,10 +136,12 @@ export async function checks(
   repository: string,
   sha: string,
 ): Promise<CiState> {
-  const [runs, statuses] = await Promise.all([
+  const [runResult, statusResult] = await Promise.allSettled([
     checkRuns(client, repository, sha),
     commitStatuses(client, repository, sha),
   ]);
+  const runs = completeEvidence(runResult);
+  const statuses = completeEvidence(statusResult);
   const pending: Array<CheckRun | CommitStatus> = [
     ...runs.filter((item) => item.status !== 'completed'),
     ...statuses.filter((item) => item.state === 'pending'),

@@ -31,6 +31,21 @@ need no extra thread query.
 Changing one must not silently change the timing or dedupe behavior of the
 other.
 
+## Companion request budget
+
+Ordinary refresh: 30 external fetches for evidence, 44 total including
+GitHub writes and direct AI fallback. Shared counter across parallel lists;
+redirects fail rather than consume uncounted hops. Internal service bindings
+and KV have separate platform limits. GPTomek control mailbox exempt.
+
+Incomplete required pagination or changed-file count mismatch -> keep
+existing comment; no branch update or paid quip. Live thread badge retains its
+historical fallback on incomplete evidence. Budget stop is logged and not
+alarm-retried indefinitely; subsequent events may retry. Mutation exhaustion
+may leave partial writes; paid receipts stay recoverable. Large-PR resumable
+evidence remains follow-up work. Log `kanarek_companion_requests` with
+counts by request kind, never URLs, bodies or credentials.
+
 ## Review job invariants
 
 `WebhookReviewJob` treats the queued PR head/base as evidence, not a promise.

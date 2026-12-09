@@ -35,8 +35,7 @@ function localDate(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(date);
-  const get = (type: string) => parts.find(part => part.type === type)?.value;
-  return get('year') + '-' + get('month') + '-' + get('day');
+  return parts.map(part => part.value).join('');
 }
 
 export function expectedIssueDate(now = new Date()): string {
@@ -139,7 +138,11 @@ export async function readHandoff(client: AnchorBotClient): Promise<string> {
   let bytes = 0;
   for (let start = 1; start <= MAX_HANDOFF_BYTES; start += PAGE_LINES) {
     const result = await client.call('read_file', { file_id: HANDOFF_ID, start_line: start, max_lines: PAGE_LINES });
-    if (start === 1 && result.truncated !== true && Object.hasOwn(result, 'edition_markdown')) return JSON.stringify(result);
+    if (start === 1 && result.truncated !== true && Object.hasOwn(result, 'edition_markdown')) {
+      const serialized = JSON.stringify(result);
+      if (Buffer.byteLength(serialized) > MAX_HANDOFF_BYTES) fail('handoff_too_large');
+      return serialized;
+    }
     const content = typeof result.content === 'string' ? result.content : result.text;
     if (typeof content !== 'string') return fail('handoff_content_missing');
     bytes += Buffer.byteLength(content) + 1;
@@ -186,16 +189,17 @@ export async function publishDigest(
 
 async function main() {
   const client = createAnchorBotClient(process.env.ANCHOR_BOT_KEY ?? '');
+  const selectedDate = process.env.DIGEST_ISSUE_DATE?.trim() || undefined;
   if (process.env.DIGEST_VERIFY_ONLY === 'true') {
     const handoff = decodeHandoff(await readHandoff(client));
     if (typeof handoff.issue_date !== 'string') fail('handoff_date_mismatch');
-    const { format } = parseHandoff(JSON.stringify(handoff), process.env.DIGEST_ISSUE_DATE || handoff.issue_date);
+    const { format } = parseHandoff(JSON.stringify(handoff), selectedDate ?? handoff.issue_date);
     process.stdout.write('Anchor handoff read; envelope checked: ' + format + '\n');
     return;
   }
   const created = timestamp(process.env.DIGEST_RUN_CREATED_AT);
-  if (!process.env.DIGEST_ISSUE_DATE && !Number.isFinite(created)) fail('run_created_at_invalid');
-  const date = process.env.DIGEST_ISSUE_DATE || expectedIssueDate(new Date(created));
+  if (!selectedDate && !Number.isFinite(created)) fail('run_created_at_invalid');
+  const date = selectedDate ?? expectedIssueDate(new Date(created));
   const result = await publishDigest(client, process.env.DIGEST_PUBLISH_TOKEN ?? '', date);
   process.stdout.write('CoCzyDziennik published: ' + JSON.stringify(result) + '\n');
   if (result.format !== 'v2') process.stdout.write('::warning::Legacy handoff; rich magazine media requires coczydziennik-v2.\n');

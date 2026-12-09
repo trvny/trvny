@@ -8,39 +8,43 @@ const id = 'a1a1f12b-4f21-7063-9a00-1151b376a37f';
 const meta = { date, title: 'CoCzyDziennik', description: 'Summary' };
 const magazine = { sections: [{ kind: 'news', title: 'News', cards: [{ title: 'Story', body: 'Context' }] }] };
 const edition = 'coczydziennik-v2\n' + JSON.stringify({ ...meta, magazine }) + '\n---\n## Overview\nText';
-const raw = (changes = {}) => JSON.stringify({
-  version: 1, status: 'ready', issue_date: date, completed_at: '2026-12-09T20:45:00Z',
-  edition_markdown: edition, ...changes,
-});
-const client = (content = raw()) => ({
-  async call(name: string, args: Record<string, unknown>) {
-    assert.equal(name, 'read_file');
-    assert.equal(args.file_id, 'a1a1f12b-4f21-7063-9a00-1151b376a37f');
-    return { content };
-  },
-});
+function raw(changes = {}) {
+  return JSON.stringify({
+    version: 1, status: 'ready', issue_date: date, completed_at: '2026-12-09T20:45:00Z',
+    edition_markdown: edition, ...changes,
+  });
+}
+function client(content = raw()) {
+  return {
+    call(name: string, args: Record<string, unknown>) {
+      assert.equal(name, 'read_file');
+      assert.equal(args.file_id, 'a1a1f12b-4f21-7063-9a00-1151b376a37f');
+      return Promise.resolve({ content });
+    },
+  };
+}
 
-test('previous Warsaw calendar day, including summer and year rollover', () => {
+void test('previous Warsaw calendar day, including summer and year rollover', function () {
   assert.equal(expectedIssueDate(now), date);
   assert.equal(expectedIssueDate(new Date('2026-07-06T23:37:00Z')), '2026-07-06');
   assert.equal(expectedIssueDate(new Date('2026-12-31T23:37:00Z')), '2026-12-31');
 });
 
-test('v2 keeps magazine and markdown intact', () => {
+void test('v2 keeps magazine and markdown intact', function () {
   assert.deepEqual(parseHandoff(raw(), date, now), {
     format: 'v2', payload: { ...meta, magazine, markdown: '## Overview\nText' },
   });
 });
 
-test('legacy front matter converts to API JSON without fabricated media', () => {
+void test('legacy front matter converts to API JSON without fabricated media', function () {
   const legacy = '---\ntitle: "CoCzyDziennik"\ndescription: "Summary"\ndate: ' + date + '\ndraft: false\n---\nText';
   assert.deepEqual(parseHandoff(raw({ edition_markdown: legacy }), date, now), {
     format: 'frontmatter', payload: { ...meta, markdown: 'Text' },
   });
-  assert.throws(() => parseHandoff(raw({ edition_markdown: legacy.replace('draft: false', 'draft: true') }), date, now), /draft_not_publishable/);
+  assert.throws(function () { return parseHandoff(raw({ edition_markdown: legacy.replace('draft: false', 'draft: true') }), date, now); }, /draft_not_publishable/);
 });
 
-test('reject stale, incomplete, mismatched and future handoffs', () => {
+void test('reject stale, incomplete, mismatched and future handoffs', function () {
   for (const [changes, code] of [
     [{ status: 'draft' }, 'handoff_not_ready'],
     [{ issue_date: '2026-12-08' }, 'handoff_date_mismatch'],
@@ -51,34 +55,34 @@ test('reject stale, incomplete, mismatched and future handoffs', () => {
     [{ edition_markdown: 'garbage' }, 'envelope_invalid'],
     [{ edition_markdown: edition.replace(date, '2026-12-08') }, 'edition_date_mismatch'],
     [{ edition_markdown: edition.replace('coczydziennik-v2', 'coczydziennik-v1') }, 'envelope_invalid'],
-  ] as const) assert.throws(() => parseHandoff(raw(changes), date, now), { message: 'digest_' + code });
-  assert.throws(() => parseHandoff(raw(), '2026-12-11', now), /expected_date_invalid/);
+  ] as const) assert.throws(function () { return parseHandoff(raw(changes), date, now); }, { message: 'digest_' + code });
+  assert.throws(function () { return parseHandoff(raw(), '2026-12-11', now); }, /expected_date_invalid/);
 });
 
-test('publish authenticated JSON, validate receipt, verify permalink without token', async () => {
+void test('publish authenticated JSON, validate receipt, verify permalink without token', async function () {
   const calls: string[] = [];
   const url = 'https://bartek.lol/przeglad/' + date + '/';
-  const fetcher: typeof fetch = async (input, init) => {
+  const fetcher: typeof fetch = function (input, init) {
     calls.push(String(input));
     assert.equal(init?.redirect, 'manual');
     if (calls.length === 1) {
       assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer publish-key');
       assert.equal(JSON.parse(String(init?.body)).date, date);
       assert.deepEqual(JSON.parse(String(init?.body)).magazine, magazine);
-      return Response.json({ ok: true, status: 'published', date, url, id }, { status: 201 });
+      return Promise.resolve(Response.json({ ok: true, status: 'published', date, url, id }, { status: 201 }));
     }
     assert.equal(new Headers(init?.headers).has('authorization'), false);
-    return new Response('published');
+    return Promise.resolve(new Response('published'));
   };
   assert.deepEqual(await publishDigest(client(), ' publish-key\n', date, fetcher, now), { date, format: 'v2', url });
   assert.deepEqual(calls, ['https://bartek.lol/api/przeglad/publish', url]);
 });
 
-test('409 conflicts and stale handoffs never overwrite or retry', async () => {
+void test('409 conflicts and stale handoffs never overwrite or retry', async function () {
   let calls = 0;
-  const fetcher: typeof fetch = async () => {
+  const fetcher: typeof fetch = function () {
     calls++;
-    return Response.json({ error: 'Conflict' }, { status: 409 });
+    return Promise.resolve(Response.json({ error: 'Conflict' }, { status: 409 }));
   };
   await assert.rejects(publishDigest(client(), 'publish-key', date, fetcher, now), /digest_publish_http_409/);
   assert.equal(calls, 1);
@@ -86,51 +90,56 @@ test('409 conflicts and stale handoffs never overwrite or retry', async () => {
   assert.equal(calls, 1);
 });
 
-test('accept all Anchor read result shapes; reject truncation', async () => {
+void test('accept all Anchor read result shapes; reject truncation', async function () {
   for (const result of [{ content: raw() }, { text: raw() }, JSON.parse(raw())]) {
-    const read = await readHandoff({ call: async () => result });
+    const read = await readHandoff({ call() { return Promise.resolve(result); } });
     assert.deepEqual(JSON.parse(read), JSON.parse(raw()));
   }
-  await assert.rejects(readHandoff({ call: async () => ({ content: raw(), truncated: true }) }), /handoff_truncated/);
+  await assert.rejects(readHandoff({ call() { return Promise.resolve({ content: raw(), truncated: true }); } }), /handoff_truncated/);
   const first = ['{', ...Array(1999).fill(' ')].join('\n');
   // Preserve page boundaries; JSON whitespace is insignificant.
   const second = raw().slice(1);
   let page = 0;
-  const joined = await readHandoff({ call: async (_name, args) => {
+  const joined = await readHandoff({ call(_name, args) {
     assert.equal(args.max_lines, 2000);
     assert.equal(args.start_line, page === 0 ? 1 : 2001);
-    return page++ === 0
+    return Promise.resolve(page++ === 0
       ? { content: first, truncated: true }
-      : { content: second, truncated: false };
+      : { content: second, truncated: false });
   } });
+  await assert.rejects(readHandoff({ call() {
+    return Promise.resolve({ edition_markdown: 'x'.repeat(800000) });
+  } }), /handoff_too_large/);
   assert.deepEqual(JSON.parse(joined), JSON.parse(raw()));
 });
 
-test('large valid envelope uses compact markdown request', async () => {
+void test('large valid envelope uses compact markdown request', async function () {
   const long = edition + '\n' + '"\\\n'.repeat(30000);
   const input = client(raw({ edition_markdown: long }));
-  const fetcher: typeof fetch = async (url, init) => {
+  const fetcher: typeof fetch = function (url, init) {
     if (String(url).includes('/api/')) {
       assert.equal(new Headers(init?.headers).get('content-type'), 'text/markdown');
       assert.equal(init?.body, long);
-      return Response.json({ ok: true, status: 'published', date, id, url: 'https://bartek.lol/przeglad/' + date + '/' });
+      return Promise.resolve(Response.json({ ok: true, status: 'published', date, id, url: 'https://bartek.lol/przeglad/' + date + '/' }));
     }
-    return new Response('published');
+    return Promise.resolve(new Response('published'));
   };
   await publishDigest(input, 'key', date, fetcher, now);
 });
 
-test('reject false success and verify failure', async () => {
-  const never: typeof fetch = async () => { throw Error('unexpected network call'); };
+void test('reject false success and verify failure', async function () {
+  const never: typeof fetch = function () { return Promise.reject(Error('unexpected network call')); };
   await assert.rejects(publishDigest(client(), '  ', date, never, now), /publish_token_missing/);
-  const wrongUrl: typeof fetch = async () => Response.json({ ok: true, status: 'published', date, id, url: 'https://example.com/' });
+  const wrongUrl: typeof fetch = function () { return Promise.resolve(Response.json({ ok: true, status: 'published', date, id, url: 'https://example.com/' })); };
   await assert.rejects(publishDigest(client(), 'key', date, wrongUrl, now), /receipt_invalid/);
-  const wrongId: typeof fetch = async () => Response.json({ ok: true, status: 'published', date, url: 'https://bartek.lol/przeglad/' + date + '/' });
+  const wrongId: typeof fetch = function () { return Promise.resolve(Response.json({ ok: true, status: 'published', date, url: 'https://bartek.lol/przeglad/' + date + '/' })); };
   await assert.rejects(publishDigest(client(), 'key', date, wrongId, now), /receipt_invalid/);
-  const badReceipt: typeof fetch = async () => Response.json({ ok: true, status: 'pending', date });
+  const badReceipt: typeof fetch = function () { return Promise.resolve(Response.json({ ok: true, status: 'pending', date })); };
   await assert.rejects(publishDigest(client(), 'key', date, badReceipt, now), /receipt_invalid/);
-  const fetcher: typeof fetch = async (input) => String(input).includes('/api/')
-    ? Response.json({ ok: true, status: 'published', date, id, url: 'https://bartek.lol/przeglad/' + date + '/' })
-    : new Response(null, { status: 404 });
+  const fetcher: typeof fetch = function (input) {
+    return Promise.resolve(String(input).includes('/api/')
+      ? Response.json({ ok: true, status: 'published', date, id, url: 'https://bartek.lol/przeglad/' + date + '/' })
+      : new Response(null, { status: 404 }));
+  };
   await assert.rejects(publishDigest(client(), 'key', date, fetcher, now), /permalink_http_404/);
 });

@@ -307,13 +307,22 @@ export class GitHubInstallationClient {
     operation: string,
     init: RequestInit = {},
   ): Promise<T> {
+    return (await this.jsonPage<T>(path, operation, init)).data;
+  }
+
+  async jsonPage<T>(
+    path: string,
+    operation: string,
+    init: RequestInit = {},
+  ): Promise<{ data: T; link: string | null }> {
     const response = await this.fetcher(apiPath(path), {
       ...init,
       headers: githubHeaders(this.token),
     });
-    return requireJson<T>(response, operation, {
+    const data = await requireJson<T>(response, operation, {
       grantedPermissions: { ...this.permissions },
     });
+    return { data, link: response.headers.get('link') };
   }
 
   async void(

@@ -25,10 +25,11 @@ function requestKind(input: Parameters<typeof fetch>[0]): string {
   if (url.hostname !== 'api.github.com') return 'provider';
   if (url.pathname === '/graphql') return 'graphql';
   if (url.pathname.endsWith('/access_tokens')) return 'installation-token';
-  for (const suffix of ['files', 'reviews', 'comments', 'check-runs', 'status', 'reactions', 'update-branch']) {
-    if (url.pathname.includes('/' + suffix + '/') || url.pathname.endsWith('/' + suffix)) return suffix;
-  }
-  if (url.pathname.includes('/compare/')) return 'compare';
+  const route = url.pathname.replace(/^\/repos\/[^/]+\/[^/]+\//, '/');
+  if (route.startsWith('/compare/')) return 'compare';
+  const operation = route.match(/^\/(?:pulls|issues|commits)\/[^/]+\/(files|reviews|comments|check-runs|status|reactions|update-branch)(?:\/|$)/)?.[1];
+  if (operation) return operation;
+  if (route.startsWith('/issues/comments/')) return 'comments';
   return 'github-other';
 }
 
@@ -58,6 +59,7 @@ export class CompanionRequestBudget {
   };
 
   allowMutations(): void {
+    if (this.denied) throw new CompanionRequestLimit('evidence');
     this.phase = 'mutation';
   }
 

@@ -167,14 +167,12 @@ test('home reads weather via one private binding; old Worker falls back', async 
   assert.equal(tvFetch.mock.callCount(), 0);
 });
 
-test('home data stays private and never fetches TV', async () => {
+test('home data stays private and never fetches TV', async t => {
   const { HOME_DATA_PATH } = await import('../worker/home-data.js');
   const { onRequest } = await import('../functions/_middleware.js');
   const request = new Request('https://bartek.lol' + HOME_DATA_PATH);
-  const env = {
-    ...weatherEnv(),
-    TVPI_SERVICE: { fetch: () => { assert.fail('home must not fetch TV'); } },
-  };
+  const tvFetch = t.mock.fn(() => { throw new Error('unexpected TV fetch'); });
+  const env = { ...weatherEnv(), TVPI_SERVICE: { fetch: tvFetch } };
   const response = await worker.fetch(request, env);
   assert.equal(response.headers.get('x-travny-backend'), 'worker');
   assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -186,6 +184,7 @@ test('home data stays private and never fetches TV', async () => {
     next: () => new Response(null, { status: 404 }),
   });
   assert.equal(publicResponse.status, 404);
+  assert.equal(tvFetch.mock.callCount(), 0);
 });
 
 test('home binding errors fall back to weather', async t => {

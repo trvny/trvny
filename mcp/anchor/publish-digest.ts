@@ -35,7 +35,11 @@ function localDate(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(date);
-  return parts.map(part => part.value).join('');
+  const year = parts.find(function (part) { return part.type === 'year'; })?.value;
+  const month = parts.find(function (part) { return part.type === 'month'; })?.value;
+  const day = parts.find(function (part) { return part.type === 'day'; })?.value;
+  if (!year || !month || !day) fail('local_date_invalid');
+  return year + '-' + month + '-' + day;
 }
 
 export function expectedIssueDate(now = new Date()): string {
@@ -189,7 +193,9 @@ export async function publishDigest(
 
 async function main() {
   const client = createAnchorBotClient(process.env.ANCHOR_BOT_KEY ?? '');
-  const selectedDate = process.env.DIGEST_ISSUE_DATE?.trim() || undefined;
+  const inputDate = process.env.DIGEST_ISSUE_DATE ?? '';
+  if (inputDate && !validDate(inputDate)) fail('expected_date_invalid');
+  const selectedDate = inputDate === '' ? undefined : inputDate;
   if (process.env.DIGEST_VERIFY_ONLY === 'true') {
     const handoff = decodeHandoff(await readHandoff(client));
     if (typeof handoff.issue_date !== 'string') fail('handoff_date_mismatch');

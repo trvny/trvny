@@ -63,6 +63,7 @@ const FILE_SCAN_KEY = 'companion-file-scan-v1';
 const FILE_SCAN_ATTEMPTS_KEY = 'companion-file-scan-attempts';
 const FILE_SCAN_MAX_ATTEMPTS = 12;
 const REFRESH_ATTEMPTS_KEY = 'companion-refresh-attempts';
+const ATTEMPTED_DELIVERIES_KEY = 'companion-attempted-deliveries';
 const REFRESH_MAX_ATTEMPTS = 6;
 const REFRESH_RETRY_MS = 30 * 1_000;
 const PENDING_TARGET_KEY = 'pending-target';
@@ -1119,8 +1120,18 @@ export class CommentProbeLock {
     }
 
     const ordinary = this.ordinaryRefresh(target);
-    const fileAttempts = ordinary ? (await this.state.storage.get<number>(FILE_SCAN_ATTEMPTS_KEY) ?? 0) : 0;
-    const refreshAttempts = ordinary ? (await this.state.storage.get<number>(REFRESH_ATTEMPTS_KEY) ?? 0) : 0;
+    let fileAttempts = ordinary ? (await this.state.storage.get<number>(FILE_SCAN_ATTEMPTS_KEY) ?? 0) : 0;
+    let refreshAttempts = ordinary ? (await this.state.storage.get<number>(REFRESH_ATTEMPTS_KEY) ?? 0) : 0;
+    if (ordinary && (fileAttempts >= FILE_SCAN_MAX_ATTEMPTS || refreshAttempts >= REFRESH_MAX_ATTEMPTS)) {
+      const attempted = (await this.state.storage.get<string[]>(ATTEMPTED_DELIVERIES_KEY)) ?? [];
+      if (deliveries.some(delivery => !attempted.includes(delivery))) {
+        // A newly accepted delivery deserves fresh evidence, not the previous
+        // batch's exhausted budget. Duplicate deliveries cannot renew retries.
+        await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, ATTEMPTED_DELIVERIES_KEY]);
+        fileAttempts = 0;
+        refreshAttempts = 0;
+      }
+    }
     let result: CompanionResult;
     if (ordinary && (fileAttempts >= FILE_SCAN_MAX_ATTEMPTS || refreshAttempts >= REFRESH_MAX_ATTEMPTS)) {
       const fileLimit = fileAttempts >= FILE_SCAN_MAX_ATTEMPTS;
@@ -1131,7 +1142,10 @@ export class CommentProbeLock {
       }));
       result = { changed: false, commentId: null, quipSource: 'preset', state };
     } else {
-      if (ordinary) await this.state.storage.put(REFRESH_ATTEMPTS_KEY, refreshAttempts + 1);
+      if (ordinary) await this.state.storage.put({
+        [REFRESH_ATTEMPTS_KEY]: refreshAttempts + 1,
+        [ATTEMPTED_DELIVERIES_KEY]: deliveries.slice(0, 64),
+      });
       result = target.sourceEvent === 'issues'
         ? await handleGptomekIssueControl(target, this.env)
         : target.sourceEvent === 'gptomek_comment'
@@ -1147,7 +1161,7 @@ export class CommentProbeLock {
       ]);
       return { ok: true, duplicate: false, queued: true, result };
     }
-    if (ordinary) await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY]);
+    if (ordinary) await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, ATTEMPTED_DELIVERIES_KEY]);
     await this.state.storage.put(
       PROCESSED_DELIVERIES_KEY,
       [

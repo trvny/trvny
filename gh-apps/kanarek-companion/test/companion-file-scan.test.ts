@@ -22,7 +22,9 @@ function fixture(expected: number) {
   const pages: number[] = [];
   let failAt = 0;
   let duplicate = false;
+  let current = { ...pr, changed_files: expected };
   const client = {
+    json: async <T>() => current as T,
     jsonPage: async <T>(path: string) => {
       const page = Number(new URL('https://example.test' + path).searchParams.get('page'));
       pages.push(page);
@@ -37,7 +39,7 @@ function fixture(expected: number) {
       };
     },
   };
-  return { client, pages, fail: (page: number) => { failAt = page; }, duplicates: () => { duplicate = true; } };
+  return { client, pages, fail: (page: number) => { failAt = page; }, duplicates: () => { duplicate = true; }, revision: (value: PullRequest) => { current = value; } };
 }
 
 test('2,500 files resume in bounded batches; retry preserves the prior checkpoint', async () => {
@@ -68,6 +70,7 @@ test('head/base changes and checkpoint expiry restart the scan', async () => {
   await scanFileAreas(f.client, 'trvny/test', pr, store, 1_000);
   const updated = { ...pr, base: { ...pr.base, sha: 'c'.repeat(40) } };
   assert.equal(sameFileEvidence(pr, updated), false);
+  f.revision(updated);
   await scanFileAreas(f.client, 'trvny/test', updated, store, 2_000);
   assert.equal(f.pages[8], 1);
   await scanFileAreas(f.client, 'trvny/test', updated, store, 1_000_000);
@@ -83,4 +86,21 @@ test('duplicate, truncated and beyond-API-limit file evidence fails closed', asy
   await assert.rejects(scanFileAreas(duplicate.client, 'trvny/test', pr, store), CompanionEvidenceIncomplete);
   await assert.rejects(scanFileAreas(short.client, 'trvny/test', { ...pr, changed_files: 3_001 }, store), CompanionEvidenceIncomplete);
   assert.equal(await store.load(), undefined);
+});
+
+
+test('revision changes during a batch discard all checkpointed evidence', async () => {
+  const store = memoryStore();
+  const f = fixture(pr.changed_files);
+  await scanFileAreas(f.client, 'trvny/test', pr, store);
+  assert.equal((await store.load())?.nextPage, 9);
+  f.revision({ ...pr, head: { sha: 'd'.repeat(40) } });
+  assert.equal(await scanFileAreas(f.client, 'trvny/test', pr, store), null);
+  assert.equal(await store.load(), undefined);
+  f.revision({ ...pr, updated_at: '2026-12-09T14:00:00Z' });
+  assert.equal(await scanFileAreas(f.client, 'trvny/test', pr, store), null);
+  assert.equal(await store.load(), undefined);
+  f.revision(pr);
+  await scanFileAreas(f.client, 'trvny/test', pr, store);
+  assert.equal((await store.load())?.nextPage, 9);
 });

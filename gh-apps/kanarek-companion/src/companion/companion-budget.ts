@@ -3,14 +3,20 @@ export const EVIDENCE_REQUEST_LIMIT = 30;
 export const COMPANION_REQUEST_LIMIT = 44;
 
 export class CompanionEvidenceIncomplete extends Error {
-  constructor(readonly operation: string) {
+  readonly operation: string;
+
+  constructor(operation: string) {
     super(`companion_evidence_incomplete:${operation}`);
+    this.operation = operation;
   }
 }
 
 export class CompanionRequestLimit extends Error {
-  constructor(readonly phase: 'evidence' | 'mutation') {
+  readonly phase: 'evidence' | 'mutation';
+
+  constructor(phase: 'evidence' | 'mutation') {
     super(`companion_request_limit:${phase}`);
+    this.phase = phase;
   }
 }
 
@@ -32,7 +38,11 @@ export class CompanionRequestBudget {
   private denied = 0;
   private readonly operations: Record<string, number> = {};
 
-  constructor(private readonly upstream: typeof fetch) {}
+  private readonly upstream: typeof fetch;
+
+  constructor(upstream: typeof fetch) {
+    this.upstream = upstream;
+  }
 
   readonly fetch: typeof fetch = async (input, init) => {
     const limit = this.phase === 'evidence' ? EVIDENCE_REQUEST_LIMIT : COMPANION_REQUEST_LIMIT;

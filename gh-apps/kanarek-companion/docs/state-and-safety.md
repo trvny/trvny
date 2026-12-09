@@ -43,7 +43,8 @@ Incomplete required pagination or changed-file count mismatch -> keep
 existing comment; no branch update or paid quip. Live thread badge retains its
 historical fallback on incomplete evidence. Budget stop is logged and not
 alarm-retried indefinitely; subsequent events may retry. Mutation exhaustion
-may leave partial writes; paid receipts stay recoverable. Large-PR resumable
+may leave partial writes; paid receipts stay recoverable. Reconcile reactions
+on the next refresh even if the comment is unchanged. Large-PR resumable
 evidence remains follow-up work. Log `kanarek_companion_requests` with
 counts by request kind, never URLs, bodies or credentials.
 

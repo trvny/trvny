@@ -595,16 +595,6 @@ async function refreshWithBudget(
     body,
     oldComments,
   );
-  if (result.changed) {
-    await syncReaction(
-      client,
-      env.GITHUB_APP_SLUG,
-      target.repository,
-      target.pullRequestNumber,
-      current.key,
-    );
-  }
-
   await bankMaintenance;
   const bankHasQuip = bank.some(
     (entry) => entry.k === quipKey && entry.q === quip,
@@ -649,8 +639,18 @@ async function refreshWithBudget(
     await storeBank(env, [{ k: quipKey, l: language, q: quip }]);
   }
 
+  // Reconcile unchanged bodies too: a previous budget stop may have left
+  // reactions stale. Complete paid-quip persistence first.
+  const reactionChanged = await syncReaction(
+    client,
+    env.GITHUB_APP_SLUG,
+    target.repository,
+    target.pullRequestNumber,
+    current.key,
+  );
+  if (budget?.snapshot().denied) throw new CompanionRequestLimit('mutation');
   return {
-    changed: result.changed,
+    changed: result.changed || reactionChanged,
     commentId: result.commentId,
     quipSource: source,
     state: current.key,

@@ -5,6 +5,7 @@ import { GitHubInstallationClient } from '../../core/github-app.ts';
 import { CompanionEvidenceIncomplete, CompanionRequestBudget, CompanionRequestLimit } from '../src/companion/companion-budget.ts';
 import { checks, files } from '../src/companion/companion-github.ts';
 import { refreshCompanion } from '../src/companion/companion.ts';
+import { syncReaction } from '../src/companion/companion-reactions.ts';
 
 test('parallel evidence and mutation calls share one hard external request budget', async () => {
   let calls = 0;
@@ -101,4 +102,13 @@ test('Link header terminates a full final page', async () => {
   });
   assert.equal((await files(client, 'trvny/test', 1)).length, 100);
   assert.equal(calls, 1);
+});
+
+
+test('reaction reconciliation propagates budget exhaustion', async () => {
+  const budget = new CompanionRequestBudget(async () => Response.json([]));
+  budget.allowMutations();
+  await Promise.all(Array.from({ length: 44 }, () => budget.fetch('https://api.github.com/repos/trvny/test/pulls/1/files')));
+  const client = new GitHubInstallationClient({ token: 'test', expiresAt: '', permissions: {} }, budget.fetch);
+  await assert.rejects(syncReaction(client, 'kanarek-companion', 'trvny/test', 1, 'ready'), CompanionRequestLimit);
 });

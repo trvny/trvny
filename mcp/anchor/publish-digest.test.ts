@@ -62,7 +62,16 @@ void test('Mistral inline magazine converts to v2 and preserves known car facts'
   const unrelated = front.replace(JSON.stringify(carMagazine), JSON.stringify({ sections: [{ kind: 'news', title: 'News', cards: [{ title: 'Card', facts: values }] }] }));
   assert.deepEqual(parseHandoff(raw({ edition_markdown: unrelated }), date, now).payload.magazine,
     { sections: [{ kind: 'news', title: 'News', cards: [{ title: 'Card', facts: values }] }] });
-  assert.throws(function () { return parseHandoff(raw({ edition_markdown: front.replace(JSON.stringify(carMagazine), '[]') }), date, now); }, /handoff_invalid/);
+  for (const ambiguous of [
+    ['2025', 'Zasięg 500 km', values[2], values[3]],
+    ['2025', values[1], values[2], 'Automatyczne światła'],
+    ['2025', values[1], 'Przegląd co 100 KM', values[3]],
+  ]) {
+    const input = { sections: [{ kind: 'cars', title: 'Cars', cards: [{ title: 'Car', facts: ambiguous }] }] };
+    const unrecognized = front.replace(JSON.stringify(carMagazine), JSON.stringify(input));
+    assert.deepEqual(parseHandoff(raw({ edition_markdown: unrecognized }), date, now).payload.magazine, input);
+  }
+  assert.throws(function () { return parseHandoff(raw({ edition_markdown: front.replace(JSON.stringify(carMagazine), '[]') }), date, now); }, /magazine_invalid/);
 });
 
 void test('reject stale, incomplete, mismatched and future handoffs', function () {

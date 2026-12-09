@@ -1,0 +1,190 @@
+import { pathToFileURL } from 'node:url';
+import { createAnchorBotClient, type AnchorBotClient } from './client.ts';
+import { boundedJson, isObject, type JsonObject } from '../../gh-apps/core/http-response.ts';
+
+const HANDOFF_ID = 'a1a1f12b-4f21-7063-9a00-1151b376a37f';
+const PUBLISH_URL = 'https://bartek.lol/api/przeglad/publish';
+const PUBLIC_BASE = 'https://bartek.lol/przeglad/';
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIMESTAMP_RE = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+const UUID_RE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function timestamp(value: unknown): number {
+  const match = typeof value === 'string' ? TIMESTAMP_RE.exec(value) : null;
+  return match && validDate(match[1]) ? Date.parse(value as string) : NaN;
+}
+
+function fail(code: string): never { throw new Error('digest_' + code); }
+
+function validDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !DATE_RE.test(value)) return false;
+  const time = Date.parse(value + 'T00:00:00Z');
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+function localDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const get = (type: string) => parts.find(part => part.type === type)?.value;
+  return get('year') + '-' + get('month') + '-' + get('day');
+}
+
+export function expectedIssueDate(now = new Date()): string {
+  return new Date(Date.parse(localDate(now) + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
+}
+
+function decodeHandoff(raw: string): JsonObject {
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (isObject(value)) return value;
+  } catch { /* malformed or incomplete handoff */ }
+  return fail('handoff_invalid');
+}
+
+// Legacy Anchor front matter: strict scalar subset. No YAML execution or inference.
+function legacyMetadata(text: string): JsonObject {
+  const metadata: JsonObject = {};
+  const seen = new Set<string>();
+  for (const line of text.split('\n')) {
+    const field = /^(title|description|date|draft):\s*(.+)$/.exec(line);
+    if (!field || seen.has(field[1])) fail('frontmatter_invalid');
+    const [, name, raw] = field;
+    seen.add(name);
+    if (name === 'draft') {
+      if (raw !== 'false') fail('draft_not_publishable');
+      continue;
+    }
+    let value: unknown = raw;
+    if (raw.startsWith('"')) {
+      try { value = JSON.parse(raw); } catch { fail('frontmatter_invalid'); }
+    } else if (raw.startsWith("'")) {
+      if (!raw.endsWith("'")) fail('frontmatter_invalid');
+      value = raw.slice(1, -1).replaceAll("''", "'");
+    }
+    if (typeof value !== 'string') fail('frontmatter_invalid');
+    metadata[name] = value;
+  }
+  return metadata;
+}
+
+export function parseHandoff(raw: string, expected: string, now = new Date()): { payload: JsonObject; format: 'v1' | 'v2' | 'frontmatter' } {
+  if (!validDate(expected) || expected > localDate(now)) fail('expected_date_invalid');
+  const handoff = decodeHandoff(raw);
+  if (handoff.version !== 1 || handoff.status !== 'ready') fail('handoff_not_ready');
+  if (handoff.issue_date !== expected) fail('handoff_date_mismatch');
+  const completed = timestamp(handoff.completed_at);
+  if (!Number.isFinite(completed) || completed > now.getTime() || localDate(new Date(completed)) < expected) {
+    fail('handoff_completion_invalid');
+  }
+  if (typeof handoff.edition_markdown !== 'string') fail('handoff_content_missing');
+  const text = handoff.edition_markdown.replace(/\r\n?/g, '\n');
+  const envelope = /^coczydziennik-v([12])\n([^\n]+)\n---\n([\s\S]+)$/.exec(text);
+  let metadata: JsonObject;
+  let markdown: string;
+  let format: 'v1' | 'v2' | 'frontmatter';
+  if (envelope) {
+    metadata = decodeHandoff(envelope[2]);
+    markdown = envelope[3];
+    format = envelope[1] === '2' ? 'v2' : 'v1';
+    if ((format === 'v2') !== Object.hasOwn(metadata, 'magazine')) fail('envelope_invalid');
+    if (format === 'v2' && !isObject(metadata.magazine)) fail('envelope_invalid');
+  } else {
+    const front = /^---\n([\s\S]+?)\n---\n([\s\S]+)$/.exec(text);
+    if (!front) return fail('envelope_invalid');
+    metadata = legacyMetadata(front[1]);
+    markdown = front[2];
+    format = 'frontmatter';
+  }
+  if (Object.keys(metadata).some(key => !['date', 'title', 'description', 'magazine'].includes(key))) fail('metadata_invalid');
+  if (metadata.date !== expected) fail('edition_date_mismatch');
+  for (const [field, limit] of [['title', 160], ['description', 500]] as const) {
+    const value = metadata[field];
+    if (typeof value !== 'string' || !value.trim() || [...value].length > limit || /[\u0000-\u001f\u007f]/u.test(value)) {
+      fail('metadata_invalid');
+    }
+  }
+  if (!markdown.trim() || Buffer.byteLength(markdown) > 102_400) fail('markdown_invalid');
+  const payload = { ...metadata, markdown };
+  if (Buffer.byteLength(requestBody(payload).body) > 131_072) fail('payload_too_large');
+  return { payload, format };
+}
+
+function requestBody(payload: JsonObject): { body: string; contentType: string } {
+  const json = JSON.stringify(payload);
+  if (Buffer.byteLength(json) <= 131_072) return { body: json, contentType: 'application/json' };
+  const { markdown, ...metadata } = payload;
+  return {
+    body: 'coczydziennik-v' + (metadata.magazine ? '2' : '1') + '\n' + JSON.stringify(metadata) + '\n---\n' + markdown,
+    contentType: 'text/markdown',
+  };
+}
+
+export async function readHandoff(client: AnchorBotClient): Promise<string> {
+  const result = await client.call('read_file', { file_id: HANDOFF_ID, start_line: 1, max_lines: 200000 });
+  if (result.truncated === true) fail('handoff_truncated');
+  if (typeof result.content === 'string') return result.content;
+  if (typeof result.text === 'string') return result.text;
+  if (Object.hasOwn(result, 'edition_markdown')) return JSON.stringify(result);
+  return fail('handoff_content_missing');
+}
+
+export async function publishDigest(
+  client: AnchorBotClient,
+  publishToken: string,
+  expected: string,
+  fetcher: typeof fetch = fetch,
+  now = new Date(),
+): Promise<{ date: string; format: string; url: string }> {
+  const token = publishToken.trim();
+  if (!token) fail('publish_token_missing');
+  const { payload, format } = parseHandoff(await readHandoff(client), expected, now);
+  const { body, contentType } = requestBody(payload);
+  const response = await fetcher(PUBLISH_URL, {
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30_000),
+    headers: { authorization: 'Bearer ' + token, 'content-type': contentType },
+    body,
+  });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    fail('publish_http_' + response.status);
+  }
+  const receipt = await boundedJson(response, 16_384, 'digest_receipt_invalid', 'digest_receipt_too_large');
+  const url = PUBLIC_BASE + expected + '/';
+  if (!isObject(receipt) || receipt.ok !== true || receipt.status !== 'published' || receipt.date !== expected || receipt.url !== url || typeof receipt.id !== 'string' || !UUID_RE.test(receipt.id)) {
+    fail('receipt_invalid');
+  }
+  const page = await fetcher(url, {
+    redirect: 'manual', signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' },
+  });
+  await page.body?.cancel().catch(() => undefined);
+  if (!page.ok) fail('permalink_http_' + page.status);
+  return { date: expected, format, url };
+}
+
+async function main() {
+  const client = createAnchorBotClient(process.env.ANCHOR_BOT_KEY ?? '');
+  if (process.env.DIGEST_VERIFY_ONLY === 'true') {
+    const handoff = decodeHandoff(await readHandoff(client));
+    if (typeof handoff.issue_date !== 'string') fail('handoff_date_mismatch');
+    const { format } = parseHandoff(JSON.stringify(handoff), handoff.issue_date);
+    process.stdout.write('Anchor handoff read and validated: ' + format + '\n');
+    return;
+  }
+  const created = timestamp(process.env.DIGEST_RUN_CREATED_AT);
+  if (!process.env.DIGEST_ISSUE_DATE && !Number.isFinite(created)) fail('run_created_at_invalid');
+  const date = process.env.DIGEST_ISSUE_DATE || expectedIssueDate(new Date(created));
+  const result = await publishDigest(client, process.env.DIGEST_PUBLISH_TOKEN ?? '', date);
+  process.stdout.write('CoCzyDziennik published: ' + JSON.stringify(result) + '\n');
+  if (result.format !== 'v2') process.stdout.write('::warning::Legacy handoff; rich magazine media requires coczydziennik-v2.\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error: unknown) => {
+    // Public Actions logs: fixed codes only, never issue content or upstream errors.
+    const message = error instanceof Error && /^(digest|anchor)_[a-z0-9_]+$/.test(error.message)
+      ? error.message : 'digest_publish_failed';
+    process.stderr.write(message + '\n');
+    process.exitCode = 1;
+  });
+}

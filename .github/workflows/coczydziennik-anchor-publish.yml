@@ -1,0 +1,53 @@
+name: CoCzyDziennik Anchor publish
+
+on: # yamllint disable-line rule:truthy
+  schedule:
+    - cron: "37 1 * * 2,4,6"
+      timezone: "Europe/Warsaw"
+  workflow_dispatch:
+    inputs:
+      issue_date:
+        description: "Issue date (YYYY-MM-DD; default: previous Warsaw day)"
+        required: false
+        type: string
+      verify_only:
+        description: "Validate Anchor handoff without publishing"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: coczydziennik-anchor-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'trvny/trvny' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Resolve original run date
+        id: run-date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          echo "created_at=$created_at" >> "$GITHUB_OUTPUT"
+      - name: Publish ready handoff
+        run: node mcp/anchor/publish-digest.ts
+        env:
+          ANCHOR_BOT_KEY: ${{ secrets.ANCHOR_BOT_KEY }}
+          DIGEST_PUBLISH_TOKEN: ${{ secrets.DIGEST_PUBLISH_TOKEN }}
+          DIGEST_ISSUE_DATE: ${{ inputs.issue_date }}
+          DIGEST_RUN_CREATED_AT: ${{ steps.run-date.outputs.created_at }}
+          DIGEST_VERIFY_ONLY: ${{ inputs.verify_only }}

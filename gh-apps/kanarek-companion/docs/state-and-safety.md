@@ -48,7 +48,8 @@ on the next refresh even if the comment is unchanged. For >1,000 changed
 files, scan at most 8 pages per invocation, checkpoint in the existing
 per-PR object, resume via its alarm. Only file fingerprints and area labels
 persist (10min validity, head/base/count match); no raw patches or tokens.
-Recheck head/base/count and PR update timestamp after each batch; the live
+Bind checkpoints to PR update timestamp. Recheck head/base/count and timestamp
+before saving each batch. 15s timeout per scan request. The live
 GitHub files endpoint cannot guarantee a SHA-pinned snapshot. Fresh
 CI/reviews/comments and head/base recheck before mutation. Reject
 incomplete evidence and GitHub's >3,000-file limit. Oversized mutable lists

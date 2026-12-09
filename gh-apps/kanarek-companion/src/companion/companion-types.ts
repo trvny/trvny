@@ -70,6 +70,7 @@ export interface PullRequest {
   number: number;
   state: string;
   title?: string | null;
+  updated_at?: string | null;
   user?: { login?: string | null; type?: string | null } | null;
 }
 

@@ -40,10 +40,10 @@ function matches(state: FileScanState, pr: PullRequest, now: number): boolean {
     state.expected === pr.changed_files && state.expiresAt > now;
 }
 
-// Only immutable diff evidence crosses invocations. Mutable CI/reviews/comments
-// are collected again immediately before publication.
+// Only diff summaries cross invocations, guarded by head/base/count. Mutable
+// CI/reviews/comments are collected again immediately before publication.
 export async function scanFileAreas(
-  client: Pick<GitHubInstallationClient, 'jsonPage'>,
+  client: Pick<GitHubInstallationClient, 'jsonPage' | 'json'>,
   repository: string,
   pr: PullRequest,
   store: FileScanStore,
@@ -95,6 +95,15 @@ export async function scanFileAreas(
       page += 1;
       break;
     }
+  }
+  // The PR-files endpoint is live, not SHA-pinned. Reject a batch if the
+  // revision or PR update timestamp changed while the pages were read.
+  const current = await client.json<PullRequest>(
+    `/repos/${owner}/${repo}/pulls/${pr.number}`, 'get_pull_request',
+  );
+  if (!sameFileEvidence(pr, current) || pr.updated_at !== current.updated_at) {
+    await store.clear();
+    return null;
   }
   await store.save({ ...state, nextPage: page, fingerprints: [...seen], areas: [...scope] });
   // Even the last batch yields. Next invocation re-reads head/base and reserves

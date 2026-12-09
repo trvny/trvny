@@ -2,6 +2,7 @@ import { createInstallationClient } from '../../../core/github-app.ts';
 import { handleGptomekControl } from '../gptomek/gptomek.ts';
 import { isGptomekFallbackPullRequest } from '../gptomek/gptomek-control.ts';
 import { CompanionEvidenceIncomplete, CompanionRequestBudget, CompanionRequestLimit, completeEvidence } from './companion-budget.ts';
+import { FILE_SCAN_THRESHOLD, sameFileEvidence, scanFileAreas, type FileScanStore } from './companion-file-scan.ts';
 import {
   archiveQuip,
   bankContext,
@@ -193,6 +194,7 @@ export async function refreshCompanion(
   target: CompanionTarget,
   env: CompanionEnv,
   fetcher: typeof fetch = (input, init) => fetch(input, init),
+  fileScan?: FileScanStore,
 ): Promise<CompanionResult> {
   // The fallback mailbox executes guarded GPTomek commands, not ordinary quips.
   if (isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber)) {
@@ -200,7 +202,7 @@ export async function refreshCompanion(
   }
   const budget = new CompanionRequestBudget(fetcher);
   try {
-    return await refreshWithBudget(target, env, budget.fetch, budget);
+    return await refreshWithBudget(target, env, budget.fetch, budget, fileScan);
   } catch (error) {
     if (!(error instanceof CompanionEvidenceIncomplete) && !(error instanceof CompanionRequestLimit)) throw error;
     const state = error instanceof CompanionRequestLimit && error.phase === 'mutation'
@@ -232,6 +234,7 @@ async function refreshWithBudget(
   env: CompanionEnv,
   fetcher: typeof fetch,
   budget?: CompanionRequestBudget,
+  fileScan?: FileScanStore,
 ): Promise<CompanionResult> {
   const client = await createInstallationClient(
     env.GITHUB_APP_ID,
@@ -250,6 +253,7 @@ async function refreshWithBudget(
     };
   }
   if (isCompanionDisabled(pr)) {
+    await fileScan?.clear();
     const oldComments = await comments(
       client,
       target.repository,
@@ -279,9 +283,19 @@ async function refreshWithBudget(
     };
   }
 
+  let scannedAreas: string[] | undefined;
+  if (fileScan && pr.changed_files > FILE_SCAN_THRESHOLD) {
+    const scanned = await scanFileAreas(client, target.repository, pr, fileScan);
+    if (scanned === null) {
+      return { changed: false, commentId: null, quipSource: 'preset', state: 'file-evidence-pending' };
+    }
+    scannedAreas = scanned;
+  } else {
+    await fileScan?.clear();
+  }
   const ciRequired = requireCi(env, target.repository);
   const [fileResult, branchResult, ciResult, reviewResult, commentResult] = await Promise.allSettled([
-    files(client, target.repository, target.pullRequestNumber),
+    scannedAreas !== undefined ? Promise.resolve(null) : files(client, target.repository, target.pullRequestNumber),
     comparison(client, target.repository, pr),
     checks(client, target.repository, pr.head.sha),
     reviews(client, target.repository, target.pullRequestNumber),
@@ -292,7 +306,7 @@ async function refreshWithBudget(
   const ci = completeEvidence(ciResult);
   const review = completeEvidence(reviewResult);
   const oldComments = completeEvidence(commentResult);
-  if (changedFiles.length !== pr.changed_files) {
+  if (changedFiles !== null && changedFiles.length !== pr.changed_files) {
     throw new CompanionEvidenceIncomplete('list_pull_request_files');
   }
   const reviewJobState = isDependabotPullRequest(pr)
@@ -313,9 +327,17 @@ async function refreshWithBudget(
         env.GITHUB_APP_SLUG,
         reviewJobState.badge,
       );
+  if (scannedAreas !== undefined) {
+    const currentPr = await pull(client, target.repository, target.pullRequestNumber);
+    if (!sameFileEvidence(pr, currentPr) || currentPr.state !== pr.state ||
+        currentPr.merged !== pr.merged || currentPr.draft !== pr.draft || isCompanionDisabled(currentPr)) {
+      await fileScan?.clear();
+      return { changed: false, commentId: null, quipSource: 'preset', state: 'file-evidence-pending' };
+    }
+  }
   budget?.allowMutations();
   const bankMaintenance = maintainBank(env);
-  const projectAreas = areas(changedFiles, target.repository);
+  const projectAreas = scannedAreas ?? areas(changedFiles ?? [], target.repository);
   const prSize = size(pr);
   const branchUpdateCandidate = shouldUpdateBranch(
     pr,
@@ -649,6 +671,7 @@ async function refreshWithBudget(
     current.key,
   );
   if (budget?.snapshot().denied) throw new CompanionRequestLimit('mutation');
+  await fileScan?.clear();
   return {
     changed: result.changed || reactionChanged,
     commentId: result.commentId,

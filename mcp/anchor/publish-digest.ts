@@ -6,12 +6,21 @@ const HANDOFF_ID = 'a1a1f12b-4f21-7063-9a00-1151b376a37f';
 const PUBLISH_URL = 'https://bartek.lol/api/przeglad/publish';
 const PUBLIC_BASE = 'https://bartek.lol/przeglad/';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TIMESTAMP_RE = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
-const UUID_RE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAGE_LINES = 2000;
+const MAX_HANDOFF_BYTES = 786432;
 
 function timestamp(value: unknown): number {
-  const match = typeof value === 'string' ? TIMESTAMP_RE.exec(value) : null;
-  return match && validDate(match[1]) ? Date.parse(value as string) : NaN;
+  if (typeof value !== 'string' || value.length < 20 || value.length > 35) return NaN;
+  if (!validDate(value.slice(0, 10)) || value[10] !== 'T') return NaN;
+  if (!/^\d{2}:\d{2}:\d{2}$/.test(value.slice(11, 19))) return NaN;
+  if (Number(value.slice(11, 13)) > 23 || Number(value.slice(14, 16)) > 59 || Number(value.slice(17, 19)) > 59) return NaN;
+  const tail = value.slice(19);
+  const zone = tail.endsWith('Z') ? 'Z' : tail.slice(-6);
+  if (zone !== 'Z' && (!/^[+-]\d{2}:\d{2}$/.test(zone) || Number(zone.slice(1, 3)) > 23 || Number(zone.slice(4)) > 59)) return NaN;
+  const fraction = tail.slice(0, -zone.length);
+  if (fraction && !/^\.\d{1,9}$/.test(fraction)) return NaN;
+  return Date.parse(value);
 }
 
 function fail(code: string): never { throw new Error('digest_' + code); }
@@ -63,7 +72,12 @@ function legacyMetadata(text: string): JsonObject {
       value = raw.slice(1, -1).replaceAll("''", "'");
     }
     if (typeof value !== 'string') fail('frontmatter_invalid');
-    metadata[name] = value;
+    switch (name) {
+      case 'title': metadata.title = value; break;
+      case 'description': metadata.description = value; break;
+      case 'date': metadata.date = value; break;
+      default: fail('frontmatter_invalid');
+    }
   }
   return metadata;
 }
@@ -98,16 +112,16 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
   }
   if (Object.keys(metadata).some(key => !['date', 'title', 'description', 'magazine'].includes(key))) fail('metadata_invalid');
   if (metadata.date !== expected) fail('edition_date_mismatch');
-  for (const [field, limit] of [['title', 160], ['description', 500]] as const) {
-    const value = metadata[field];
-    if (typeof value !== 'string' || !value.trim() || [...value].length > limit || /[\u0000-\u001f\u007f]/u.test(value)) {
-      fail('metadata_invalid');
-    }
-  }
+  if (!validMetadataText(metadata.title, 160) || !validMetadataText(metadata.description, 500)) fail('metadata_invalid');
   if (!markdown.trim() || Buffer.byteLength(markdown) > 102_400) fail('markdown_invalid');
   const payload = { ...metadata, markdown };
   if (Buffer.byteLength(requestBody(payload).body) > 131_072) fail('payload_too_large');
   return { payload, format };
+}
+
+function validMetadataText(value: unknown, limit: number): boolean {
+  return typeof value === 'string' && Boolean(value.trim()) && [...value].length <= limit &&
+    ![...value].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 }
 
 function requestBody(payload: JsonObject): { body: string; contentType: string } {
@@ -115,18 +129,26 @@ function requestBody(payload: JsonObject): { body: string; contentType: string }
   if (Buffer.byteLength(json) <= 131_072) return { body: json, contentType: 'application/json' };
   const { markdown, ...metadata } = payload;
   return {
-    body: 'coczydziennik-v' + (metadata.magazine ? '2' : '1') + '\n' + JSON.stringify(metadata) + '\n---\n' + markdown,
+    body: 'coczydziennik-v' + (metadata.magazine ? '2' : '1') + '\n' + JSON.stringify(metadata) + '\n---\n' + String(markdown),
     contentType: 'text/markdown',
   };
 }
 
 export async function readHandoff(client: AnchorBotClient): Promise<string> {
-  const result = await client.call('read_file', { file_id: HANDOFF_ID, start_line: 1, max_lines: 200000 });
-  if (result.truncated === true) fail('handoff_truncated');
-  if (typeof result.content === 'string') return result.content;
-  if (typeof result.text === 'string') return result.text;
-  if (Object.hasOwn(result, 'edition_markdown')) return JSON.stringify(result);
-  return fail('handoff_content_missing');
+  const pages: string[] = [];
+  let bytes = 0;
+  for (let start = 1; start <= MAX_HANDOFF_BYTES; start += PAGE_LINES) {
+    const result = await client.call('read_file', { file_id: HANDOFF_ID, start_line: start, max_lines: PAGE_LINES });
+    if (start === 1 && result.truncated !== true && Object.hasOwn(result, 'edition_markdown')) return JSON.stringify(result);
+    const content = typeof result.content === 'string' ? result.content : result.text;
+    if (typeof content !== 'string') return fail('handoff_content_missing');
+    bytes += Buffer.byteLength(content) + 1;
+    if (bytes > MAX_HANDOFF_BYTES) fail('handoff_too_large');
+    pages.push(content);
+    if (result.truncated !== true) return pages.join('\n');
+    if (content.replace(/\n$/, '').split('\n').length !== PAGE_LINES) fail('handoff_truncated');
+  }
+  return fail('handoff_too_large');
 }
 
 export async function publishDigest(
@@ -167,8 +189,8 @@ async function main() {
   if (process.env.DIGEST_VERIFY_ONLY === 'true') {
     const handoff = decodeHandoff(await readHandoff(client));
     if (typeof handoff.issue_date !== 'string') fail('handoff_date_mismatch');
-    const { format } = parseHandoff(JSON.stringify(handoff), handoff.issue_date);
-    process.stdout.write('Anchor handoff read and validated: ' + format + '\n');
+    const { format } = parseHandoff(JSON.stringify(handoff), process.env.DIGEST_ISSUE_DATE || handoff.issue_date);
+    process.stdout.write('Anchor handoff read; envelope checked: ' + format + '\n');
     return;
   }
   const created = timestamp(process.env.DIGEST_RUN_CREATED_AT);

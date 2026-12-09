@@ -18,14 +18,14 @@ Editor access. Exact old-content replacement; fail closed on malformed archive,
 scan failure or concurrent edit. Verify stored bytes; no mutation on zero
 additions. No LLM. Archive cap: 2 MB; split/migrate deliberately before limit.
 
-
 ## CoCzyDziennik publisher
 
 `publish-digest.ts`: [workflow](../../.github/workflows/coczydziennik-anchor-publish.yml),
 Tue/Thu/Sat 01:37 Europe/Warsaw. Upstream: external Mistral scheduled task
 Mon/Wed/Fri 21:37, not a repo workflow. Manual dispatch: optional issue date;
 default previous Warsaw day relative to original run creation, including reruns.
-`verify_only`: read and validate current handoff without publishing.
+`verify_only`: read access + envelope checks, not full magazine schema or API validation.
+Checks an explicit issue date if supplied; otherwise checks the current handoff.
 
 Read existing `CoCzyDziennik/handoff.json` (bot Viewer access).
 Contract: version 1, status ready, issue_date, completed_at (ISO timestamp),

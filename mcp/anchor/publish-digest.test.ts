@@ -92,6 +92,18 @@ test('accept all Anchor read result shapes; reject truncation', async () => {
     assert.deepEqual(JSON.parse(read), JSON.parse(raw()));
   }
   await assert.rejects(readHandoff({ call: async () => ({ content: raw(), truncated: true }) }), /handoff_truncated/);
+  const first = ['{', ...Array(1999).fill(' ')].join('\n');
+  // Preserve page boundaries; JSON whitespace is insignificant.
+  const second = raw().slice(1);
+  let page = 0;
+  const joined = await readHandoff({ call: async (_name, args) => {
+    assert.equal(args.max_lines, 2000);
+    assert.equal(args.start_line, page === 0 ? 1 : 2001);
+    return page++ === 0
+      ? { content: first, truncated: true }
+      : { content: second, truncated: false };
+  } });
+  assert.deepEqual(JSON.parse(joined), JSON.parse(raw()));
 });
 
 test('large valid envelope uses compact markdown request', async () => {

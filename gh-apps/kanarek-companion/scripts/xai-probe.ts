@@ -1,5 +1,6 @@
 import { GROK_PAID_MODEL, GROK_REVIEW_SCHEMA } from '../../core/xai-review.ts';
 import { grokRejectionDiagnostic } from '../src/companion/xai-review-diagnostics.ts';
+import { grokUsage } from '../src/companion/xai-review-context.ts';
 
 type Stage = 'models' | 'text' | 'json' | 'review';
 type Json = Record<string, unknown>;
@@ -82,22 +83,6 @@ function responseState(payload: Json) {
   };
 }
 
-function nonnegative(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
-}
-
-function usageSummary(payload: Json) {
-  const usage = record(payload.usage);
-  return {
-    inputTokens: nonnegative(usage.input_tokens),
-    cachedTokens: nonnegative(record(usage.input_tokens_details).cached_tokens),
-    outputTokens: nonnegative(usage.output_tokens),
-    reasoningTokens: nonnegative(record(usage.output_tokens_details).reasoning_tokens),
-    costInUsdTicks: nonnegative(usage.cost_in_usd_ticks),
-    serverTools: nonnegative(usage.num_server_side_tools_used),
-  };
-}
-
 // Exactly one request per invocation. No production PR context or retries.
 export async function runXaiProbe(stage: Stage, apiKey: string | undefined, fetcher: typeof fetch = fetch) {
   const key = apiKey?.trim();
@@ -112,7 +97,7 @@ export async function runXaiProbe(stage: Stage, apiKey: string | undefined, fetc
     });
     if (!response.ok) return { stage, ok: false, rejection: await grokRejectionDiagnostic(response) };
     const payload = record(await response.json());
-    const usage = usageSummary(payload);
+    const usage = grokUsage(payload.usage);
     const ok = checkAnswer(stage, payload) && (stage === 'models' || usage.serverTools === 0);
     return { stage, ok, status: response.status, ...responseState(payload), usage };
   } catch {

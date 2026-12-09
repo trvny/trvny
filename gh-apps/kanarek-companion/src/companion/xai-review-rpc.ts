@@ -130,15 +130,15 @@ export async function requestGrokReview(
   try {
     data = objectValue(await upstream.json());
   } catch {
-    return error(502, 'xai_invalid_response');
+    return { ...error(502, 'xai_invalid_response'), billed: true };
   }
   const usage = grokUsage(data.usage);
-  const completed = data.status === 'completed' && Array.isArray(data.output);
-  console.info(JSON.stringify({
-    kanarekXaiReview: completed ? 'completed' : 'incomplete_usage',
-    model: request.model, requestedOutput: request.max_output_tokens, ...usage,
+  const model = typeof data.model === 'string' ? data.model : request.model;
+  const logUsage = (event: string) => console.info(JSON.stringify({
+    kanarekXaiReview: event, model, requestedOutput: request.max_output_tokens, ...usage,
   }));
   if (data.status !== 'completed' || !Array.isArray(data.output)) {
+    logUsage('incomplete_usage');
     return { ...error(502, 'xai_incomplete'), billed: true };
   }
   const text = data.output.flatMap((entry) => {
@@ -146,12 +146,16 @@ export async function requestGrokReview(
     return Array.isArray(content) ? content : [];
   }).map(objectValue).filter((part) => part.type === 'output_text' &&
     typeof part.text === 'string').map((part) => part.text as string).join('\n');
-  if (!text.trim()) return error(502, 'xai_empty_response');
+  if (!text.trim()) {
+    logUsage('empty_response_usage');
+    return { ...error(502, 'xai_empty_response'), billed: true };
+  }
+  logUsage('completed');
   return {
     status: 200,
     payload: {
       object: 'chat.completion',
-      model: typeof data.model === 'string' ? data.model : request.model,
+      model,
       choices: [{ index: 0, message: { role: 'assistant', content: text },
         finish_reason: 'stop' }],
       usage: {

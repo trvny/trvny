@@ -40,7 +40,7 @@ test("Feedseek uses bounded item API and incremental slides with lazy images", (
 
 function homeRuntime() {
   const script = [...home.matchAll(/<script\b([^>]*\bdata-astro-rerun(?:="")?[^>]*)>([\s\S]*?)<\/script>/g)]
-    .find(match => match[2].includes("const clock") && match[2].includes("tvFetchJson"));
+    .find(match => match[2].includes("const clock") && match[2].includes("const COND"));
   assert.ok(script);
   assert.doesNotMatch(script[1], /\btype\s*=/i, "home runtime must be a classic executable script");
   return new Script(script[2]);
@@ -49,26 +49,23 @@ function homeRuntime() {
 test("home inline script remains executable and parseable", () => {
   assert.doesNotThrow(homeRuntime);
   assert.doesNotMatch(home, /const CH = \[/);
-  assert.match(home, /\/tv\/api\/status/);
-  assert.match(home, /querySelectorAll\("#tvchips \.chip\[id\^='c-'\]"\)/);
+  assert.doesNotMatch(home, /\/tv\/api\/(?:status|channels)/);
+  assert.doesNotMatch(home, /id="tv(?:chips|big|count)"/);
+  assert.match(home, /class="panel tv" href="\/tv\/"/);
 });
 
 for (const fails of [false, true]) {
   test(`home cancels requests and ignores late ${fails ? "errors" : "results"}`, async () => {
     const clock = { isConnected: true };
-    const big = {};
-    const count = {};
     const requests = new Map();
     const weather = {};
     let staleQueries = 0;
-    let staleUpdates = 0;
     let idle, beforeSwap;
     const document = {
       getElementById(id) {
         if (!clock.isConnected) staleQueries++;
-        return { clk: clock, tvbig: big, tvcount: count }[id] ?? weather;
+        return { clk: clock }[id] ?? weather;
       },
-      querySelectorAll: () => [{ id: "c-tvp1", classList: { add() { staleUpdates++; } } }],
       addEventListener(name, callback) {
         if (name === "astro:before-swap") beforeSwap = callback;
       },
@@ -78,18 +75,14 @@ for (const fails of [false, true]) {
       window: { requestIdleCallback(callback) { idle = callback; } },
       fetch: (path, { signal }) => new Promise(resolve => requests.set(path, { resolve, signal })),
     });
-    assert.equal(requests.size, 2);
+    assert.deepEqual([...requests.keys()], ["/weather"]);
     beforeSwap();
     for (const { signal } of requests.values()) assert.equal(signal.aborted, true);
     clock.isConnected = false;
     await idle();
     requests.get("/weather").resolve({ ok: !fails, json: async () => ({}) });
-    requests.get("/tv/api/status").resolve({ ok: !fails, json: async () => ({ channels: [{ slug: "tvp1", manifest: "fresh" }] }) });
     await setImmediate();
     assert.equal(staleQueries, 0);
-    assert.equal(staleUpdates, 0);
-    assert.equal(big.textContent, undefined);
-    assert.equal(count.textContent, undefined);
   });
 }
 
@@ -97,7 +90,7 @@ test("Weather is the default mobile feature and auto-rotation resumes after inte
   assert.ok(home.indexOf('class="panel wx"') < home.indexOf('class="panel tv"'));
   assert.match(home, /@media \(min-width:641px\)\{\.feature-rail>\.panel\.tv\{order:-1\}/);
   assert.match(home, /data-slide="0" aria-label="Weather" aria-pressed="true"/);
-  assert.match(home, /data-slide="1" aria-label="TV status" aria-pressed="false"/);
+  assert.match(home, /data-slide="1" aria-label="TVP IPTV" aria-pressed="false"/);
   assert.ok(home.indexOf('id="radio"') > home.indexOf('id="featureDots"'));
 
   const events = {};

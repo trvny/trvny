@@ -94,9 +94,9 @@ Worker bundle. TV route implementation: `worker/tv-api.js`; shared router reuses
 it. `TVPI_SERVICE` binds the backend to `tvpi`. Stream bytes never pass through the hub.
 `/weather` delegates to `worker/weather-api.js`; `WEATHER_SERVICE` binds the
 backend to `weather`.
-Home weather and TV catalog: one private `/__hub/home-data` request.
-Home publications, TV and weather share one server-side HTML rewrite;
-all sources load in parallel.
+Home weather: one private `/__hub/home-data` request.
+Home publications and weather share one server-side HTML rewrite;
+both sources load in parallel. TVPI stays a static link; no home status probe.
 No public route for internal data. Local readers retained for upstream fallback.
 Reactor: private `/__hub/reactor?view=home|latest|feed`; one shared normalizer,
 fixed limits and ordering, stable IDs. `REACTOR_SERVICE` on the Worker.

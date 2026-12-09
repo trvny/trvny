@@ -1,6 +1,5 @@
 import { serviceFetch, WEATHER_STATE_URL } from '../functions/_shared/service-fetch.js';
 import { loadPrivateJson } from '../functions/_shared/hub-backend.js';
-import { tvCatalog } from './tv-api.js';
 
 export const HOME_DATA_PATH = '/__hub/home-data';
 
@@ -32,22 +31,8 @@ async function getWeather(context) {
   }
 }
 
-// Catalog membership does not prove playback availability.
-async function getChannels(context) {
-  try {
-    const { channels } = await tvCatalog(context);
-    return channels.map(ch => ({
-      ...ch, no: ch.number, tag: ch.slug.toUpperCase(), status: null,
-    }));
-  } catch {
-    return [];
-  }
-}
-
-
 export async function readHomeData(context) {
-  const [channels, weatherState] = await Promise.all([getChannels(context), getWeather(context)]);
-  return { channels, weatherState };
+  return { weatherState: await getWeather(context) };
 }
 
 export async function homeDataResponse(context) {
@@ -59,8 +44,8 @@ export function loadHomeData(context, timeoutMs = 5500) {
   return loadPrivateJson(context, {
     path: HOME_DATA_PATH,
     local: readHomeData,
-    valid: data => Array.isArray(data?.channels) && Object.hasOwn(data, 'weatherState'),
-    empty: { channels: [], weatherState: null },
+    valid: data => data != null && Object.hasOwn(data, 'weatherState'),
+    empty: { weatherState: null },
     timeoutMs,
   });
 }

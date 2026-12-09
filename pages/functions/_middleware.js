@@ -65,22 +65,6 @@ function aqiClass(value) {
   return ["bad", String(Math.round(aqi))];
 }
 
-function channelClass(status) {
-  if (status === true) return "on";
-  if (status === false) return "off";
-  return "";
-}
-
-function renderHubChips(channels) {
-  return channels
-    .map(
-      (channel) =>
-        `<span class="chip ${channelClass(channel.status)}" id="c-${channel.slug}">` +
-        `<span class="d">${channel.no}</span>${escapeHtml(channel.tag)}</span>`,
-    )
-    .join("");
-}
-
 function renderWeather(state) {
   if (!state) return null;
 
@@ -398,9 +382,9 @@ ${renderDigestMagazine(issue.magazine, "sections")}
     || ["/about", "/about/", "/about/index.html"].includes(url.pathname);
   const pageLanguage = page === "grass-mud-horse" && url.searchParams.get("lang") === "pl"
     ? "pl" : (isEnglishPage ? "en" : "pl");
-  const [assetResponse, { channels, weatherState }, publications] = await Promise.all([
+  const [assetResponse, { weatherState }, publications] = await Promise.all([
     context.next(),
-    page === "home" ? loadHomeData(context) : { channels: [], weatherState: null },
+    page === "home" ? loadHomeData(context) : { weatherState: null },
     page === "home" ? loadHomePublications(context) : "",
   ]);
 
@@ -410,18 +394,11 @@ ${renderDigestMagazine(issue.magazine, "sections")}
     return withPreviewNoindex(response, url.hostname);
   }
 
-  const online = channels.filter((channel) => channel.status === true).length;
-  const known = channels.some((channel) => channel.status !== null);
-  const countText = known ? `${online}/${channels.length}` : `—/${channels.length || "?"}`;
-
   // Astro renders the shared shell for home, texts, Lab and digests at build time.
   let transformed = assetResponse;
   if (page === "home") {
     let rewriter = new globalThis.HTMLRewriter()
-      .on(".fastext", { element: element => element.before(publications, { html: true }) })
-      .on("#tvchips", new SetText(renderHubChips(channels), true))
-      .on("#tvbig", new SetText(countText))
-      .on("#tvcount", new SetText(`${countText} MANIFESTY`));
+      .on(".fastext", { element: element => element.before(publications, { html: true }) });
 
     const weather = renderWeather(weatherState);
     if (weather) {

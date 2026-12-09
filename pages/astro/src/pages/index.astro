@@ -48,7 +48,6 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png">
 <link rel="mask-icon" href="/favicon.svg" color="#46e0e0">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preconnect" href="https://tvpi.travny.workers.dev" crossorigin>
 <link rel="preconnect" href="https://trvny.github.io" crossorigin>
 <link rel="dns-prefetch" href="https://weather.bartek.lol">
 <link rel="dns-prefetch" href="https://streambench.bartek.lol">
@@ -138,15 +137,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   .tv .phead{color:var(--c)} .wx .phead{color:var(--y)} .fd .phead{color:var(--g)}
   .phead .en{color:var(--dim); font-size:18px; margin-left:auto; letter-spacing:.02em}
   a.phead:hover .en{color:var(--w)}
-  .tvbig{display:flex; align-items:baseline; gap:12px; margin:2px 0 10px}
-  .tvbig .n{font-family:"Silkscreen"; font-size:40px; color:var(--c); text-shadow:0 0 12px}
-  .tvbig .lbl{font-size:22px; color:var(--w); letter-spacing:.06em}
-  .chips{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
-  .chip{font-size:18px; letter-spacing:.02em; padding:4px 6px; background:#070b12; min-width:0;
-    border-left:3px solid var(--faint); color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .chip.on{border-color:var(--g); color:var(--w)} .chip.off{border-color:var(--r); color:var(--r)}
-  .chip .d{font-family:"Silkscreen"; font-size:10px; color:var(--dim); margin-right:5px}
-  .chip.on .d{color:var(--c)}
+  .tv-intro{font-size:24px;color:var(--w);margin:2px 0 10px}
   .wxrow{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
   .wxtemp{font-family:"Silkscreen"; font-size:40px; color:var(--y); text-shadow:0 0 12px}
   .wxcond{font-size:24px; color:var(--w); letter-spacing:.04em}
@@ -217,7 +208,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   @media (min-width:1200px){
     .crt{max-width:1320px}
     .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-    .chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+
     .panel.fd{grid-column:span 2}
     .fastext{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
@@ -233,7 +224,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     .feature-rail>.panel{flex:0 0 94%}
     .rail-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 1px}
     .grid>.panel.fd{margin-top:12px}
-    .chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+
     .fastext{grid-template-columns:repeat(2,minmax(0,1fr))}
     .feedlist .ttl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .feedlist .ago{font-size:15px}
@@ -276,9 +267,8 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
       <div class="wxplace">Kościelec (Chrzanów) · mediana źródeł</div>
       <span class="go">OTWÓRZ ›</span>
     </a>    <a class="panel tv" href="/tv/">
-      <div class="phead"><span class="blk">P101</span> TVP ✕ IPTV <span class="en" id="tvcount">—/? MANIFESTY</span></div>
-      <div class="tvbig"><span class="n" id="tvbig">—/?</span><span class="lbl">CACHE</span></div>
-      <div class="chips" id="tvchips"><span class="chip">Catalog loading</span></div>
+      <div class="phead"><span class="blk">P101</span> TVP ✕ IPTV</div>
+      <div class="tv-intro">Kanały TVP · playlisty M3U</div>
       <span class="go">OTWÓRZ ›</span>
     </a>
 
@@ -288,7 +278,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
       <span class="rail-hint">SWIPE ↔</span>
       <div class="rail-dots" role="group" aria-label="Choose a live panel">
         <button type="button" data-slide="0" aria-label="Weather" aria-pressed="true">200</button>
-        <button type="button" data-slide="1" aria-label="TV status" aria-pressed="false">101</button>
+        <button type="button" data-slide="1" aria-label="TVP IPTV" aria-pressed="false">101</button>
       </div>
       <button class="rail-pause" lang="en" type="button" data-rail-toggle aria-label="Pause automatic rotation" hidden>Pause</button>
     </div>
@@ -341,51 +331,6 @@ const pad = n => String(n).padStart(2,"0");
   clock.textContent =
     `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   setTimeout(tick, 1000);
-})();
-// Home chips come from TVPI's canonical catalog via Pages middleware.
-async function tvFetchJson(path) {
-  const controller = new AbortController();
-  pending.add(controller);
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(path, { cache: "no-store", signal: controller.signal });
-    if (!response.ok) throw new Error("TVPI metadata unavailable");
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
-    pending.delete(controller);
-  }
-}
-(async () => {
-  const chips = [...document.querySelectorAll("#tvchips .chip[id^='c-']")]
-    .map(el => ({ slug: el.id.slice(2), el }))
-    .filter(ch => /^[a-z0-9-]{1,32}$/.test(ch.slug));
-  const big = document.getElementById("tvbig");
-  const count = document.getElementById("tvcount");
-  if (!chips.length) {
-    big.textContent = "—/?";
-    count.textContent = "TVPI NIEDOSTĘPNE";
-    return;
-  }
-  try {
-    const state = await tvFetchJson("/tv/api/status");
-    if (!clock.isConnected) return;
-    const statuses = new Map((Array.isArray(state.channels) ? state.channels : [])
-      .map(ch => [ch.slug, ch.manifest]));
-    let fresh = 0;
-    for (const { slug, el } of chips) {
-      if (statuses.get(slug) === "fresh") {
-        el.classList.add("on");
-        fresh++;
-      }
-    }
-    big.textContent = fresh + "/" + chips.length;
-    count.textContent = fresh + "/" + chips.length + " ŚWIEŻYCH MANIFESTÓW";
-  } catch {
-    if (!clock.isConnected) return;
-    big.textContent = "—/" + chips.length;
-    count.textContent = "STATUS NIEZNANY";
-  }
 })();
 const COND = {
   clear:["S\u0142onecznie","\u2600"], clouds:["Pochmurno","\u2601"], fewclouds:["Ma\u0142o chmur","\u26c5"],

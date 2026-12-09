@@ -44,6 +44,27 @@ void test('legacy front matter converts to API JSON without fabricated media', f
   assert.throws(function () { return parseHandoff(raw({ edition_markdown: legacy.replace('draft: false', 'draft: true') }), date, now); }, /draft_not_publishable/);
 });
 
+void test('Mistral inline magazine converts to v2 and preserves known car facts', function () {
+  const values = ['2025', '11 290 km', 'Hybryda plug-in, 217 KM', 'Skrzynia automatyczna'];
+  const carMagazine = { sections: [{ kind: 'cars', title: 'Cars', cards: [{ title: 'Car', facts: values }] }] };
+  const front = '---\ntitle: "CoCzyDziennik"\ndescription: "Summary"\ndate: "' + date +
+    '"\ndraft: false\nmagazine: ' + JSON.stringify(carMagazine) + '\n---\nText';
+  const parsed = parseHandoff(raw({ edition_markdown: front }), date, now);
+  assert.deepEqual(parsed, {
+    format: 'v2',
+    payload: { ...meta, markdown: 'Text', magazine: { sections: [{ kind: 'cars', title: 'Cars', cards: [{
+      title: 'Car', facts: [
+        { label: 'Rok', value: values[0] }, { label: 'Przebieg', value: values[1] },
+        { label: 'Napęd / moc', value: values[2] }, { label: 'Skrzynia / zasięg', value: values[3] },
+      ],
+    }] }] } },
+  });
+  const unrelated = front.replace(JSON.stringify(carMagazine), JSON.stringify({ sections: [{ kind: 'news', title: 'News', cards: [{ title: 'Card', facts: values }] }] }));
+  assert.deepEqual(parseHandoff(raw({ edition_markdown: unrelated }), date, now).payload.magazine,
+    { sections: [{ kind: 'news', title: 'News', cards: [{ title: 'Card', facts: values }] }] });
+  assert.throws(function () { return parseHandoff(raw({ edition_markdown: front.replace(JSON.stringify(carMagazine), '[]') }), date, now); }, /handoff_invalid/);
+});
+
 void test('reject stale, incomplete, mismatched and future handoffs', function () {
   for (const [changes, code] of [
     [{ status: 'draft' }, 'handoff_not_ready'],

@@ -31,9 +31,11 @@ Read existing `CoCzyDziennik/handoff.json` (bot Viewer access).
 Contract: version 1, status ready, issue_date, completed_at (ISO timestamp),
 edition_markdown. Expected date must match handoff and edition. Prefer
 [coczydziennik-v2](https://bartek.lol/przeglad/llms.txt) envelope with rich media.
-Legacy v1 or existing scalar front matter converted to API JSON (compact
-Markdown envelope if needed); warning, no
-invented media. Stale/draft/malformed content rejected. No LLM.
+Legacy v1 or scalar front matter converted to API JSON (compact Markdown
+envelope if needed). Inline JSON magazine in front matter accepted as v2.
+Known Mistral car tuple (year, km, power, automatic gearbox) mapped to labeled
+facts; values preserved, other lists left for API validation. No invented media.
+Stale/draft/malformed content rejected. No LLM.
 
 Existing `ANCHOR_BOT_KEY` and `DIGEST_PUBLISH_TOKEN` Actions secrets.
 Direct owner publish; verify receipt and public permalink. API deduplicates

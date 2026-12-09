@@ -54,17 +54,21 @@ function decodeHandoff(raw: string): JsonObject {
   return fail('handoff_invalid');
 }
 
-// Legacy Anchor front matter: strict scalar subset. No YAML execution or inference.
+// Anchor front matter: scalar fields and one inline JSON magazine. No YAML execution.
 function legacyMetadata(text: string): JsonObject {
   const metadata: JsonObject = {};
   const seen = new Set<string>();
   for (const line of text.split('\n')) {
-    const field = /^(title|description|date|draft):\s*(.+)$/.exec(line);
+    const field = /^(title|description|date|draft|magazine):\s*(.+)$/.exec(line);
     if (!field || seen.has(field[1])) fail('frontmatter_invalid');
     const [, name, raw] = field;
     seen.add(name);
     if (name === 'draft') {
       if (raw !== 'false') fail('draft_not_publishable');
+      continue;
+    }
+    if (name === 'magazine') {
+      metadata.magazine = decodeHandoff(raw);
       continue;
     }
     let value: unknown = raw;
@@ -111,15 +115,42 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
     if (!front) return fail('envelope_invalid');
     metadata = legacyMetadata(front[1]);
     markdown = front[2];
-    format = 'frontmatter';
+    format = Object.hasOwn(metadata, 'magazine') ? 'v2' : 'frontmatter';
   }
   if (Object.keys(metadata).some(key => !['date', 'title', 'description', 'magazine'].includes(key))) fail('metadata_invalid');
   if (metadata.date !== expected) fail('edition_date_mismatch');
   if (!validMetadataText(metadata.title, 160) || !validMetadataText(metadata.description, 500)) fail('metadata_invalid');
   if (!markdown.trim() || Buffer.byteLength(markdown) > 102_400) fail('markdown_invalid');
+  if (isObject(metadata.magazine)) metadata.magazine = normalizeMagazine(metadata.magazine);
   const payload = { ...metadata, markdown };
   if (Buffer.byteLength(requestBody(payload).body) > 131_072) fail('payload_too_large');
   return { payload, format };
+}
+
+// Known Mistral car tuple. Preserve values; never infer arbitrary fact lists.
+function legacyCarFacts(facts: unknown): JsonObject[] | undefined {
+  if (!Array.isArray(facts) || facts.length !== 4) return undefined;
+  const [year, mileage, power, gearbox] = facts;
+  if (typeof year !== 'string' || !/^\d{4}$/.test(year) ||
+    typeof mileage !== 'string' || !mileage.endsWith(' km') ||
+    typeof power !== 'string' || !power.includes(' KM') ||
+    typeof gearbox !== 'string' || !gearbox.toLowerCase().includes('automatycz')) return undefined;
+  return [
+    { label: 'Rok', value: year }, { label: 'Przebieg', value: mileage },
+    { label: 'Napęd / moc', value: power }, { label: 'Skrzynia / zasięg', value: gearbox },
+  ];
+}
+
+function normalizeMagazine(magazine: JsonObject): JsonObject {
+  if (!Array.isArray(magazine.sections)) return magazine;
+  return { ...magazine, sections: magazine.sections.map(function (section) {
+    if (!isObject(section) || section.kind !== 'cars' || !Array.isArray(section.cards)) return section;
+    return { ...section, cards: section.cards.map(function (card) {
+      if (!isObject(card)) return card;
+      const facts = legacyCarFacts(card.facts);
+      return facts ? { ...card, facts } : card;
+    }) };
+  }) };
 }
 
 function validMetadataText(value: unknown, limit: number): boolean {

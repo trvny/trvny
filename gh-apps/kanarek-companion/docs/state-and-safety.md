@@ -44,9 +44,14 @@ existing comment; no branch update or paid quip. Live thread badge retains its
 historical fallback on incomplete evidence. Budget stop is logged and not
 alarm-retried indefinitely; subsequent events may retry. Mutation exhaustion
 may leave partial writes; paid receipts stay recoverable. Reconcile reactions
-on the next refresh even if the comment is unchanged. Large-PR resumable
-evidence remains follow-up work. Log `kanarek_companion_requests` with
-counts by request kind, never URLs, bodies or credentials.
+on the next refresh even if the comment is unchanged. For >1,000 changed
+files, scan at most 8 pages per invocation, checkpoint in the existing
+per-PR object, resume via its alarm. Only file fingerprints and area labels
+persist (10min validity, head/base/count match); no raw patches or tokens.
+Fresh CI/reviews/comments and head/base recheck before mutation. Reject
+incomplete evidence and GitHub's >3,000-file limit. Oversized mutable lists
+remain fail-closed. Log `kanarek_companion_requests` with counts by request
+kind, never URLs, bodies or credentials.
 
 ## Review job invariants
 

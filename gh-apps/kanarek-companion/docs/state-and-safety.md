@@ -33,10 +33,11 @@ other.
 
 ## Companion request budget
 
-Ordinary refresh: 30 external fetches for evidence, 44 total including
-GitHub writes and direct AI fallback. Shared counter across parallel lists;
-redirects fail rather than consume uncounted hops. Internal service bindings
-and KV have separate platform limits. GPTomek control mailbox exempt.
+Ordinary refresh: 30 wrapped external fetches for evidence, 44 wrapped fetches
+including GitHub writes and direct AI fallback. Shared counter across parallel
+lists; redirects fail rather than consume uncounted hops. Internal service
+bindings and KV calls are not counted here; they still consume platform
+subrequests under the applicable internal limit. GPTomek control mailbox exempt.
 
 Incomplete required pagination or changed-file count mismatch -> keep
 existing comment; no branch update or paid quip. Live thread badge retains its

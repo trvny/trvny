@@ -29,6 +29,12 @@ const PASS = new Set(['neutral', 'skipped', 'success']);
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 const MERGEABILITY_RETRY_DELAYS_MS = [400, 800, 1_600] as const;
+const CHECK_STATES = new Set(['queued', 'in_progress', 'completed', 'requested', 'waiting', 'pending']);
+const COMMIT_STATES = new Set(['error', 'failure', 'pending', 'success']);
+
+function lastPage(count: number, link: string | null): boolean {
+  return link !== null ? !/rel="next"/u.test(link) : count < PAGE_SIZE;
+}
 
 export function repoParts(repository: string): [string, string] {
   const parts = repository.split('/');
@@ -46,13 +52,13 @@ async function paginateArray<T>(
   const output: T[] = [];
   const separator = path.includes('?') ? '&' : '?';
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const data = await client.json<unknown>(
+    const { data, link } = await client.jsonPage<unknown>(
       `${path}${separator}per_page=${PAGE_SIZE}&page=${page}`,
       operation,
     );
-    if (!Array.isArray(data)) throw new Error(`${operation}_invalid_response`);
+    if (!Array.isArray(data)) throw new CompanionEvidenceIncomplete(operation);
     output.push(...(data as T[]));
-    if (data.length < PAGE_SIZE) return output;
+    if (lastPage(data.length, link)) return output;
   }
   throw new CompanionEvidenceIncomplete(operation);
 }
@@ -99,14 +105,17 @@ async function checkRuns(
   const [owner, repo] = repoParts(repository);
   const output: CheckRun[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const response = await client.json<{ check_runs?: unknown }>(
+    const { data: response, link } = await client.jsonPage<{ check_runs?: unknown } | null>(
       `/repos/${owner}/${repo}/commits/${sha}/check-runs?filter=latest&per_page=${PAGE_SIZE}&page=${page}`,
       'list_check_runs',
     );
-    if (!Array.isArray(response.check_runs)) throw new CompanionEvidenceIncomplete('list_check_runs');
+    if (!Array.isArray(response?.check_runs) || !response.check_runs.every(item =>
+      item && typeof item === 'object' && typeof item.status === 'string' && CHECK_STATES.has(item.status) &&
+      (item.conclusion == null || typeof item.conclusion === 'string')
+    )) throw new CompanionEvidenceIncomplete('list_check_runs');
     const values = response.check_runs as CheckRun[];
     output.push(...values);
-    if (values.length < PAGE_SIZE) return output;
+    if (lastPage(values.length, link)) return output;
   }
   throw new CompanionEvidenceIncomplete('list_check_runs');
 }
@@ -119,14 +128,16 @@ async function commitStatuses(
   const [owner, repo] = repoParts(repository);
   const output: CommitStatus[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const response = await client.json<{ statuses?: unknown }>(
+    const { data: response, link } = await client.jsonPage<{ statuses?: unknown } | null>(
       `/repos/${owner}/${repo}/commits/${sha}/status?per_page=${PAGE_SIZE}&page=${page}`,
       'list_commit_statuses',
     );
-    if (!Array.isArray(response.statuses)) throw new CompanionEvidenceIncomplete('list_commit_statuses');
+    if (!Array.isArray(response?.statuses) || !response.statuses.every(item =>
+      item && typeof item === 'object' && typeof item.state === 'string' && COMMIT_STATES.has(item.state)
+    )) throw new CompanionEvidenceIncomplete('list_commit_statuses');
     const values = response.statuses as CommitStatus[];
     output.push(...values);
-    if (values.length < PAGE_SIZE) return output;
+    if (lastPage(values.length, link)) return output;
   }
   throw new CompanionEvidenceIncomplete('list_commit_statuses');
 }

@@ -48,8 +48,10 @@ on the next refresh even if the comment is unchanged. For >1,000 changed
 files, scan at most 8 pages per invocation, checkpoint in the existing
 per-PR object, resume via its alarm (5s; max 12 yields). Ordinary refresh
 failures have a separate 6-attempt limit and a 30s recovery wake, armed
-before evidence collection on alarm and immediate review-completion paths. Only file fingerprints and area labels
-persist (10min validity, head/base/count match); no raw patches or tokens.
+before evidence collection on alarm and immediate review-completion paths.
+After exhaustion, a delivery absent from the last attempted batch gets a fresh
+budget; duplicate deliveries do not renew it. Only file fingerprints and area
+labels persist (10min validity, head/base/count match); no raw patches or tokens.
 Bind checkpoints to PR update timestamp. Recheck head/base/count and timestamp
 before saving each batch. 15s timeout per scan request. The live
 GitHub files endpoint cannot guarantee a SHA-pinned snapshot. Fresh

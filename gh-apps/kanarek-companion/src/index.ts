@@ -60,6 +60,9 @@ const COMMENT_WINDOW_MS = 10 * 60 * 1_000;
 const REVIEW_THREAD_WINDOW_MS = 15 * 1_000;
 const FILE_SCAN_RESUME_MS = 5 * 1_000;
 const FILE_SCAN_KEY = 'companion-file-scan-v1';
+const FILE_SCAN_ATTEMPTS_KEY = 'companion-file-scan-attempts';
+const FILE_SCAN_MAX_ATTEMPTS = 12;
+const FILE_SCAN_RETRY_MS = 30 * 1_000;
 const PENDING_TARGET_KEY = 'pending-target';
 const PENDING_DELIVERIES_KEY = 'pending-deliveries';
 const PROCESSED_DELIVERIES_KEY = 'processed-deliveries';
@@ -991,12 +994,15 @@ export class CommentProbeLock {
       ? ((await this.state.storage.get<string[]>(PENDING_DELIVERIES_KEY)) ?? [])
       : [];
 
+    const deliveries = [...new Set([target.delivery, ...pendingDeliveries])];
+    const retryable = target.sourceEvent === 'review_job' &&
+      !isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber);
     try {
-      const payload = await this.performRefresh(target, [
-        target.delivery,
-        ...pendingDeliveries,
-      ]);
-      if (pendingTarget && !payload.queued) {
+      // A standalone review completion has no alarm retry until it is queued.
+      // Persist its wake before fetching any evidence.
+      if (retryable) await this.scheduleFileContinuation(target, deliveries, FILE_SCAN_RETRY_MS);
+      const payload = await this.performRefresh(target, deliveries);
+      if ((pendingTarget || retryable) && !payload.queued) {
         await this.state.storage.delete([
           PENDING_TARGET_KEY,
           PENDING_DELIVERIES_KEY,
@@ -1071,8 +1077,10 @@ export class CommentProbeLock {
     });
   }
 
-  private async scheduleFileContinuation(target: CompanionTarget, deliveries: string[]): Promise<void> {
-    const deadline = Date.now() + FILE_SCAN_RESUME_MS;
+  private async scheduleFileContinuation(
+    target: CompanionTarget, deliveries: string[], delay = FILE_SCAN_RESUME_MS,
+  ): Promise<void> {
+    const deadline = Date.now() + delay;
     const alarm = await this.state.storage.getAlarm();
     const entries = {
       [PENDING_TARGET_KEY]: target,
@@ -1098,16 +1106,29 @@ export class CommentProbeLock {
       return { ok: true, duplicate: true };
     }
 
-    const result =
-      target.sourceEvent === 'issues'
+    const ordinary = target.sourceEvent !== 'issues' && target.sourceEvent !== 'gptomek_comment' &&
+      !isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber);
+    const attempts = ordinary ? (await this.state.storage.get<number>(FILE_SCAN_ATTEMPTS_KEY) ?? 0) : 0;
+    let result: CompanionResult;
+    if (ordinary && attempts >= FILE_SCAN_MAX_ATTEMPTS) {
+      console.warn(JSON.stringify({
+        companion: 'file_scan_retry_exhausted', attempts,
+        repository: target.repository, pullRequestNumber: target.pullRequestNumber,
+      }));
+      result = { changed: false, commentId: null, quipSource: 'preset', state: 'file-evidence-retry-exhausted' };
+    } else {
+      if (ordinary) await this.state.storage.put(FILE_SCAN_ATTEMPTS_KEY, attempts + 1);
+      result = target.sourceEvent === 'issues'
         ? await handleGptomekIssueControl(target, this.env)
         : target.sourceEvent === 'gptomek_comment'
           ? await handleGptomekCommentControl(target, this.env)
           : await this.refresh(target);
+    }
     if (result.state === 'file-evidence-pending') {
       await this.scheduleFileContinuation(target, deliveries);
       return { ok: true, duplicate: false, queued: true, result };
     }
+    if (ordinary) await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, FILE_SCAN_KEY]);
     await this.state.storage.put(
       PROCESSED_DELIVERIES_KEY,
       [

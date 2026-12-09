@@ -362,7 +362,8 @@ test('file evidence continuation keeps deliveries pending across alarm restarts'
   assert.equal(refreshes, 1);
   assert.equal(values.has('processed-deliveries'), false);
   assert.deepEqual(values.get('pending-deliveries'), ['review', 'ci']);
-  assert.ok(alarm! <= Date.now() + 5_000);
+  assert.notEqual(alarm, null);
+  assert.ok(alarm! > Date.now() && alarm! <= Date.now() + 5_000);
   await send('thread', 'pull_request_review_thread');
   alarm = null;
   await lock().alarm();
@@ -376,6 +377,51 @@ test('file evidence continuation keeps deliveries pending across alarm restarts'
   assert.equal(values.has('pending-target'), false);
   assert.equal(values.has('pending-deliveries'), false);
   assert.deepEqual(values.get('processed-deliveries'), ['thread', 'review', 'ci']);
+});
+
+test('standalone review refresh failure retains a wake and retry target', async () => {
+  const values = new Map<string, unknown>();
+  let alarm: number | null = null;
+  let refreshes = 0;
+  const storage = {
+    get: async (key: string) => values.get(key),
+    put: async (entries: Record<string, unknown> | string, value?: unknown) => {
+      if (typeof entries === 'string') values.set(entries, value);
+      else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
+    },
+    delete: async (keys: string[] | string) => { for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key); },
+    getAlarm: async () => alarm,
+    setAlarm: async (at: number) => { alarm = at; },
+    deleteAlarm: async () => { alarm = null; },
+  };
+  class TestLock extends CommentProbeLock {
+    protected override async refresh() {
+      refreshes += 1;
+      if (refreshes === 1) throw new Error('HTTP 502');
+      return { changed: false, commentId: null, quipSource: 'preset' as const, state: 'file-evidence-pending' };
+    }
+  }
+  const lock = () => new TestLock({ storage } as unknown as DurableObjectState, env);
+  const response = await lock().fetch(new Request('https://internal/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ delivery: 'review', sourceEvent: 'review_job', installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
+  }));
+  assert.equal(response.status, 502);
+  assert.notEqual(alarm, null);
+  assert.ok(alarm! > Date.now());
+  assert.deepEqual(values.get('pending-deliveries'), ['review']);
+  assert.equal(values.has('processed-deliveries'), false);
+  // A branch that keeps changing cannot extend the attempt cap.
+  for (let i = 0; i < 12; i += 1) {
+    alarm = null;
+    await lock().alarm();
+  }
+  assert.equal(refreshes, 12);
+  assert.equal(alarm, null);
+  assert.equal(values.has('pending-target'), false);
+  assert.equal(values.has('companion-file-scan-attempts'), false);
+  assert.equal(values.has('companion-file-scan-v1'), false);
+  assert.deepEqual(values.get('processed-deliveries'), ['review']);
 });
 
 test('coalesces normal companion activity into ten-minute refresh windows', () => {

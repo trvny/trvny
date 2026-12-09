@@ -279,6 +279,7 @@ test('review-thread bursts share an expedited, non-sliding companion alarm', asy
     delete: async (keys: string[]) => { for (const key of keys) values.delete(key); },
     getAlarm: async () => alarm,
     setAlarm: async (at: number) => { alarm = at; alarmWrites += 1; },
+    deleteAlarm: async () => { alarm = null; },
   };
   let refreshes = 0;
   class TestLock extends CommentProbeLock {
@@ -356,6 +357,7 @@ test('file evidence continuation keeps deliveries pending across alarm restarts'
     body: JSON.stringify({ delivery, sourceEvent, installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
   }));
   await send('ci', 'check_run');
+  const started = Date.now();
   const first = await send('review', 'review_job');
   assert.equal(first.status, 200);
   assert.equal((await first.json() as { queued: boolean }).queued, true);
@@ -363,7 +365,7 @@ test('file evidence continuation keeps deliveries pending across alarm restarts'
   assert.equal(values.has('processed-deliveries'), false);
   assert.deepEqual(values.get('pending-deliveries'), ['review', 'ci']);
   assert.notEqual(alarm, null);
-  assert.ok(alarm! > Date.now() && alarm! <= Date.now() + 5_000);
+  assert.ok(alarm! >= started + 5_000 && alarm! <= Date.now() + 5_000);
   await send('thread', 'pull_request_review_thread');
   alarm = null;
   await lock().alarm();
@@ -402,26 +404,81 @@ test('standalone review refresh failure retains a wake and retry target', async 
     }
   }
   const lock = () => new TestLock({ storage } as unknown as DurableObjectState, env);
-  const response = await lock().fetch(new Request('https://internal/refresh', {
+  const send = (delivery: string) => lock().fetch(new Request('https://internal/refresh', {
     method: 'POST',
-    body: JSON.stringify({ delivery: 'review', sourceEvent: 'review_job', installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
+    body: JSON.stringify({ delivery, sourceEvent: 'review_job', installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
   }));
+  const started = Date.now();
+  const response = await send('review');
   assert.equal(response.status, 502);
   assert.notEqual(alarm, null);
-  assert.ok(alarm! > Date.now());
+  assert.ok(alarm! >= started + 30_000 && alarm! <= Date.now() + 30_000);
   assert.deepEqual(values.get('pending-deliveries'), ['review']);
   assert.equal(values.has('processed-deliveries'), false);
   // A branch that keeps changing cannot extend the attempt cap.
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 13; i += 1) {
     alarm = null;
     await lock().alarm();
   }
-  assert.equal(refreshes, 12);
+  assert.equal(refreshes, 13);
   assert.equal(alarm, null);
   assert.equal(values.has('pending-target'), false);
   assert.equal(values.has('companion-file-scan-attempts'), false);
   assert.equal(values.has('companion-file-scan-v1'), false);
   assert.deepEqual(values.get('processed-deliveries'), ['review']);
+  assert.equal(values.has('companion-refresh-attempts'), false);
+});
+
+test('ordinary refresh retries have their own bounded counter and new deliveries recover', async () => {
+  const values = new Map<string, unknown>();
+  let alarm: number | null = null;
+  let refreshes = 0;
+  let failing = true;
+  const storage = {
+    get: async (key: string) => values.get(key),
+    put: async (entries: Record<string, unknown> | string, value?: unknown) => {
+      if (typeof entries === 'string') values.set(entries, value);
+      else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
+    },
+    delete: async (keys: string[] | string) => { for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key); },
+    getAlarm: async () => alarm,
+    setAlarm: async (at: number) => { alarm = at; },
+    deleteAlarm: async () => { alarm = null; },
+  };
+  class TestLock extends CommentProbeLock {
+    protected override async refresh() {
+      refreshes += 1;
+      if (failing) throw new Error('HTTP 502');
+      return { changed: true, commentId: 1, quipSource: 'preset' as const, state: 'ready' };
+    }
+  }
+  const lock = () => new TestLock({ storage } as unknown as DurableObjectState, env);
+  const send = (delivery: string) => lock().fetch(new Request('https://internal/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ delivery, sourceEvent: 'check_run', installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
+  }));
+  await send('ci');
+  for (let i = 0; i < 6; i += 1) {
+    alarm = null;
+    await lock().alarm();
+    assert.notEqual(alarm, null);
+    assert.equal(values.has('companion-file-scan-attempts'), false);
+    assert.equal(values.get('companion-refresh-attempts'), i + 1);
+    assert.equal(values.has('processed-deliveries'), false);
+  }
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 6);
+  assert.equal(alarm, null);
+  assert.equal(values.has('pending-target'), false);
+  assert.equal(values.has('companion-refresh-attempts'), false);
+  failing = false;
+  await send('next-ci');
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 7);
+  assert.equal(alarm, null);
+  assert.deepEqual(values.get('processed-deliveries'), ['next-ci', 'ci']);
 });
 
 test('coalesces normal companion activity into ten-minute refresh windows', () => {

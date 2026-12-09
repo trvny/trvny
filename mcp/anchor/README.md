@@ -17,3 +17,25 @@ footer text, URL and normalized-text dedupe. Existing anthology only. Bot needs
 Editor access. Exact old-content replacement; fail closed on malformed archive,
 scan failure or concurrent edit. Verify stored bytes; no mutation on zero
 additions. No LLM. Archive cap: 2 MB; split/migrate deliberately before limit.
+
+
+## CoCzyDziennik publisher
+
+`publish-digest.ts`: [workflow](../../.github/workflows/coczydziennik-anchor-publish.yml),
+Tue/Thu/Sat 01:37 Europe/Warsaw. Upstream: external Mistral scheduled task
+Mon/Wed/Fri 21:37, not a repo workflow. Manual dispatch: optional issue date;
+default previous Warsaw day relative to original run creation, including reruns.
+`verify_only`: read and validate current handoff without publishing.
+
+Read existing `CoCzyDziennik/handoff.json` (bot Viewer access).
+Contract: version 1, status ready, issue_date, completed_at (ISO timestamp),
+edition_markdown. Expected date must match handoff and edition. Prefer
+[coczydziennik-v2](https://bartek.lol/przeglad/llms.txt) envelope with rich media.
+Legacy v1 or existing scalar front matter converted to API JSON (compact
+Markdown envelope if needed); warning, no
+invented media. Stale/draft/malformed content rejected. No LLM.
+
+Existing `ANCHOR_BOT_KEY` and `DIGEST_PUBLISH_TOKEN` Actions secrets.
+Direct owner publish; verify receipt and public permalink. API deduplicates
+identical content; date conflicts fail without overwrite. No Anchor writes,
+no credential or content logs. Retry failed run manually once handoff ready.

@@ -327,6 +327,57 @@ test('review-thread bursts share an expedited, non-sliding companion alarm', asy
   assert.equal(refreshes, 1);
 });
 
+test('file evidence continuation keeps deliveries pending across alarm restarts', async () => {
+  const values = new Map<string, unknown>();
+  let alarm: number | null = null;
+  let refreshes = 0;
+  const storage = {
+    get: async (key: string) => values.get(key),
+    put: async (entries: Record<string, unknown> | string, value?: unknown) => {
+      if (typeof entries === 'string') values.set(entries, value);
+      else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
+    },
+    delete: async (keys: string[] | string) => { for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key); },
+    getAlarm: async () => alarm,
+    setAlarm: async (at: number) => { alarm = at; },
+    deleteAlarm: async () => { alarm = null; },
+  };
+  class TestLock extends CommentProbeLock {
+    protected override async refresh() {
+      refreshes += 1;
+      return refreshes < 3
+        ? { changed: false, commentId: null, quipSource: 'preset' as const, state: 'file-evidence-pending' }
+        : { changed: true, commentId: 1, quipSource: 'preset' as const, state: 'ready' };
+    }
+  }
+  const lock = () => new TestLock({ storage } as unknown as DurableObjectState, env);
+  const send = async (delivery: string, sourceEvent: string) => lock().fetch(new Request('https://internal/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ delivery, sourceEvent, installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
+  }));
+  await send('ci', 'check_run');
+  const first = await send('review', 'review_job');
+  assert.equal(first.status, 200);
+  assert.equal((await first.json() as { queued: boolean }).queued, true);
+  assert.equal(refreshes, 1);
+  assert.equal(values.has('processed-deliveries'), false);
+  assert.deepEqual(values.get('pending-deliveries'), ['review', 'ci']);
+  assert.ok(alarm! <= Date.now() + 5_000);
+  await send('thread', 'pull_request_review_thread');
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 2);
+  assert.equal(values.has('processed-deliveries'), false);
+  assert.deepEqual(values.get('pending-deliveries'), ['thread', 'review', 'ci']);
+  assert.notEqual(alarm, null);
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 3);
+  assert.equal(values.has('pending-target'), false);
+  assert.equal(values.has('pending-deliveries'), false);
+  assert.deepEqual(values.get('processed-deliveries'), ['thread', 'review', 'ci']);
+});
+
 test('coalesces normal companion activity into ten-minute refresh windows', () => {
   const target = {
     delivery: 'delivery-123',

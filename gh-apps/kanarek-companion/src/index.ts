@@ -25,6 +25,7 @@ import {
 import { GPTOMEK_CONTROL_REPOSITORY, isGptomekFallbackPullRequest } from './gptomek/gptomek-control.ts';
 import { GPTOMEK_WEBHOOK_PATH, gptomekWebhookTarget, type GptomekWebhookEnv } from './gptomek/gptomek-webhook.ts';
 import { hasAiProvider } from './companion/quip.ts';
+import type { FileScanState } from './companion/companion-file-scan.ts';
 import { json } from './json-response.ts';
 import { repositoryListAllows } from './tools/common.ts';
 export { repositoryListAllows } from './tools/common.ts';
@@ -57,6 +58,8 @@ const MAX_BODY_BYTES = 1_048_576;
 const GPTOMEK_WAKE_PATH = '/gptomek/wake';
 const COMMENT_WINDOW_MS = 10 * 60 * 1_000;
 const REVIEW_THREAD_WINDOW_MS = 15 * 1_000;
+const FILE_SCAN_RESUME_MS = 5 * 1_000;
+const FILE_SCAN_KEY = 'companion-file-scan-v1';
 const PENDING_TARGET_KEY = 'pending-target';
 const PENDING_DELIVERIES_KEY = 'pending-deliveries';
 const PROCESSED_DELIVERIES_KEY = 'processed-deliveries';
@@ -993,7 +996,7 @@ export class CommentProbeLock {
         target.delivery,
         ...pendingDeliveries,
       ]);
-      if (pendingTarget) {
+      if (pendingTarget && !payload.queued) {
         await this.state.storage.delete([
           PENDING_TARGET_KEY,
           PENDING_DELIVERIES_KEY,
@@ -1022,10 +1025,12 @@ export class CommentProbeLock {
 
     try {
       const payload = await this.performRefresh(target, deliveries);
-      await this.state.storage.delete([
-        PENDING_TARGET_KEY,
-        PENDING_DELIVERIES_KEY,
-      ]);
+      if (!payload.queued) {
+        await this.state.storage.delete([
+          PENDING_TARGET_KEY,
+          PENDING_DELIVERIES_KEY,
+        ]);
+      }
       console.log(
         JSON.stringify({
           companion: {
@@ -1034,6 +1039,7 @@ export class CommentProbeLock {
             commentId: payload.result?.commentId ?? null,
             deliveryCount: deliveries.length,
             duplicate: payload.duplicate ?? false,
+            queued: payload.queued ?? false,
             quipSource: payload.result?.quipSource ?? null,
             state: payload.result?.state ?? null,
           },
@@ -1058,7 +1064,25 @@ export class CommentProbeLock {
   }
 
   protected refresh(target: CompanionTarget): Promise<CompanionResult> {
-    return refreshCompanion(target, this.env);
+    return refreshCompanion(target, this.env, undefined, {
+      load: () => this.state.storage.get<FileScanState>(FILE_SCAN_KEY),
+      save: (state) => this.state.storage.put(FILE_SCAN_KEY, state),
+      clear: async () => { await this.state.storage.delete(FILE_SCAN_KEY); },
+    });
+  }
+
+  private async scheduleFileContinuation(target: CompanionTarget, deliveries: string[]): Promise<void> {
+    const deadline = Date.now() + FILE_SCAN_RESUME_MS;
+    const alarm = await this.state.storage.getAlarm();
+    const entries = {
+      [PENDING_TARGET_KEY]: target,
+      [PENDING_DELIVERIES_KEY]: deliveries.slice(0, 64),
+    };
+    if (alarm === null || deadline < alarm) {
+      await Promise.all([this.state.storage.setAlarm(deadline), this.state.storage.put(entries)]);
+    } else {
+      await this.state.storage.put(entries);
+    }
   }
 
   private async performRefresh(
@@ -1080,6 +1104,10 @@ export class CommentProbeLock {
         : target.sourceEvent === 'gptomek_comment'
           ? await handleGptomekCommentControl(target, this.env)
           : await this.refresh(target);
+    if (result.state === 'file-evidence-pending') {
+      await this.scheduleFileContinuation(target, deliveries);
+      return { ok: true, duplicate: false, queued: true, result };
+    }
     await this.state.storage.put(
       PROCESSED_DELIVERIES_KEY,
       [

@@ -37,12 +37,25 @@ jobs:
         with:
           node-version: 24
       - name: Resolve original run date
+        if: ${{ !inputs.issue_date && !inputs.verify_only }}
         id: run-date
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          created_at=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
-          echo "created_at=$created_at" >> "$GITHUB_OUTPUT"
+          node --input-type=module - <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const id = process.env.GITHUB_RUN_ID;
+          if (!/^\d+$/.test(id)) throw Error('Invalid run ID');
+          const response = await fetch('https://api.github.com/repos/trvny/trvny/actions/runs/' + id, {
+            headers: { authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json' },
+            redirect: 'error', signal: AbortSignal.timeout(15000)
+          });
+          if (!response.ok) throw Error('Run metadata unavailable');
+          const { created_at } = await response.json();
+          const date = new Date(created_at);
+          if (!Number.isFinite(date.getTime())) throw Error('Invalid run timestamp');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'created_at=' + date.toISOString() + '\n');
+          JS
       - name: Publish ready handoff
         run: node mcp/anchor/publish-digest.ts
         env:

@@ -28,7 +28,7 @@ const issues = [
   { id: '../bad', title: 'Invalid', description: 'Bad slug', date: '2026-11-02T00:00:00.000Z' },
 ];
 const textsPage = await readFile(new URL('../astro/dist/teksty/index.html', import.meta.url), 'utf8');
-const homeTargets = ['tvchips', 'tvbig', 'tvcount', 'wxtemp', 'wxcond', 'wxmeta', 'wxwarn']
+const homeTargets = ['wxtemp', 'wxcond', 'wxmeta', 'wxwarn']
   .map(id => `<div id="${id}"></div>`).join('');
 const homePage = `<html><head></head><body>${homeTargets}<nav class="fastext"></nav></body></html>`;
 
@@ -36,7 +36,7 @@ function context(path = '/') {
   const ctx = {
     request: new Request(`https://bartek.lol${path}`),
     env: { HUB_BACKEND: { fetch: request => new URL(request.url).pathname === "/__hub/home-data"
-      ? Response.json({ channels: [], weatherState: null }) : new Response(null, { status: 404 }) }, ASSETS: { fetch: (url) => {
+      ? Response.json({ weatherState: null }) : new Response(null, { status: 404 }) }, ASSETS: { fetch: (url) => {
       if (url instanceof Request) return Promise.resolve(new Response(path === '/teksty/' ? textsPage : homePage, { headers: { 'content-type': 'text/html' } }));
       if (new URL(url).pathname === '/przeglad/index.json') return Promise.resolve(Response.json(issues));
       if (new URL(url).pathname === '/teksty/posts.json') return Promise.resolve(Response.json(posts));
@@ -295,7 +295,7 @@ test('Teksty owns its native Astro layout and stylesheet', async () => {
   assert.match(`${textsPage}${styles.join('\n')}`, /\.digest-card\s*\.meta\s*\{/);
 });
 
-test('home aliases use one rewrite for publications, TV and weather', async t => {
+test('home aliases use one rewrite for publications and weather', async t => {
   const selectors = [];
   class CountingRewriter extends FakeRewriter {
     transform(response) {
@@ -312,7 +312,6 @@ test('home aliases use one rewrite for publications, TV and weather', async t =>
     const backend = ctx.env.HUB_BACKEND;
     ctx.env.HUB_BACKEND = { fetch: request => new URL(request.url).pathname === "/__hub/home-data"
       ? Response.json({
-        channels: [{ slug: 'tvp1', no: 1, tag: 'TVP1', status: true }, { slug: 'tvp2', no: 2, tag: 'TVP2', status: false }],
         weatherState: {
           ensemble: { tempC: { median: 7 }, condition: 'clear' },
           warnings: [{ event: 'Test alert' }],
@@ -324,10 +323,6 @@ test('home aliases use one rewrite for publications, TV and weather', async t =>
     assert.match(html, /P500 · TEKSTY/);
     assert.match(html, /News &amp; &lt;more&gt;/);
     assert.match(html, /lang="en">Older text/);
-    assert.match(html, /class="chip on" id="c-tvp1"/);
-    assert.match(html, /class="chip off" id="c-tvp2"/);
-    assert.match(html, /id="tvbig">1\/2</);
-    assert.match(html, /id="tvcount">1\/2 MANIFESTY</);
     assert.match(html, /id="wxtemp">7°</);
     assert.match(html, /id="wxcond">☀ Słonecznie</);
     assert.match(html, /id="wxmeta">odczuwalna/);
@@ -337,8 +332,7 @@ test('home aliases use one rewrite for publications, TV and weather', async t =>
   assert.equal(selectors.length, 2);
   for (const pass of selectors) {
     assert.ok(pass.includes('.fastext'));
-    assert.ok(pass.includes('#tvchips'));
-    assert.ok(pass.includes('#tvcount'));
+    for (const id of ['#tvchips', '#tvbig', '#tvcount']) assert.ok(!pass.includes(id));
     assert.ok(pass.includes('#wxtemp'));
   }
 });

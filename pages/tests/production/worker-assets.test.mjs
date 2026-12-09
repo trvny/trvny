@@ -99,6 +99,7 @@ test('compiled router serves the Astro home through one combined rewrite', async
   }
   assert.equal(passes.length, 2);
   for (const selectors of passes) {
-    for (const required of ['.fastext', '#tvchips', '#wxtemp']) assert.ok(selectors.includes(required), required);
+    for (const required of ['.fastext', '#wxtemp']) assert.ok(selectors.includes(required), required);
+    for (const id of ['#tvchips', '#tvbig', '#tvcount']) assert.ok(!selectors.includes(id));
   }
 });

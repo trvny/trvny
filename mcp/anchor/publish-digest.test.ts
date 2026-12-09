@@ -63,6 +63,7 @@ void test('Mistral inline magazine converts to v2 and preserves known car facts'
   assert.deepEqual(parseHandoff(raw({ edition_markdown: unrelated }), date, now).payload.magazine,
     { sections: [{ kind: 'news', title: 'News', cards: [{ title: 'Card', facts: values }] }] });
   for (const ambiguous of [
+    values.slice(0, 3),
     ['2025', 'Zasięg 500 km', values[2], values[3]],
     ['2025', values[1], values[2], 'Automatyczne światła'],
     ['2025', values[1], 'Przegląd co 100 KM', values[3]],

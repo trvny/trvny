@@ -46,12 +46,12 @@ export function expectedIssueDate(now = new Date()): string {
   return new Date(Date.parse(localDate(now) + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
 }
 
-function decodeHandoff(raw: string): JsonObject {
+function decodeHandoff(raw: string, errorCode = 'handoff_invalid'): JsonObject {
   try {
     const value: unknown = JSON.parse(raw);
     if (isObject(value)) return value;
   } catch { /* malformed or incomplete handoff */ }
-  return fail('handoff_invalid');
+  return fail(errorCode);
 }
 
 // Anchor front matter: scalar fields and one inline JSON magazine. No YAML execution.
@@ -68,7 +68,7 @@ function legacyMetadata(text: string): JsonObject {
       continue;
     }
     if (name === 'magazine') {
-      metadata.magazine = decodeHandoff(raw);
+      metadata.magazine = decodeHandoff(raw, 'magazine_invalid');
       continue;
     }
     let value: unknown = raw;
@@ -127,14 +127,33 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
   return { payload, format };
 }
 
+function numericDistance(value: string): boolean {
+  return value.endsWith(' km') && /^\d{1,9}$/.test(value.slice(0, -3).replaceAll(' ', ''));
+}
+
+function explicitPower(value: string): boolean {
+  if (!value.endsWith(' KM')) return false;
+  const last = value.slice(0, -3).lastIndexOf(' ');
+  const drive = value.slice(0, last).replace(/,$/, '');
+  const power = value.slice(last + 1, -3);
+  return ['Hybryda plug-in', 'Hybryda', 'Benzyna', 'Diesel', 'Elektryczny'].includes(drive) &&
+    /^\d{1,4}$/.test(power);
+}
+
+function explicitGearbox(value: string): boolean {
+  if (['Skrzynia automatyczna', 'DSG automatyczna', 'e-CVT automatyczna', 'Automatyczna'].includes(value)) return true;
+  const prefix = 'Automatyczna (1-biegowa), zasięg ok. ';
+  return value.startsWith(prefix) && numericDistance(value.slice(prefix.length));
+}
+
 // Known Mistral car tuple. Preserve values; never infer arbitrary fact lists.
 function legacyCarFacts(facts: unknown): JsonObject[] | undefined {
   if (!Array.isArray(facts) || facts.length !== 4) return undefined;
   const [year, mileage, power, gearbox] = facts;
   if (typeof year !== 'string' || !/^\d{4}$/.test(year) ||
-    typeof mileage !== 'string' || !mileage.endsWith(' km') ||
-    typeof power !== 'string' || !power.includes(' KM') ||
-    typeof gearbox !== 'string' || !gearbox.toLowerCase().includes('automatycz')) return undefined;
+    typeof mileage !== 'string' || !numericDistance(mileage) ||
+    typeof power !== 'string' || !explicitPower(power) ||
+    typeof gearbox !== 'string' || !explicitGearbox(gearbox)) return undefined;
   return [
     { label: 'Rok', value: year }, { label: 'Przebieg', value: mileage },
     { label: 'Napęd / moc', value: power }, { label: 'Skrzynia / zasięg', value: gearbox },

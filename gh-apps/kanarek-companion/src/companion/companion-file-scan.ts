@@ -11,6 +11,7 @@ const PAGES_PER_STEP = 8;
 // GitHub's PR files endpoint returns at most 3,000 files.
 const MAX_FILES = 3_000;
 const MAX_AGE_MS = 10 * 60 * 1_000;
+const REQUEST_TIMEOUT_MS = 15_000;
 const OP = 'list_pull_request_files';
 
 export interface FileScanState {
@@ -18,6 +19,7 @@ export interface FileScanState {
   head: string;
   base: string;
   expected: number;
+  updatedAt: string | null;
   expiresAt: number;
   nextPage: number;
   fingerprints: string[];
@@ -32,12 +34,13 @@ export interface FileScanStore {
 
 export function sameFileEvidence(left: PullRequest, right: PullRequest): boolean {
   return left.head.sha === right.head.sha && left.base.sha === right.base.sha &&
-    left.changed_files === right.changed_files;
+    Number.isInteger(left.changed_files) && left.changed_files >= 0 &&
+    left.changed_files === right.changed_files && left.updated_at === right.updated_at;
 }
 
 function matches(state: FileScanState, pr: PullRequest, now: number): boolean {
   return state.version === 1 && state.head === pr.head.sha && state.base === pr.base.sha &&
-    state.expected === pr.changed_files && state.expiresAt > now;
+    state.expected === pr.changed_files && state.updatedAt === (pr.updated_at ?? null) && state.expiresAt > now;
 }
 
 // Only diff summaries cross invocations, guarded by head/base/count. Mutable
@@ -58,7 +61,7 @@ export async function scanFileAreas(
   if (!state || !matches(state, pr, now)) {
     state = {
       version: 1, head: pr.head.sha, base: pr.base.sha, expected,
-      expiresAt: now + MAX_AGE_MS, nextPage: 1, fingerprints: [], areas: [],
+      updatedAt: pr.updated_at ?? null, expiresAt: now + MAX_AGE_MS, nextPage: 1, fingerprints: [], areas: [],
     };
   }
   if (state.fingerprints.length === expected) return state.areas;
@@ -69,7 +72,7 @@ export async function scanFileAreas(
   for (let step = 0; step < PAGES_PER_STEP; step += 1, page += 1) {
     const { data, link } = await client.jsonPage<unknown>(
       `/repos/${owner}/${repo}/pulls/${pr.number}/files?per_page=${PAGE_SIZE}&page=${page}`,
-      OP,
+      OP, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
     );
     if (!Array.isArray(data) || !data.length || data.length > PAGE_SIZE ||
         !data.every(item => item && typeof item.filename === 'string' && item.filename.length > 0)) {
@@ -100,8 +103,9 @@ export async function scanFileAreas(
   // revision or PR update timestamp changed while the pages were read.
   const current = await client.json<PullRequest>(
     `/repos/${owner}/${repo}/pulls/${pr.number}`, 'get_pull_request',
+    { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
   );
-  if (!sameFileEvidence(pr, current) || pr.updated_at !== current.updated_at) {
+  if (!sameFileEvidence(pr, current)) {
     await store.clear();
     return null;
   }

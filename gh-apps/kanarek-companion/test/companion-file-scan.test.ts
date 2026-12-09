@@ -23,9 +23,11 @@ function fixture(expected: number) {
   let failAt = 0;
   let duplicate = false;
   let current = { ...pr, changed_files: expected };
+  let afterPage: ((page: number) => void) | undefined;
   const client = {
     json: async <T>() => current as T,
-    jsonPage: async <T>(path: string) => {
+    jsonPage: async <T>(path: string, _operation: string, init?: RequestInit) => {
+      assert.ok(init?.signal);
       const page = Number(new URL('https://example.test' + path).searchParams.get('page'));
       pages.push(page);
       if (page === failAt) throw new Error('HTTP 502');
@@ -33,13 +35,14 @@ function fixture(expected: number) {
       const data = Array.from({ length: count }, (_, i) => ({
         filename: (page < 10 ? 'src/' : 'docs/') + (duplicate ? 0 : (page - 1) * 100 + i) + '.txt',
       }));
+      afterPage?.(page);
       return {
         data: data as T,
         link: page < Math.ceil(expected / 100) ? '<https://example.test/next>; rel="next"' : null,
       };
     },
   };
-  return { client, pages, fail: (page: number) => { failAt = page; }, duplicates: () => { duplicate = true; }, revision: (value: PullRequest) => { current = value; } };
+  return { client, pages, fail: (page: number) => { failAt = page; }, duplicates: () => { duplicate = true; }, revision: (value: PullRequest) => { current = value; }, onPage: (hook?: (page: number) => void) => { afterPage = hook; } };
 }
 
 test('2,500 files resume in bounded batches; retry preserves the prior checkpoint', async () => {
@@ -94,13 +97,28 @@ test('revision changes during a batch discard all checkpointed evidence', async 
   const f = fixture(pr.changed_files);
   await scanFileAreas(f.client, 'trvny/test', pr, store);
   assert.equal((await store.load())?.nextPage, 9);
-  f.revision({ ...pr, head: { sha: 'd'.repeat(40) } });
-  assert.equal(await scanFileAreas(f.client, 'trvny/test', pr, store), null);
-  assert.equal(await store.load(), undefined);
-  f.revision({ ...pr, updated_at: '2026-12-09T14:00:00Z' });
+  f.onPage(page => { if (page === 9) f.revision({ ...pr, head: { sha: 'd'.repeat(40) } }); });
   assert.equal(await scanFileAreas(f.client, 'trvny/test', pr, store), null);
   assert.equal(await store.load(), undefined);
   f.revision(pr);
+  f.onPage(page => { if (page === 1) f.revision({ ...pr, updated_at: '2026-12-09T14:00:00Z' }); });
+  assert.equal(await scanFileAreas(f.client, 'trvny/test', pr, store), null);
+  assert.equal(await store.load(), undefined);
+  f.onPage();
+  f.revision(pr);
   await scanFileAreas(f.client, 'trvny/test', pr, store);
   assert.equal((await store.load())?.nextPage, 9);
+});
+
+
+test('updated timestamp changes between invocations invalidate checkpoint', async () => {
+  const store = memoryStore();
+  const f = fixture(pr.changed_files);
+  await scanFileAreas(f.client, 'trvny/test', pr, store);
+  const updated = { ...pr, updated_at: '2026-12-09T14:00:00Z' };
+  f.revision(updated);
+  await scanFileAreas(f.client, 'trvny/test', updated, store);
+  assert.equal(f.pages[8], 1);
+  assert.equal((await store.load())?.updatedAt, updated.updated_at);
+  assert.equal(sameFileEvidence(pr, { ...pr, changed_files: undefined as unknown as number }), false);
 });

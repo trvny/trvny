@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agenticReviewTarget, runGrokAgentSession, requestAgenticGrokReview } from '../src/companion/xai-review-agent.ts';
-import { GROK_SESSION_OUTPUT_TOKENS, GROK_TOOL_OUTPUT_TOKENS, GROK_OUTPUT_TOKENS, GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput, DiffCoverage } from '../src/companion/xai-review-context.ts';
+import { GROK_REQUEST_BYTES, GROK_SESSION_BYTES, GROK_TOOL_BYTES, fitToolPage, fitTextPage, jsonBytes, completePatch, compactToolOutput, DiffCoverage } from '../src/companion/xai-review-context.ts';
 
 const sha = 'a'.repeat(40);
 const scope = { messages: [{ role: 'system', content: 'Review' }, {
@@ -96,12 +96,12 @@ test('paid Grok caps tool iterations and forces a final answer', async () => {
   'test-key', Date.now() + 30_000, [{ path: 'src/a.ts' }]);
 
   assert.equal(result.status, 200);
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 6);
   assert.equal(toolsCalled, 1);
   const reserved = requests.map((body) => Number(body.max_output_tokens));
-  assert.ok(reserved.slice(0, -1).every((limit) => limit === GROK_TOOL_OUTPUT_TOKENS));
-  assert.equal(reserved.at(-1), GROK_OUTPUT_TOKENS);
-  assert.equal(reserved.reduce((sum, limit) => sum + limit, 0), GROK_SESSION_OUTPUT_TOKENS);
+  assert.ok(reserved.slice(0, -1).every((limit) => limit === 16_384));
+  assert.equal(reserved.at(-1), 32_768);
+  assert.equal(reserved.reduce((sum, limit) => sum + limit, 0), 114_688);
   const lastHistory = requests.at(-1)?.input as Array<{ type?: string; output?: string }>;
   assert.ok(lastHistory.some((entry) => entry.type === 'function_call_output' && entry.output?.includes('already_returned')));
   assert.equal(requests[0]?.tool_choice, 'required');
@@ -447,7 +447,7 @@ test('reported overrun consumes session budget before another request', async ()
     () => {
       calls++;
       return Promise.resolve(Response.json({ status: 'completed',
-        usage: { input_tokens: 100, output_tokens: 20_000 },
+        usage: { input_tokens: 100, output_tokens: 110_000 },
         output: [{ type: 'function_call', name: 'read_pr', call_id: 'c1', arguments: '{}' }],
       }));
     }, () => Promise.resolve({}), 'test-key', Date.now() + 30_000, []);

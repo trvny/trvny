@@ -3,9 +3,9 @@ export const GROK_REQUEST_BYTES = 64 * 1024;
 export const GROK_SESSION_BYTES = 192 * 1024;
 export const GROK_TOOL_BYTES = 12 * 1024;
 // Reserve requested output; reconcile any larger reported usage. Missing usage never releases budget.
-export const GROK_OUTPUT_TOKENS = 8192;
-export const GROK_TOOL_OUTPUT_TOKENS = 4096;
-export const GROK_SESSION_OUTPUT_TOKENS = 24576;
+export const GROK_OUTPUT_TOKENS = 32_768;
+export const GROK_TOOL_OUTPUT_TOKENS = 16_384;
+export const GROK_SESSION_OUTPUT_TOKENS = 114_688;
 
 export function grokOutputLimit(wanted: unknown): number {
   return typeof wanted === 'number' && Number.isFinite(wanted)

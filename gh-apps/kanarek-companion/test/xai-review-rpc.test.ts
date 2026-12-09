@@ -18,7 +18,7 @@ test('Grok RPC request uses bounded, structured, stateless Responses', () => {
   assert.equal(request.model, 'grok-4.7');
   assert.equal(request.store, false);
   assert.equal(request.prompt_cache_key, 'kanarek-paid-code-review-v1');
-  assert.equal(request.max_output_tokens, 8192);
+  assert.equal(request.max_output_tokens, 32_768);
   assert.deepEqual(request.reasoning, { effort: 'high' });
   assert.equal((request.text as { format: { type: string } }).format.type, 'json_schema');
   assert.equal(request.tools, undefined);
@@ -35,7 +35,7 @@ test('Grok RPC carries configured model, effort and paid output budget', () => {
   })!;
   assert.equal(configured.model, 'grok-4.6');
   assert.deepEqual(configured.reasoning, { effort: 'xhigh' });
-  assert.equal(configured.max_output_tokens, 8192);
+  assert.equal(configured.max_output_tokens, 32_768);
   assert.equal(grokReviewRequest({ ...review, max_tokens: 512 })?.max_output_tokens, 512);
   for (const invalid of ['512', NaN, Infinity, null, 0, -1, 1.5]) {
     assert.equal(grokReviewRequest({ ...review, max_tokens: invalid }), null);
@@ -348,4 +348,25 @@ test('Grok records reported usage on an incomplete response', async (context) =>
   assert.equal(log.outputTokens, 8192);
   assert.equal(log.reasoningTokens, 7000);
   assert.equal(log.costInUsdTicks, 1000);
+});
+
+test('unreadable successful Grok response cannot trigger paid fallback', async () => {
+  const result = await requestGrokReview(review, 'dummy', () =>
+    Promise.resolve(new Response('invalid json', { status: 200 })));
+  assert.equal(result.status, 502);
+  assert.equal(result.billed, true);
+});
+
+test('empty Grok response is billed and never logged as completed', async (context) => {
+  const info = context.mock.method(console, 'info', () => {});
+  const result = await requestGrokReview(review, 'dummy', () => Promise.resolve(Response.json({
+    status: 'completed', model: 'grok-4.7-actual', output: [],
+    usage: { input_tokens: 100, output_tokens: 200 },
+  })));
+  assert.equal(result.status, 502);
+  assert.equal(result.billed, true);
+  const log = JSON.parse(String(info.mock.calls[0]?.arguments[0]));
+  assert.equal(log.kanarekXaiReview, 'empty_response_usage');
+  assert.equal(log.model, 'grok-4.7-actual');
+  assert.equal(log.outputTokens, 200);
 });

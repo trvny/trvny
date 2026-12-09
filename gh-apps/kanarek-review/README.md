@@ -55,11 +55,13 @@ a fake or incompatible stream.
 Paid review requests get their initial output budget from
 `../kanarek-companion/wrangler.jsonc` via
 `KANAREK_WEBHOOK_REVIEW_PAID_MAX_OUTPUT_TOKENS` (currently `65536`,
-accepted 512–65536). Grok clamps each direct or terminal request to 8192
-output tokens, tool rounds to 4096, and the sum of requested output limits
-to 24576 per agent session (at most six submissions). Reserve the full
-terminal allowance before evidence calls; default: four evidence rounds
-plus final. Lower requested limits are preserved; malformed limits rejected.
+accepted 512–65536; invalid configuration uses its default). Grok clamps
+direct or terminal requests to 32768 output tokens, tool rounds to 16384,
+and the sum of requested output limits to 114688 per agent session.
+Reserve the full terminal allowance before evidence calls: up to five
+evidence rounds plus final, subject to input/deadline limits. Lower requested
+limits are preserved; malformed RPC request limits rejected. The larger
+review budget leaves room for reasoning and tool calls; quip settings unchanged.
 Larger reported output usage consumes additional budget. Missing usage never
 releases reservation. Record numeric usage, reasoning and reported cost even
 on incomplete responses. Provider-side limits and accounting are not a hard

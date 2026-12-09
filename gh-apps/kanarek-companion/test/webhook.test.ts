@@ -481,6 +481,58 @@ test('ordinary refresh retries have their own bounded counter and new deliveries
   assert.deepEqual(values.get('processed-deliveries'), ['next-ci', 'ci']);
 });
 
+test('new delivery after retry exhaustion gets a fresh attempt before cleanup', async () => {
+  const values = new Map<string, unknown>();
+  let alarm: number | null = null;
+  let refreshes = 0;
+  let failing = true;
+  const storage = {
+    get: async (key: string) => values.get(key),
+    put: async (entries: Record<string, unknown> | string, value?: unknown) => {
+      if (typeof entries === 'string') values.set(entries, value);
+      else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
+    },
+    delete: async (keys: string[] | string) => { for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key); },
+    getAlarm: async () => alarm,
+    setAlarm: async (at: number) => { alarm = at; },
+    deleteAlarm: async () => { alarm = null; },
+  };
+  class TestLock extends CommentProbeLock {
+    protected override async refresh() {
+      refreshes += 1;
+      if (failing) throw new Error('HTTP 502');
+      return { changed: true, commentId: 1, quipSource: 'preset' as const, state: 'ready' };
+    }
+  }
+  const lock = () => new TestLock({ storage } as unknown as DurableObjectState, env);
+  const send = (delivery: string, sourceEvent = 'check_run') => lock().fetch(new Request('https://internal/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ delivery, sourceEvent, installationId: 123, repository: 'trvny/trvny', pullRequestNumber: 289 }),
+  }));
+  await send('ci');
+  for (let i = 0; i < 6; i += 1) {
+    alarm = null;
+    await lock().alarm();
+  }
+  assert.equal(refreshes, 6);
+  assert.deepEqual(values.get('companion-attempted-deliveries'), ['ci']);
+  failing = false;
+  await send('new-ci');
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 7);
+  assert.equal(alarm, null);
+  assert.equal(values.has('companion-attempted-deliveries'), false);
+  assert.deepEqual(values.get('processed-deliveries'), ['new-ci', 'ci']);
+
+  // Immediate successful review completion must cancel its recovery wake.
+  const response = await send('review-complete', 'review_job');
+  assert.equal(response.status, 200);
+  assert.equal(refreshes, 8);
+  assert.equal(alarm, null);
+  assert.equal(values.has('pending-target'), false);
+});
+
 test('coalesces normal companion activity into ten-minute refresh windows', () => {
   const target = {
     delivery: 'delivery-123',

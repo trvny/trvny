@@ -1,4 +1,5 @@
 import { repoParts } from './companion-github.ts';
+import { CompanionRequestLimit } from './companion-budget.ts';
 import type { GitHubInstallationClient } from '../../../core/github-app.ts';
 
 export type CompanionReaction = 'eyes' | 'hooray' | 'rocket';
@@ -66,6 +67,7 @@ export async function syncReaction(
     }
     return stale.length > 0 || Boolean(desired && !hasDesired);
   } catch (error) {
+    if (error instanceof CompanionRequestLimit) throw error;
     console.warn(
       JSON.stringify({
         companionReaction: 'failed',

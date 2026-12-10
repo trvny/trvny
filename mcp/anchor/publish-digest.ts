@@ -100,21 +100,22 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
   }
   if (typeof handoff.edition_markdown !== 'string') fail('handoff_content_missing');
   const text = handoff.edition_markdown.replace(/\r\n?/g, '\n');
-  const envelope = /^coczydziennik-v([12])\n([^\n]+)\n---(?:\n([\s\S]*))?$/.exec(text);
+  const lines = text.split('\n');
   let metadata: JsonObject;
   let markdown: string;
   let format: 'v1' | 'v2' | 'frontmatter';
-  if (envelope) {
-    metadata = decodeHandoff(envelope[2]);
-    markdown = envelope[3] ?? '';
-    format = envelope[1] === '2' ? 'v2' : 'v1';
+  const header = lines[0];
+  if ((header === 'coczydziennik-v1' || header === 'coczydziennik-v2') && lines[1] && lines[2] === '---') {
+    metadata = decodeHandoff(lines[1]);
+    markdown = lines.slice(3).join('\n');
+    format = header === 'coczydziennik-v2' ? 'v2' : 'v1';
     if ((format === 'v2') !== Object.hasOwn(metadata, 'magazine')) fail('envelope_invalid');
     if (format === 'v2' && !isObject(metadata.magazine)) fail('envelope_invalid');
   } else {
-    const front = /^---\n([\s\S]+?)\n---(?:\n([\s\S]*))?$/.exec(text);
-    if (!front) return fail('envelope_invalid');
-    metadata = legacyMetadata(front[1]);
-    markdown = front[2] ?? '';
+    const end = lines.indexOf('---', 1);
+    if (header !== '---' || end < 2) return fail('envelope_invalid');
+    metadata = legacyMetadata(lines.slice(1, end).join('\n'));
+    markdown = lines.slice(end + 1).join('\n');
     format = Object.hasOwn(metadata, 'magazine') ? 'v2' : 'frontmatter';
   }
   if (Object.keys(metadata).some(key => !['date', 'title', 'description', 'magazine'].includes(key))) fail('metadata_invalid');

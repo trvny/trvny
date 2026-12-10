@@ -352,8 +352,8 @@
     execute(input = {}) {
       const envelope = input?.envelope;
       const encoder = new TextEncoder();
-      const parts = typeof envelope === "string" && /^coczydziennik-v([12])\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(envelope);
-      if (!parts || encoder.encode(envelope).length > 131072 || !parts[3].trim() || encoder.encode(parts[3]).length > 102400) {
+      const parts = typeof envelope === "string" && /^coczydziennik-v([12])\r?\n([^\r\n]+)\r?\n---(?:\r?\n([\s\S]*))?$/u.exec(envelope);
+      if (!parts || encoder.encode(envelope).length > 131072 || encoder.encode(parts[3] ?? "").length > 102400) {
         return { ok: false, error: "Invalid digest envelope." };
       }
       try {
@@ -362,6 +362,8 @@
           ? new Date(meta.date + "T00:00:00Z") : null;
         const rich = parts[1] === "2";
         const allowed = rich ? ["date", "title", "description", "magazine"] : ["date", "title", "description"];
+        const hasSections = rich && Array.isArray(meta?.magazine?.sections) && meta.magazine.sections.length > 0;
+        if (!(parts[3] ?? "").trim() && !hasSections) return { ok: false, error: "Invalid digest envelope." };
         if (!meta || Object.keys(meta).length !== allowed.length || Object.keys(meta).some(key => !allowed.includes(key))
           || (rich && (!meta.magazine || typeof meta.magazine !== "object" || Array.isArray(meta.magazine))) || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== meta.date
           || !["title", "description"].every((key, index) => typeof meta[key] === "string" && meta[key].trim()

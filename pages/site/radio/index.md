@@ -53,9 +53,8 @@ The public hub repository owns the radio frontend and API adapter, not the Googl
 Google Cloud project: `travny`. Identify the actual zone and instance from Google Cloud Console (Compute Engine > VM instances) or:
 
 ```sh
-gcloud config set project travny
-gcloud compute instances list --format='table(name,zone,status,machineType)'
-gcloud compute ssh VM_NAME --zone ZONE
+gcloud compute instances list --project=travny --format='table(name,zone,status,machineType)'
+gcloud compute ssh VM_NAME --project=travny --zone=ZONE
 ```
 
 Replace `VM_NAME` and `ZONE` with values returned by the listing. Confirm the login and environment before proceeding:
@@ -91,9 +90,9 @@ Example checks, run after choosing the correct directory:
 
 ```sh
 find MUSIC_DIR -type f -iname '*.mp3' -print0 | xargs -0 -r sha256sum
-ffprobe -v error -show_entries format=duration,bit_rate -of default=noprint_wrappers=1 TRACK.mp3
-curl -fsS https://radio.bartek.lol/api/now.json
-curl -fsSI https://radio.bartek.lol/radio.mp3
+ffprobe -v error -show_streams -show_format -of json TRACK.mp3
+curl -fsSL https://radio.bartek.lol/api/now.json
+curl -fsSIL --max-time 10 https://radio.bartek.lol/radio.mp3
 ```
 
 A HEAD response alone does not prove sustained streaming. Test audio playback in a real client.
@@ -120,7 +119,7 @@ sudo journalctl -u SERVICE_NAME --since '30 minutes ago' --no-pager
 df -h
 df -i
 free -h
-curl -fsS https://radio.bartek.lol/api/now.json
+curl -fsSL https://radio.bartek.lol/api/now.json
 curl -fsS 'https://bartek.lol/api/radio-station?station=travny'
 ```
 

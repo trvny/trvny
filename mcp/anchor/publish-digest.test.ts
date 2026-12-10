@@ -65,6 +65,8 @@ void test('Mistral inline magazine converts to v2 and preserves known car facts'
   for (const ambiguous of [
     values.slice(0, 3),
     ['2025', 'Zasięg 500 km', values[2], values[3]],
+    ['2025', '1 2 3 km', values[2], values[3]],
+    ['2025', '12 34 km', values[2], values[3]],
     ['2025', values[1], values[2], 'Automatyczne światła'],
     ['2025', values[1], 'Przegląd co 100 KM', values[3]],
   ]) {

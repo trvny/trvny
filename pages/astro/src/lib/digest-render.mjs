@@ -112,11 +112,20 @@ export function renderDigestMagazine(magazine, part) {
 // Machine-readable article fallback includes every editorial field, without player markup.
 const md = value => esc(value)
   .replace(/[\\[\]#*_~|!\x60]/gu, '\\$&').replace(/\r?\n/g, ' ');
-const mdProse = value => String(value ?? '').split(/\r\n?|\n/).map(line =>
-  md(line).replace(/^([ \t]*)(\d{1,9})([.)])(?=\s|$)/u, '$1$2\\$3')
-    .replace(/^([ \t]*)([-+=])(?=\s|$|[-+=])/u, '$1\\$2')
-    .replace(/^(?: {4}| {0,3}\t)/u, indent => indent.replace(/ /g, '&#32;').replace(/\t/g, '&#9;'))
-).join('\n');
+function encodeIndent(indent) {
+  return indent.replace(/ /g, '&#32;').replace(/\t/g, '&#9;');
+}
+
+function mdProse(value) {
+  const lines = String(value ?? '').replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+  const result = [];
+  for (const line of lines) {
+    result.push(md(line).replace(/^([ \t]*)(\d{1,9})([.)])(?=\s|$)/u, '$1$2\\$3')
+      .replace(/^([ \t]*)([-+=])(?=\s|$|[-+=])/u, '$1\\$2')
+      .replace(/^(?: {4}| {0,3}\t)/u, encodeIndent));
+  }
+  return result.join('\n');
+}
 const mdLink = (url, label) => (isHttpsUrl(url) || isDigestMediaUrl(url))
   ? `[${md(label)}](<${esc(url.replaceAll('<', '%3C').replaceAll('>', '%3E'))}>)` : md(label);
 const mdList = (items, fn) => (items ?? []).map(fn);
@@ -126,7 +135,13 @@ const mdMedia = item => item ? [
   `${mdLink(item.src, item.alt)} · ${mdLink(item.source, item.credit)}`,
   ...(item.transcript ? [mdProse(item.transcript)] : []),
 ] : [];
-const mdCallouts = items => mdList(items, item => [`**${md(item.tone ?? "info")}: ${md(item.title)}**`, mdProse(item.body), ...mdLinks(item.links)]).flat();
+function mdCallouts(items) {
+  const result = [];
+  for (const item of items ?? []) {
+    result.push(`**${md(item.tone ?? "info")}: ${md(item.title)}**`, mdProse(item.body), ...mdLinks(item.links));
+  }
+  return result;
+}
 
 function mdCard(card) {
   return [

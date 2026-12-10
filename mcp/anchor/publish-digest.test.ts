@@ -36,7 +36,7 @@ void test('v2 keeps magazine and markdown intact', function () {
   });
 });
 
-void test('magazine-only v2 needs no duplicate Markdown', function () {
+void test('magazine-only v2 needs no duplicate Markdown', () => {
   const pure = 'coczydziennik-v2\n' + JSON.stringify({ ...meta, magazine }) + '\n---';
   for (const suffix of ['', '\n', '\n  ']) {
     const parsed = parseHandoff(raw({ edition_markdown: pure + suffix }), date, now);
@@ -45,9 +45,9 @@ void test('magazine-only v2 needs no duplicate Markdown', function () {
     assert.equal(Object.hasOwn(parsed.payload, 'markdown'), false);
   }
   const v1 = 'coczydziennik-v1\n' + JSON.stringify(meta) + '\n---';
-  assert.throws(function () { return parseHandoff(raw({ edition_markdown: v1 }), date, now); }, /markdown_invalid/);
+  assert.throws(() => parseHandoff(raw({ edition_markdown: v1 }), date, now), /markdown_invalid/);
   const empty = 'coczydziennik-v2\n' + JSON.stringify({ ...meta, magazine: {} }) + '\n---';
-  assert.throws(function () { return parseHandoff(raw({ edition_markdown: empty }), date, now); }, /markdown_invalid/);
+  assert.throws(() => parseHandoff(raw({ edition_markdown: empty }), date, now), /markdown_invalid/);
 });
 
 void test('legacy front matter converts to API JSON without fabricated media', function () {

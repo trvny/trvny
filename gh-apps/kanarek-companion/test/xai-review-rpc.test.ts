@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { grokRejectionDiagnostic } from '../src/companion/xai-review-diagnostics.ts';
+import { grokRejectionDiagnostic, grokResponseState } from '../src/companion/xai-review-diagnostics.ts';
 import test from 'node:test';
 
 import { grokReviewRequest, requestGrokReview, requestGrokReviewOnce } from '../src/companion/xai-review-rpc.ts';
@@ -366,4 +366,11 @@ test('empty Grok response is billed and never logged as completed', async (conte
   assert.equal(log.kanarekXaiReview, 'empty_response_usage');
   assert.equal(log.model, 'grok-4.7-actual');
   assert.equal(log.outputTokens, 200);
+});
+
+test('Grok diagnostics preserve known truncation reasons only', () => {
+  for (const reason of ['max_prompt_tokens', 'max_time_limit', 'max_output_tokens']) {
+    assert.equal(grokResponseState({ status: 'incomplete', incomplete_details: { reason } }).incompleteReason, reason);
+  }
+  assert.equal(grokResponseState({ incomplete_details: { reason: 'private upstream text' } }).incompleteReason, null);
 });

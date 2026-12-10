@@ -136,9 +136,10 @@ export async function requestGrokReview(
   }
   const usage = grokUsage(data.usage);
   const model = typeof data.model === 'string' ? data.model : request.model;
+  const requestedOutput = request.max_output_tokens;
   function logUsage(event: string): void {
     console.info(JSON.stringify({
-      kanarekXaiReview: event, model, requestedOutput: request.max_output_tokens,
+      kanarekXaiReview: event, model, requestedOutput,
       ...grokResponseState(data), ...usage,
     }));
   }

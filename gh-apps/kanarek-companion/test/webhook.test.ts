@@ -435,13 +435,24 @@ test('ordinary refresh retries have their own bounded counter and new deliveries
   let alarm: number | null = null;
   let refreshes = 0;
   let failing = true;
+  let failCompletion = false;
+  let failedBatch = false;
   const storage = {
     get: async (key: string) => values.get(key),
     put: async (entries: Record<string, unknown> | string, value?: unknown) => {
+      // Model a failed implicit storage commit. The paired delete must
+      // join this batch before either write is awaited.
+      if (failCompletion && entries === 'processed-deliveries') {
+        failedBatch = true;
+        throw new Error('terminal storage commit failed');
+      }
       if (typeof entries === 'string') values.set(entries, value);
       else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
     },
-    delete: async (keys: string[] | string) => { for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key); },
+    delete: async (keys: string[] | string) => {
+      if (failedBatch) throw new Error('terminal storage commit failed');
+      for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key);
+    },
     getAlarm: async () => alarm,
     setAlarm: async (at: number) => { alarm = at; },
     deleteAlarm: async () => { alarm = null; },
@@ -467,6 +478,16 @@ test('ordinary refresh retries have their own bounded counter and new deliveries
     assert.equal(values.get('companion-refresh-attempts'), i + 1);
     assert.equal(values.has('processed-deliveries'), false);
   }
+  failCompletion = true;
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 6);
+  assert.notEqual(alarm, null);
+  assert.equal(values.get('companion-refresh-attempts'), 6);
+  assert.deepEqual(values.get('companion-attempted-deliveries'), [await hash('ci')]);
+  assert.equal(values.has('processed-deliveries'), false);
+  failCompletion = false;
+  failedBatch = false;
   alarm = null;
   await lock().alarm();
   assert.equal(refreshes, 6);

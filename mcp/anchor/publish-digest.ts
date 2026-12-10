@@ -100,27 +100,28 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
   }
   if (typeof handoff.edition_markdown !== 'string') fail('handoff_content_missing');
   const text = handoff.edition_markdown.replace(/\r\n?/g, '\n');
-  const envelope = /^coczydziennik-v([12])\n([^\n]+)\n---\n([\s\S]+)$/.exec(text);
+  const envelope = /^coczydziennik-v([12])\n([^\n]+)\n---(?:\n([\s\S]*))?$/.exec(text);
   let metadata: JsonObject;
   let markdown: string;
   let format: 'v1' | 'v2' | 'frontmatter';
   if (envelope) {
     metadata = decodeHandoff(envelope[2]);
-    markdown = envelope[3];
+    markdown = envelope[3] ?? '';
     format = envelope[1] === '2' ? 'v2' : 'v1';
     if ((format === 'v2') !== Object.hasOwn(metadata, 'magazine')) fail('envelope_invalid');
     if (format === 'v2' && !isObject(metadata.magazine)) fail('envelope_invalid');
   } else {
-    const front = /^---\n([\s\S]+?)\n---\n([\s\S]+)$/.exec(text);
+    const front = /^---\n([\s\S]+?)\n---(?:\n([\s\S]*))?$/.exec(text);
     if (!front) return fail('envelope_invalid');
     metadata = legacyMetadata(front[1]);
-    markdown = front[2];
+    markdown = front[2] ?? '';
     format = Object.hasOwn(metadata, 'magazine') ? 'v2' : 'frontmatter';
   }
   if (Object.keys(metadata).some(key => !['date', 'title', 'description', 'magazine'].includes(key))) fail('metadata_invalid');
   if (metadata.date !== expected) fail('edition_date_mismatch');
   if (!validMetadataText(metadata.title, 160) || !validMetadataText(metadata.description, 500)) fail('metadata_invalid');
-  if (!markdown.trim() || Buffer.byteLength(markdown) > 102_400) fail('markdown_invalid');
+  const hasSections = isObject(metadata.magazine) && Array.isArray(metadata.magazine.sections) && metadata.magazine.sections.length > 0;
+  if ((!markdown.trim() && !hasSections) || Buffer.byteLength(markdown) > 102_400) fail('markdown_invalid');
   if (isObject(metadata.magazine)) metadata.magazine = normalizeMagazine(metadata.magazine);
   const payload = { ...metadata, markdown };
   if (Buffer.byteLength(requestBody(payload).body) > 131_072) fail('payload_too_large');

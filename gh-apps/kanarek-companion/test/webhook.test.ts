@@ -437,6 +437,7 @@ test('ordinary refresh retries have their own bounded counter and new deliveries
   let failing = true;
   let failCompletion = false;
   let failedBatch = false;
+  let pairedDeletes = 0;
   const storage = {
     get: async (key: string) => values.get(key),
     put: async (entries: Record<string, unknown> | string, value?: unknown) => {
@@ -444,13 +445,18 @@ test('ordinary refresh retries have their own bounded counter and new deliveries
       // join this batch before either write is awaited.
       if (failCompletion && entries === 'processed-deliveries') {
         failedBatch = true;
+        // Close the implicit batch at the next microtask boundary.
+        queueMicrotask(() => { failedBatch = false; });
         throw new Error('terminal storage commit failed');
       }
       if (typeof entries === 'string') values.set(entries, value);
       else for (const [key, entry] of Object.entries(entries)) values.set(key, entry);
     },
     delete: async (keys: string[] | string) => {
-      if (failedBatch) throw new Error('terminal storage commit failed');
+      if (failedBatch) {
+        pairedDeletes += 1;
+        throw new Error('terminal storage commit failed');
+      }
       for (const key of typeof keys === 'string' ? [keys] : keys) values.delete(key);
     },
     getAlarm: async () => alarm,
@@ -486,8 +492,8 @@ test('ordinary refresh retries have their own bounded counter and new deliveries
   assert.equal(values.get('companion-refresh-attempts'), 6);
   assert.deepEqual(values.get('companion-attempted-deliveries'), [await hash('ci')]);
   assert.equal(values.has('processed-deliveries'), false);
+  assert.equal(pairedDeletes, 1, 'terminal delete must join the failing put before an await');
   failCompletion = false;
-  failedBatch = false;
   alarm = null;
   await lock().alarm();
   assert.equal(refreshes, 6);

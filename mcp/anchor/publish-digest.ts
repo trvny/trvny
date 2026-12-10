@@ -128,7 +128,12 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
 }
 
 function numericDistance(value: string): boolean {
-  return value.endsWith(' km') && /^\d{1,9}$/.test(value.slice(0, -3).replaceAll(' ', ''));
+  if (!value.endsWith(' km')) return false;
+  const number = value.slice(0, -3);
+  const groups = number.split(' ');
+  if (groups.length === 1) return /^\d{1,9}$/.test(number);
+  return groups.length <= 3 && /^\d{1,3}$/.test(groups[0]) &&
+    groups.slice(1).every(function (group) { return /^\d{3}$/.test(group); });
 }
 
 function explicitPower(value: string): boolean {

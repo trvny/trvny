@@ -123,7 +123,7 @@ export function parseHandoff(raw: string, expected: string, now = new Date()): {
   const hasSections = isObject(metadata.magazine) && Array.isArray(metadata.magazine.sections) && metadata.magazine.sections.length > 0;
   if ((!markdown.trim() && !hasSections) || Buffer.byteLength(markdown) > 102_400) fail('markdown_invalid');
   if (isObject(metadata.magazine)) metadata.magazine = normalizeMagazine(metadata.magazine);
-  const payload = { ...metadata, markdown };
+  const payload = { ...metadata, ...(markdown.trim() ? { markdown } : {}) };
   if (Buffer.byteLength(requestBody(payload).body) > 131_072) fail('payload_too_large');
   return { payload, format };
 }

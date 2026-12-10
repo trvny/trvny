@@ -42,7 +42,7 @@ void test('magazine-only v2 needs no duplicate Markdown', function () {
     const parsed = parseHandoff(raw({ edition_markdown: pure + suffix }), date, now);
     assert.equal(parsed.format, 'v2');
     assert.deepEqual(parsed.payload.magazine, magazine);
-    assert.equal(String(parsed.payload.markdown).trim(), '');
+    assert.equal(Object.hasOwn(parsed.payload, 'markdown'), false);
   }
   const v1 = 'coczydziennik-v1\n' + JSON.stringify(meta) + '\n---';
   assert.throws(function () { return parseHandoff(raw({ edition_markdown: v1 }), date, now); }, /markdown_invalid/);

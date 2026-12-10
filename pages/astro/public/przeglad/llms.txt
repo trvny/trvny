@@ -11,7 +11,7 @@
 
 ## Send an issue
 
-Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Use the magazine as the complete issue: every story, source, fact and editorial note belongs in its sections. Do not generate a second Markdown copy. The text export is generated from the magazine. Existing mixed-format issues remain supported. V1 is a legacy compatibility fallback only, not the standard publishing format.
+Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Use the magazine as the complete issue: every story, source, fact and editorial note belongs in structured fields: sections, cover, stats, note or callouts. Do not generate a second Markdown copy. The text export is generated from the magazine. Existing mixed-format issues remain supported. V1 is a legacy compatibility fallback only, not the standard publishing format.
 
 POST https://bartek.lol/api/przeglad/submissions — public submission; no token needed. Guest/owner token optional; pending review.
 POST https://bartek.lol/api/przeglad/publish — owner token only; immediate publication.

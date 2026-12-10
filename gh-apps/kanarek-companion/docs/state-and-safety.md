@@ -49,12 +49,16 @@ files, scan at most 8 pages per invocation, checkpoint in the existing
 per-PR object, resume via its alarm (5s; max 12 yields). Ordinary refresh
 failures have a separate 6-attempt limit and a 30s recovery wake, armed
 before evidence collection on alarm and immediate review-completion paths.
-After exhaustion, a delivery absent from the last attempted batch gets a fresh
-budget; duplicate deliveries do not renew it. Only file fingerprints and area
-labels persist (10min validity, head/base/count match); no raw patches or tokens.
+After exhaustion, only an unattempted delivery can renew the budget. Retain
+up to 4,096 delivery fingerprints across queue eviction and renewal until
+terminal cleanup; saturation blocks renewal rather than forgetting history.
+Only file fingerprints and area labels persist (10min validity, head/base/count
+match); no raw patches or tokens.
 Bind checkpoints to PR update timestamp. Recheck head/base/count and timestamp
 before saving each batch. 15s timeout per scan request. The live
-GitHub files endpoint cannot guarantee a SHA-pinned snapshot. Fresh
+GitHub files endpoint cannot guarantee a SHA-pinned snapshot. Timestamp
+changes unrelated to the diff may restart a scan; prefer incomplete evidence
+over mixed revisions, with bounded retries. Fresh
 CI/reviews/comments and head/base recheck before mutation. Reject
 incomplete evidence and GitHub's >3,000-file limit. Oversized mutable lists
 remain fail-closed. Log `kanarek_companion_requests` with counts by request

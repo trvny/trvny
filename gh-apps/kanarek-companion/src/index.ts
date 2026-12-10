@@ -24,7 +24,7 @@ import {
 } from './gptomek/gptomek-issue.ts';
 import { GPTOMEK_CONTROL_REPOSITORY, isGptomekFallbackPullRequest } from './gptomek/gptomek-control.ts';
 import { GPTOMEK_WEBHOOK_PATH, gptomekWebhookTarget, type GptomekWebhookEnv } from './gptomek/gptomek-webhook.ts';
-import { hasAiProvider } from './companion/quip.ts';
+import { hasAiProvider, hash } from './companion/quip.ts';
 import type { FileScanState } from './companion/companion-file-scan.ts';
 import { json } from './json-response.ts';
 import { repositoryListAllows } from './tools/common.ts';
@@ -64,6 +64,7 @@ const FILE_SCAN_ATTEMPTS_KEY = 'companion-file-scan-attempts';
 const FILE_SCAN_MAX_ATTEMPTS = 12;
 const REFRESH_ATTEMPTS_KEY = 'companion-refresh-attempts';
 const ATTEMPTED_DELIVERIES_KEY = 'companion-attempted-deliveries';
+const ATTEMPTED_DELIVERIES_LIMIT = 4_096;
 const REFRESH_MAX_ATTEMPTS = 6;
 const REFRESH_RETRY_MS = 30 * 1_000;
 const PENDING_TARGET_KEY = 'pending-target';
@@ -1122,12 +1123,13 @@ export class CommentProbeLock {
     const ordinary = this.ordinaryRefresh(target);
     let fileAttempts = ordinary ? (await this.state.storage.get<number>(FILE_SCAN_ATTEMPTS_KEY) ?? 0) : 0;
     let refreshAttempts = ordinary ? (await this.state.storage.get<number>(REFRESH_ATTEMPTS_KEY) ?? 0) : 0;
+    const attempted = new Set(ordinary ? ((await this.state.storage.get<string[]>(ATTEMPTED_DELIVERIES_KEY)) ?? []) : []);
+    const fingerprints = ordinary ? await Promise.all(deliveries.map(delivery => hash(delivery))) : [];
     if (ordinary && (fileAttempts >= FILE_SCAN_MAX_ATTEMPTS || refreshAttempts >= REFRESH_MAX_ATTEMPTS)) {
-      const attempted = (await this.state.storage.get<string[]>(ATTEMPTED_DELIVERIES_KEY)) ?? [];
-      if (deliveries.some(delivery => !attempted.includes(delivery))) {
-        // A newly accepted delivery deserves fresh evidence, not the previous
-        // batch's exhausted budget. Duplicate deliveries cannot renew retries.
-        await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, ATTEMPTED_DELIVERIES_KEY]);
+      if (attempted.size < ATTEMPTED_DELIVERIES_LIMIT && fingerprints.some(id => !attempted.has(id))) {
+        // Keep history across queue eviction and budget renewal. At capacity,
+        // fail closed: an absent ID is no longer proof of new work.
+        await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY]);
         fileAttempts = 0;
         refreshAttempts = 0;
       }
@@ -1144,7 +1146,7 @@ export class CommentProbeLock {
     } else {
       if (ordinary) await this.state.storage.put({
         [REFRESH_ATTEMPTS_KEY]: refreshAttempts + 1,
-        [ATTEMPTED_DELIVERIES_KEY]: deliveries.slice(0, 64),
+        [ATTEMPTED_DELIVERIES_KEY]: [...new Set([...attempted, ...fingerprints])].slice(0, ATTEMPTED_DELIVERIES_LIMIT),
       });
       result = target.sourceEvent === 'issues'
         ? await handleGptomekIssueControl(target, this.env)

@@ -89,3 +89,11 @@
 
 .digest-magazine .aspect-square .load-player:not([hidden]) { aspect-ratio: 1; }
 .digest-magazine .aspect-portrait .load-player:not([hidden]) { aspect-ratio: 3/4; }
+
+/* Legacy mixed editions: accessible, collapsed alternate prose. */
+.digest-text {
+  margin: 20px 0; border: 1px solid #273748; border-radius: 8px; padding: 12px 16px;
+  background: var(--panel);
+}
+.digest-text > summary { cursor: pointer; color: var(--cyan); font: 600 15px/1.5 system-ui,sans-serif; }
+.digest-text > summary:focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }

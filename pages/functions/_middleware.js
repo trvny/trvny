@@ -275,6 +275,10 @@ export async function onRequest(context) {
       const canonical = `https://bartek.lol/przeglad/${date}/`;
       const articleDate = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeZone: "UTC" })
         .format(new Date(date + "T00:00:00Z"));
+      const prose = issue.markdown ? `<div class="digest-prose">${renderDigestMarkdown(issue.markdown)}</div>` : "";
+      const textView = prose && issue.magazine?.sections?.length
+        ? `<details class="digest-text"><summary>Pełna wersja tekstowa</summary>${prose}</details>`
+        : prose;
       const html = `<nav class="crumb" aria-label="Breadcrumb"><a href="/">TRAVNY</a> / <a href="/przeglad/">CoCzyDziennik</a> / <span aria-current="page">${escapeHtml(issue.title)}</span></nav>
 <article class="article${issue.magazine ? " magazine-issue" : ""}">
 <p class="date"><time datetime="${escapeHtml(issue.date)}">${escapeHtml(articleDate)}</time></p>
@@ -282,9 +286,10 @@ export async function onRequest(context) {
 <p class="lede">${escapeHtml(issue.description)}</p>
 <div class="rule"></div>
 ${renderDigestMagazine(issue.magazine, "lead")}
-<div class="digest-prose">${renderDigestMarkdown(issue.markdown)}</div>
+${textView}
 ${issue.magazineUnavailable ? '<p role="status">Część magazynowa jest chwilowo niedostępna.</p>' : ""}
 ${renderDigestMagazine(issue.magazine, "sections")}
+${!issue.markdown && issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Wersja tekstowa</a></p>` : ""}
 <p><a href="/przeglad/">Wszystkie wydania</a></p>
 </article>`;
       const ld = JSON.stringify({

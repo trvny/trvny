@@ -230,6 +230,7 @@ test('billed Grok failures stop the paid queue before another provider', async (
       calls++;
       return Promise.resolve(Response.json({ choices: [{ message: { content: 'unexpected' } }] }));
     });
+    assert.equal(response?.status, 502);
     assert.equal(response?.headers.get('x-kanarek-review-billed-provider'), 'xai');
     assert.equal(calls, 0);
   }

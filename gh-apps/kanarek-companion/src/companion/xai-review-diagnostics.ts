@@ -110,7 +110,7 @@ export function grokResponseState(payload: Record<string, unknown>) {
   return {
     responseStatus: allowed(payload.status, ['completed', 'incomplete', 'failed', 'in_progress', 'queued', 'cancelled']),
     incompleteReason: allowed(record(payload.incomplete_details).reason,
-      ['max_output_tokens', 'content_filter', 'max_tool_calls']),
+      ['max_output_tokens', 'max_prompt_tokens', 'max_time_limit', 'content_filter', 'max_tool_calls']),
     errorCode: allowed(record(payload.error).code,
       ['server_error', 'rate_limit_exceeded', 'invalid_prompt', 'invalid_request_error']),
   };

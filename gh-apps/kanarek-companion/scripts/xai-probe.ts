@@ -1,5 +1,5 @@
 import { GROK_PAID_MODEL, GROK_REVIEW_SCHEMA } from '../../core/xai-review.ts';
-import { grokRejectionDiagnostic } from '../src/companion/xai-review-diagnostics.ts';
+import { grokRejectionDiagnostic, grokResponseState } from '../src/companion/xai-review-diagnostics.ts';
 import { grokUsage } from '../src/companion/xai-review-context.ts';
 
 type Stage = 'models' | 'text' | 'json' | 'review';
@@ -69,20 +69,6 @@ function checkReview(result: Json): boolean {
     && typeof finding.title === 'string' && typeof finding.body === 'string';
 }
 
-function allowed(value: unknown, values: readonly string[]): string | null {
-  return typeof value === 'string' && values.includes(value) ? value : null;
-}
-
-function responseState(payload: Json) {
-  return {
-    responseStatus: allowed(payload.status, ['completed', 'incomplete', 'failed', 'in_progress', 'queued', 'cancelled']),
-    incompleteReason: allowed(record(payload.incomplete_details).reason,
-      ['max_output_tokens', 'content_filter', 'max_tool_calls']),
-    errorCode: allowed(record(payload.error).code,
-      ['server_error', 'rate_limit_exceeded', 'invalid_prompt', 'invalid_request_error']),
-  };
-}
-
 // Exactly one request per invocation. No production PR context or retries.
 export async function runXaiProbe(stage: Stage, apiKey: string | undefined, fetcher: typeof fetch = fetch) {
   const key = apiKey?.trim();
@@ -99,7 +85,7 @@ export async function runXaiProbe(stage: Stage, apiKey: string | undefined, fetc
     const payload = record(await response.json());
     const usage = grokUsage(payload.usage);
     const ok = checkAnswer(stage, payload) && (stage === 'models' || usage.serverTools === 0);
-    return { stage, ok, status: response.status, ...responseState(payload), usage };
+    return { stage, ok, status: response.status, ...grokResponseState(payload), usage };
   } catch {
     return { stage, ok: false, reason: 'transport_or_response_failure' };
   }

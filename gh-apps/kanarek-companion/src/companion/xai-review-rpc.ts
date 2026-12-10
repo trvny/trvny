@@ -1,6 +1,6 @@
 import { GROK_CACHE_ID, GROK_REVIEW_SCHEMA } from '../../../core/xai-review.ts';
 import { agenticReviewTarget, requestAgenticGrokReview } from './xai-review-agent.ts';
-import { grokRejectionDiagnostic } from './xai-review-diagnostics.ts';
+import { grokRejectionDiagnostic, grokResponseState } from './xai-review-diagnostics.ts';
 import { GROK_REQUEST_BYTES, grokOutputLimit, grokUsage, jsonBytes } from './xai-review-context.ts';
 import type { GithubGateway } from '../gptomek/github-gateway.ts';
 
@@ -46,12 +46,13 @@ export function grokReviewRequest(input: unknown): JsonObject | null {
   const effort = typeof reasoning.effort === 'string' &&
     ['low', 'medium', 'high', 'xhigh'].includes(reasoning.effort)
     ? reasoning.effort : 'high';
+  const max_output_tokens = grokOutputLimit(value.max_tokens);
   return {
     model: value.model,
     store: false,
     prompt_cache_key: GROK_CACHE_ID,
     reasoning: { effort },
-    max_output_tokens: grokOutputLimit(value.max_tokens),
+    max_output_tokens,
     input: messages,
     text: { format: {
       type: 'json_schema', name: 'kanarek_code_review',
@@ -121,6 +122,7 @@ export async function requestGrokReview(
     const retryAfter = upstream.headers.get('retry-after') || undefined;
     console.warn(JSON.stringify({
       kanarekXaiReview: 'upstream_rejected', mode: 'direct',
+      possiblyBilled: upstream.status === 403,
       ...await grokRejectionDiagnostic(upstream),
     }));
     return { ...error(upstream.status, `xai_http_${upstream.status}`, retryAfter),
@@ -134,9 +136,12 @@ export async function requestGrokReview(
   }
   const usage = grokUsage(data.usage);
   const model = typeof data.model === 'string' ? data.model : request.model;
-  const logUsage = (event: string) => console.info(JSON.stringify({
-    kanarekXaiReview: event, model, requestedOutput: request.max_output_tokens, ...usage,
-  }));
+  function logUsage(event: string): void {
+    console.info(JSON.stringify({
+      kanarekXaiReview: event, model, requestedOutput: request.max_output_tokens,
+      ...grokResponseState(data), ...usage,
+    }));
+  }
   if (data.status !== 'completed' || !Array.isArray(data.output)) {
     logUsage('incomplete_usage');
     return { ...error(502, 'xai_incomplete'), billed: true };

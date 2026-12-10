@@ -101,3 +101,17 @@ export async function grokRejectionDiagnostic(response: Response) {
     requestId: diagnosticRequestId(response),
   };
 }
+
+function allowed(value: unknown, values: readonly string[]): string | null {
+  return typeof value === 'string' && values.includes(value) ? value : null;
+}
+
+export function grokResponseState(payload: Record<string, unknown>) {
+  return {
+    responseStatus: allowed(payload.status, ['completed', 'incomplete', 'failed', 'in_progress', 'queued', 'cancelled']),
+    incompleteReason: allowed(record(payload.incomplete_details).reason,
+      ['max_output_tokens', 'content_filter', 'max_tool_calls']),
+    errorCode: allowed(record(payload.error).code,
+      ['server_error', 'rate_limit_exceeded', 'invalid_prompt', 'invalid_request_error']),
+  };
+}

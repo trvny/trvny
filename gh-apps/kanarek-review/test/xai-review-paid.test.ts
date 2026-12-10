@@ -214,3 +214,23 @@ test('strict Grok pre-admission rejection allows the next paid reserve', async (
   assert.equal(response?.headers.get('x-kanarek-review-provider'), 'deepseek');
   assert.equal(calls, 1);
 });
+
+test('billed Grok failures stop the paid queue before another provider', async () => {
+  for (const [status, code] of [[502, 'xai_invalid_response'], [502, 'xai_empty_response'],
+    [403, 'xai_http_403'], [413, 'agent_output_budget']] as const) {
+    let calls = 0;
+    const response = await handleReviewRouterRequest(req('kanarek-review-paid'), {
+      KANAREK_REVIEW_ROUTER_TOKEN: 'check',
+      KANAREK_REVIEW_PAID_PROVIDER_ORDER: 'xai,deepseek',
+      KANAREK_REVIEW_DEEPSEEK_MODEL: 'deepseek-flash', DEEPSEEK_API_KEY: 'dummy',
+      XAI_REVIEW_RPC: { completeReview: () => Promise.resolve({
+        status, billed: true as const, payload: { error: { code } },
+      }) },
+    }, () => {
+      calls++;
+      return Promise.resolve(Response.json({ choices: [{ message: { content: 'unexpected' } }] }));
+    });
+    assert.equal(response?.headers.get('x-kanarek-review-billed-provider'), 'xai');
+    assert.equal(calls, 0);
+  }
+});

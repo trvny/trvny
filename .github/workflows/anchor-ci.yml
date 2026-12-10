@@ -23,11 +23,11 @@ on: # yamllint disable-line rule:truthy
         options: [ci, publish]
         default: ci
       issue_date:
-        description: "Issue date (YYYY-MM-DD; default: previous Warsaw day)"
+        description: "Publish date (YYYY-MM-DD; selects publish operation)"
         required: false
         type: string
       verify_only:
-        description: "Validate Anchor handoff without publishing"
+        description: "Validate handoff only (selects publish operation)"
         required: false
         type: boolean
         default: false
@@ -42,12 +42,12 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: anchor-ci-${{ github.ref }}-${{ github.event.schedule == '37 1 * * 2,4,6' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish') }}
+  group: anchor-ci-${{ github.ref }}-${{ github.event.schedule == '37 1 * * 2,4,6' || (github.event_name == 'workflow_dispatch' && (inputs.operation == 'publish' || inputs.verify_only || inputs.issue_date != '')) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
-    if: github.event.schedule != '37 1 * * 2,4,6' && (github.event_name != 'workflow_dispatch' || inputs.operation != 'publish')
+    if: github.event.schedule != '37 1 * * 2,4,6' && (github.event_name != 'workflow_dispatch' || (inputs.operation != 'publish' && !inputs.verify_only && inputs.issue_date == ''))
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
@@ -84,7 +84,7 @@ jobs:
     if: >-
       github.repository == 'trvny/trvny' && github.ref == 'refs/heads/main' &&
       (github.event.schedule == '37 1 * * 2,4,6' ||
-      (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish'))
+      (github.event_name == 'workflow_dispatch' && (inputs.operation == 'publish' || inputs.verify_only || inputs.issue_date != '')))
     permissions:
       contents: read
       actions: read

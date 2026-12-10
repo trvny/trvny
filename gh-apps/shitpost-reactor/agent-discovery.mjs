@@ -164,7 +164,7 @@ Canonical site: ${origin}/
 - [Atom 1.0](${origin}/atom.xml)
 - [JSON Feed 1.1](${origin}/feed.json)
 
-Canonical pages, feed links and discovery use the public domain. Publishing accepts the original Worker URL. Existing Atom feed IDs and entry identifiers are preserved, including legacy URL strings. The old custom host redirects public GET/HEAD requests; authenticated publishers retain their fixed OIDC audience for compatibility.
+Canonical pages, feed links and discovery use the public domain. Publishing accepts the original Worker URL. Existing Atom feed IDs and entry identifiers are preserved, including legacy URL strings. The old custom host is retired; the fixed OIDC audience remains an opaque authentication identifier.
 
 ## Content
 

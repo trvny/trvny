@@ -32,7 +32,7 @@ test('RSS exposes stable permalink and escaped text content', () => {
   const rss = renderRss([textPost]);
   assert.match(rss, /<rss version="2\.0"/);
   assert.match(rss, /rel="self" type="application\/rss\+xml"/);
-  assert.match(rss, /<guid isPermaLink="true">https:\/\/shitpost\.trfny\.com\/posts\/gh-123-1<\/guid>/);
+  assert.match(rss, /<guid isPermaLink="false">https:\/\/shitpost\.trfny\.com\/posts\/gh-123-1<\/guid>/);
   assert.match(rss, /deploy &lt;przeszedł&gt; &amp; aplikacja nie/);
   assert.match(rss, /<category>text<\/category>/);
   assert.doesNotMatch(rss, /<language>pl-PL<\/language>/);

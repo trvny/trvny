@@ -97,16 +97,10 @@ test('Grok tool-mode 403 never triggers a second paid submission', async () => {
     ],
   };
   const calls: Record<string, unknown>[] = [];
-  const fetcher = (async (_url: RequestInfo | URL, init?: RequestInit) => {
-    calls.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-    if (calls.length === 1) return new Response(null, { status: 403 });
-    return Response.json({
-      status: 'completed',
-      model: 'grok-4.7',
-      output: [{ content: [{ type: 'output_text',
-        text: '{"summary":"","findings":[]}' }] }],
-    });
-  }) as typeof fetch;
+  const fetcher: typeof fetch = (_url, init) => {
+    calls.push(JSON.parse(String(init?.body)));
+    return Promise.resolve(new Response(null, { status: 403 }));
+  };
   const result = await requestGrokReview(
     scoped, 'dummy', fetcher, Date.now() + 60_000,
     async () => ({
@@ -338,19 +332,21 @@ test('Grok tool-mode denial stops even with oversized direct context', async () 
 test('Grok records reported usage on an incomplete response', async (context) => {
   const info = context.mock.method(console, 'info', () => {});
   const result = await requestGrokReview(review, 'dummy', () => Promise.resolve(Response.json({
-    status: 'incomplete', output: [],
+    status: 'incomplete', output: [], incomplete_details: { reason: 'max_output_tokens' },
     usage: { input_tokens: 123, output_tokens: 8192, cost_in_usd_ticks: 1000,
       output_tokens_details: { reasoning_tokens: 7000 } },
   })));
   assert.equal(result.status, 502);
   assert.equal(result.billed, true);
   const log = JSON.parse(String(info.mock.calls[0]?.arguments[0]));
+  assert.equal(log.responseStatus, 'incomplete');
+  assert.equal(log.incompleteReason, 'max_output_tokens');
   assert.equal(log.outputTokens, 8192);
   assert.equal(log.reasoningTokens, 7000);
   assert.equal(log.costInUsdTicks, 1000);
 });
 
-test('unreadable successful Grok response cannot trigger paid fallback', async () => {
+test('unreadable successful Grok response carries billed marker', async () => {
   const result = await requestGrokReview(review, 'dummy', () =>
     Promise.resolve(new Response('invalid json', { status: 200 })));
   assert.equal(result.status, 502);
@@ -365,6 +361,7 @@ test('empty Grok response is billed and never logged as completed', async (conte
   })));
   assert.equal(result.status, 502);
   assert.equal(result.billed, true);
+  assert.equal(info.mock.calls.length, 1);
   const log = JSON.parse(String(info.mock.calls[0]?.arguments[0]));
   assert.equal(log.kanarekXaiReview, 'empty_response_usage');
   assert.equal(log.model, 'grok-4.7-actual');

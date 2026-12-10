@@ -102,9 +102,9 @@ function fakeLock(state: FakeLock = { held: null, acquire: true, renewals: 0, re
   };
 }
 
-function run(state: Fake, healthy: boolean, runner = wrangler(state), lock = fakeLock(), keepCurrentTriggersOnRollback = false) {
+function run(state: Fake, healthy: boolean, runner = wrangler(state), lock = fakeLock()) {
   return guardedDeploy(
-    { name: 'w', sha: OURS, paths: ['gh-apps/w'], verify: () => Promise.resolve(healthy), keepCurrentTriggersOnRollback },
+    { name: 'w', sha: OURS, paths: ['gh-apps/w'], verify: () => Promise.resolve(healthy) },
     {
       wrangler: runner,
       latestCommit: () => state.head,
@@ -278,14 +278,6 @@ test('rollback after applied triggers restores the predecessor triggers', async 
   assert.equal(await run(state, false), 1);
   assert.equal(activeBuild(state), OLD);
   assert.ok(state.calls.includes('restore prev-a.jsonc'));
-});
-
-test('rollback can retain current topology after a domain retirement', async () => {
-  const state = fake(OLD);
-  assert.equal(await run(state, false, wrangler(state), fakeLock(), true), 1);
-  assert.equal(activeBuild(state), OLD);
-  assert.equal(state.calls.filter((call) => call === 'triggers deploy').length, 2);
-  assert.ok(!state.calls.some((call) => call.startsWith('restore ')));
 });
 
 test('rollback restores triggers from a credential-sync predecessor via its SHA tag', async () => {

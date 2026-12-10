@@ -46,85 +46,98 @@ Browser-native agents can call `get_travny_radio_now` on TRAVNY hub pages that s
 
 ## VM operations
 
-The public hub repository owns the radio frontend and API adapter, not the Google Cloud VM configuration. The commands below help discover the actual deployed services before changing them. Do not treat example service or directory names as confirmed production settings. Do not commit credentials, licensed music, private VM addresses or access tokens.
+Verified on 2026-12-10. GCP project `travny`, Compute Engine instance `travny-radio`, zone `us-central1-a`, machine type `e2-micro`. Debian 13 (trixie). Direct SSH timed out; IAP SSH worked. VM-side code/configuration is not deployed by the hub Worker.
 
-### Locate and connect
+### Connect
 
-Google Cloud project: `travny`. Identify the actual zone and instance from Google Cloud Console (Compute Engine > VM instances) or:
+From an authenticated Google Cloud CLI:
 
 ```sh
-gcloud compute instances list --project=travny --format='table(name,zone,status,machineType)'
-gcloud compute ssh VM_NAME --project=travny --zone=ZONE
+gcloud compute ssh travny-radio --project=travny --zone=us-central1-a --tunnel-through-iap
 ```
 
-Replace `VM_NAME` and `ZONE` with values returned by the listing. Confirm the login and environment before proceeding:
+Or Compute Engine > VM instances > travny-radio > SSH (authorized account). Do not open public SSH/firewall access just to bypass IAP.
+
+### Service and path map
+
+| Concern | Actual location |
+| --- | --- |
+| MP3 library (flat directory) | `/srv/radio/music` |
+| Catalog, rotation, sync state | `/srv/radio/{catalog,rotation,sync-state}.json` |
+| Cover cache, quarantined files | `/srv/radio/{artwork,quarantine}/` |
+| Playout | `travny-radio.service`, `/usr/local/bin/travny-radio-playout.py` |
+| Drive mirror | `travny-radio-sync.service`, `/usr/local/bin/travny-radio-sync.py` |
+| Sync timer | `travny-radio-sync.timer` (disabled/inactive at verification) |
+| Sync lock, Python venv | `/srv/radio/sync.lock`, `/opt/travny-radio-venv/` |
+| Web status publisher | `travny-radio-web-status.service`, `/usr/local/bin/travny-radio-web-status.py` |
+| Public server files | `/var/www/travny-radio/` (generated JSON and artwork) |
+| Icecast | `icecast2.service`, `/etc/icecast2/icecast.xml` |
+| HTTPS and routing | `nginx.service`, `tailscaled.service` |
+
+Radio scripts and state run as user `radio`. Custom systemd units under `/etc/systemd/system/`. Credentials remain on the VM. Never publish environment file contents, source-folder identifiers, private IPs, SSH keys, or the MP3 library. The old `playlist.ffcat` is not the active AutoDJ rotation; Python refreshes the shuffled cycle at track boundaries.
+
+### Add/remove tracks via Drive
+
+Drive source is authoritative. Add or remove licensed MP3s in the existing configured Drive folder. Do not copy the whole library over SSH or maintain a second independent playlist.
+
+Preflight from the VM:
 
 ```sh
-hostnamectl
+df -h /srv/radio
+sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
+  /opt/travny-radio-venv/bin/python /usr/local/bin/travny-radio-sync.py --dry-run --limit 40
+```
+
+Check `to_add`, `to_refresh`, `to_remove`, and samples locally before proceeding. **Known blocker (2026-12-10):** dry run returned `Drive listing suspiciously small: 0 unique MP3s`. gdown 6.5.2. No live library changes made. Keep sync timer disabled; repair/validate the folder listing first. Never bypass minimum-count or prune guards to make an empty listing pass.
+
+Once dry run is healthy and changes are expected:
+
+```sh
+sudo systemctl start travny-radio-sync.service
+sudo journalctl -u travny-radio-sync.service -n 100 --no-pager
+```
+
+- Existing unit uses the same lock, venv and script, `--limit 40`; limit caps successful downloads, **not removals**. Repeat only if needed.
+- NFC/casefold filename matching; SHA-256 deduplication for new files; repeat Drive listing before removals. Library changes reflected at next-track selection; no restart normally needed.
+- Changed/removed/extra local tracks move to quarantine. Quarantine older than 14 days is purged during a live sync. Low-space guard: stop downloads when less than 2 GiB free before a download. Large prune safety stop and remote-count guards; do not casually use `--allow-large-prune`.
+- At verification: 15 GiB music, 59 MiB quarantine, 2.9 GiB available on root disk. Check free space before syncing or patching. Quarantine is not an off-VM backup.
+
+If only catalog/artwork needs rebuilding, use the same lock:
+
+```sh
+sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
+  /opt/travny-radio-venv/bin/python /usr/local/bin/travny-radio-sync.py --reindex-only
+```
+
+For individual staged MP3 validation: `ffprobe -v error -show_streams -show_format -of json TRACK.mp3`. Verify filename/content against Drive and ownership before copying manually; next Drive sync may quarantine local-only files.
+
+### System updates
+
+Debian 13, not the old Debian 12 image. Before updating, review disk headroom and package changes, verify VM/config backup and current service health.
+
+```sh
 cat /etc/os-release
-systemctl list-units --type=service --all | grep -Ei 'icecast|ezstream|radio'
-sudo ss -lntp
-```
-
-The live source is exposed via `travny-radio.taild44c6c.ts.net`; the public alias `radio.bartek.lol` redirects to it. Public URLs do not establish which services, paths or OS release exist on the VM.
-
-### Find the active music library and AutoDJ configuration
-
-```sh
-systemctl list-unit-files | grep -Ei 'icecast|ezstream|radio'
-ps auxww | grep -Ei '[e]zstream|[i]cecast|[r]adio'
-sudo systemctl cat SERVICE_NAME
-sudo systemctl show SERVICE_NAME -p User -p ExecStart -p WorkingDirectory
-```
-
-Use the discovered unit name for `SERVICE_NAME`. Inspect the service's configuration and playlist references. Record the *verified* library directory, playlist file, service names, config location, ownership and mount points in an access-controlled operational inventory. Keep secrets and private playlists out of the public repo. Avoid copying sample paths from guides directly to the production VM.
-
-### Add tracks safely
-
-1. Confirm library and playlist paths from the running unit/config. Take a backup or snapshot of the playlist and inventory.
-2. Stage new, properly licensed MP3 files outside the live library. Compare content hashes against existing songs; avoid duplicates even when filenames differ. Check streams and tags with `ffprobe`.
-3. Copy only missing files to the confirmed library, preserving service-user ownership and permissions. Update the actual playlist using the server's existing playlist-generation workflow. Avoid recursive overwrites or deletion based solely on a partial local folder.
-4. Validate playlist entries and permissions. If reload is supported, use the discovered unit's documented reload command; otherwise perform a controlled restart during a suitable window. Verify live stream and now-playing metadata after the change.
-
-Example checks, run after choosing the correct directory:
-
-```sh
-find MUSIC_DIR -type f -iname '*.mp3' -print0 | xargs -0 -r sha256sum
-ffprobe -v error -show_streams -show_format -of json TRACK.mp3
-curl -fsSL https://radio.bartek.lol/api/now.json
-curl -fsSIL --max-time 10 https://radio.bartek.lol/radio.mp3
-```
-
-A HEAD response alone does not prove sustained streaming. Test audio playback in a real client.
-
-### Patching and recovery
-
-Before OS updates, confirm distribution, available disk, snapshots/backups, service status and the current playlist. For Debian/Ubuntu systems only:
-
-```sh
+df -h /
 sudo apt update
 apt list --upgradable
 sudo apt upgrade
 sudo systemctl --failed
-sudo journalctl -u SERVICE_NAME -n 100 --no-pager
 ```
 
-Do not issue `dist-upgrade`, `full-upgrade` or change the Debian release without a dedicated migration plan, backup and rollback. Recheck streaming, metadata, service startup and logs after ordinary updates. A reboot should be planned, not assumed safe.
+Review config-file prompts; preserve local Icecast/radio settings. No unattended release migration or reboot. Avoid touching the Python venv without a tested dependency/rollback plan. After patching verify status and audio. Only restart services if needed; playout restart interrupts listeners.
 
-### Incident checks
+### Diagnostics and recovery
 
 ```sh
-sudo systemctl status SERVICE_NAME --no-pager
-sudo journalctl -u SERVICE_NAME --since '30 minutes ago' --no-pager
-df -h
-df -i
+systemctl status travny-radio.service travny-radio-web-status.service icecast2.service nginx.service tailscaled.service --no-pager
+sudo journalctl -u travny-radio.service -u travny-radio-web-status.service -u icecast2.service --since '30 minutes ago' --no-pager
+sudo journalctl -u travny-radio-sync.service -n 100 --no-pager
+systemctl is-enabled travny-radio-sync.timer
+df -h /srv/radio
 free -h
-curl -fsSL https://radio.bartek.lol/api/now.json
-curl -fsS 'https://bartek.lol/api/radio-station?station=travny'
+curl -fsSL --max-time 10 https://radio.bartek.lol/api/now.json
+curl -fsSIL --max-time 10 https://radio.bartek.lol/radio.mp3
+curl -fsS --max-time 10 'https://bartek.lol/api/radio-station?station=travny'
 ```
 
-If the station is unavailable, distinguish VM/service failure from Tailscale/HTTPS routing or hub API adapter failure. Restore the last known-good playlist/configuration before attempting broad changes. Google Cloud VM snapshots/backups and the music library are **not** included in the GitHub repository backup workflow.
-
-### Operational inventory still to confirm on the VM
-
-Instance/zone, OS release, systemd unit names, active config paths, music/playlist directories, storage mounts, playlist generation process, rotation/backup policy, and restart/reload method. Once verified, replace this discovery checklist with concrete commands in this same guide; do not create a second canonical operator manual.
+HEAD checks HTTP only; listen in a real client to verify sustained audio. Source healthy but hub API fails: inspect Worker adapter, not library. Origin fails: inspect VM services, disk, Icecast, nginx and Tailscale. Sync fails: leave current playout alone. If needed, restore expected files from quarantine after confirming Drive source, then reindex. For config recovery use the last known-good backup; retain permissions and restart only affected services. The GitHub backup protects repository history, **not** VM disks or media. Confirm separate VM recovery coverage before risky changes.

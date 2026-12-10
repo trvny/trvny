@@ -20,9 +20,9 @@ additions. No LLM. Archive cap: 2 MB; split/migrate deliberately before limit.
 
 ## CoCzyDziennik publisher
 
-`publish-digest.ts`: [workflow](../../.github/workflows/coczydziennik-anchor-publish.yml),
+`publish-digest.ts`: [Anchor CI workflow](../../.github/workflows/anchor-ci.yml),
 Tue/Thu/Sat 01:37 Europe/Warsaw. Upstream: external Mistral scheduled task
-Mon/Wed/Fri 21:37, not a repo workflow. Manual dispatch: optional issue date;
+Mon/Wed/Fri 21:37, not a repo workflow. Manual dispatch: select `operation: publish`, optional issue date;
 default previous Warsaw day relative to original run creation, including reruns.
 `verify_only`: read access + envelope checks, not full magazine schema or API validation.
 Checks an explicit issue date if supplied; otherwise checks the current handoff.

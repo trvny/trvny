@@ -16,8 +16,25 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/core/http-response.ts"
       - ".github/workflows/anchor-ci.yml"
   workflow_dispatch:
+    inputs:
+      operation:
+        description: "Anchor operation"
+        type: choice
+        options: [ci, publish]
+        default: ci
+      issue_date:
+        description: "Issue date (YYYY-MM-DD; default: previous Warsaw day)"
+        required: false
+        type: string
+      verify_only:
+        description: "Validate Anchor handoff without publishing"
+        required: false
+        type: boolean
+        default: false
   schedule:
     - cron: "17 4 * * *"
+    - cron: "37 1 * * 2,4,6"
+      timezone: "Europe/Warsaw"
 
 permissions:
   contents: read
@@ -25,11 +42,12 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: anchor-ci-${{ github.ref }}
+  group: anchor-ci-${{ github.ref }}-${{ github.event.schedule == '37 1 * * 2,4,6' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish') }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
+    if: github.event.schedule != '37 1 * * 2,4,6' && (github.event_name != 'workflow_dispatch' || inputs.operation != 'publish')
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
@@ -61,3 +79,49 @@ jobs:
         env:
           ANCHOR_BOT_KEY: ${{ secrets.ANCHOR_BOT_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+
+  publish:
+    if: >-
+      github.repository == 'trvny/trvny' && github.ref == 'refs/heads/main' &&
+      (github.event.schedule == '37 1 * * 2,4,6' ||
+      (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish'))
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Resolve original run date
+        if: ${{ !inputs.issue_date && !inputs.verify_only }}
+        id: run-date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module - <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const id = process.env.GITHUB_RUN_ID;
+          if (!/^\d+$/.test(id)) throw Error('Invalid run ID');
+          const response = await fetch('https://api.github.com/repos/trvny/trvny/actions/runs/' + id, {
+            headers: { authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json' },
+            redirect: 'error', signal: AbortSignal.timeout(15000)
+          });
+          if (!response.ok) throw Error('Run metadata unavailable');
+          const { created_at } = await response.json();
+          const date = new Date(created_at);
+          if (!Number.isFinite(date.getTime())) throw Error('Invalid run timestamp');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'created_at=' + date.toISOString() + '\n');
+          JS
+      - name: Publish ready handoff
+        run: node mcp/anchor/publish-digest.ts
+        env:
+          ANCHOR_BOT_KEY: ${{ secrets.ANCHOR_BOT_KEY }}
+          DIGEST_PUBLISH_TOKEN: ${{ secrets.DIGEST_PUBLISH_TOKEN }}
+          DIGEST_ISSUE_DATE: ${{ inputs.issue_date }}
+          DIGEST_RUN_CREATED_AT: ${{ steps.run-date.outputs.created_at }}
+          DIGEST_VERIFY_ONLY: ${{ inputs.verify_only }}

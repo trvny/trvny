@@ -120,6 +120,10 @@ function mdProse(value) {
   const lines = String(value ?? '').replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
   const result = [];
   for (const line of lines) {
+    if (!line.trim()) {
+      result.push('');
+      continue;
+    }
     result.push(md(line).replace(/^([ \t]*)(\d{1,9})([.)])(?=\s|$)/u, '$1$2\\$3')
       .replace(/^([ \t]*)([-+=])(?=\s|$|[-+=])/u, '$1\\$2')
       .replace(/^(?: {4}| {0,3}\t)/u, encodeIndent));

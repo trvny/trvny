@@ -165,7 +165,7 @@ export async function guardedDeploy(options, deps = {}) {
 }
 
 async function deployLocked(
-  { name, sha, paths, deployArgs = [], verify },
+  { name, sha, paths, deployArgs = [], verify, keepCurrentTriggersOnRollback = false },
   {
     wrangler = realWrangler,
     latestCommit = realLatestCommit,
@@ -249,18 +249,19 @@ async function deployLocked(
     '--yes',
   ]);
   if (triggersApplied) {
-    // Version rollback leaves triggers alone; re-apply the predecessor's.
-    const config = previous.source ? previousConfig(previous.source) : null;
-    if (!config) {
+    // Retired topology must not be revived by a code rollback.
+    const config = !keepCurrentTriggersOnRollback && previous.source ? previousConfig(previous.source) : null;
+    if (!keepCurrentTriggersOnRollback && !config) {
       console.error(`${name}: could not restore predecessor triggers; check routes/crons manually.`);
       return 1;
     }
     try {
-      wrangler(['triggers', 'deploy', '--name', name, '--config', config]);
+      holdLock();
+      wrangler(['triggers', 'deploy', '--name', name, ...(config ? ['--config', config] : [])]);
     } catch {
-      console.error(`${name}: restoring predecessor triggers failed; check routes/crons manually.`);
+      console.error(`${name}: restoring triggers failed; check routes/crons manually.`);
     } finally {
-      rmSync(config, { force: true });
+      if (config) rmSync(config, { force: true });
     }
   }
   return 1;

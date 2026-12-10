@@ -30,6 +30,7 @@ process.exit(
       ':(exclude,glob)gh-apps/shitpost-reactor/**/*.md',
     ],
     deployArgs: ['--var', `DEPLOY_COMMIT:${sha}`],
+    keepCurrentTriggersOnRollback: true,
     verify: () =>
       poll(async () => (await text('/version'))?.trim() === sha && Boolean((await text('/archive'))?.includes('Newest first'))),
   }),

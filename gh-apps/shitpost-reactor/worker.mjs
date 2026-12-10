@@ -433,7 +433,7 @@ export function renderRss(posts) {
     return `    <item>
       <title>${escapeXml(postTitle(post))}</title>
       <link>${escapeXml(publicPostUrl(post))}</link>
-      <guid isPermaLink="true">${escapeXml(post.url)}</guid>
+      <guid isPermaLink="${post.url === publicPostUrl(post)}">${escapeXml(post.url)}</guid>
       <pubDate>${escapeXml(new Date(post.published_at).toUTCString())}</pubDate>
       <category>${escapeXml(postKind(post))}</category>
       <description>${escapeXml(summary)}</description>

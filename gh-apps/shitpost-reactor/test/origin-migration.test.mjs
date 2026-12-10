@@ -22,7 +22,7 @@ test('legacy feed identities survive while navigable URLs use the durable origin
   const rss = renderRss([post]);
   const atom = renderAtom([post]);
   const json = JSON.parse(renderJsonFeed([post]));
-  assert.ok(rss.includes(`<guid isPermaLink="true">${post.url}</guid>`));
+  assert.ok(rss.includes(`<guid isPermaLink="false">${post.url}</guid>`));
   assert.ok(rss.includes(`<link>${stable}/posts/${post.id}</link>`));
   assert.ok(atom.includes(`<id>${legacy}/</id>`));
   assert.ok(atom.includes(`<id>${post.url}</id>`));

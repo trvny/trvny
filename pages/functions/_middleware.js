@@ -277,7 +277,7 @@ export async function onRequest(context) {
         .format(new Date(date + "T00:00:00Z"));
       const prose = issue.markdown ? `<div class="digest-prose">${renderDigestMarkdown(issue.markdown)}</div>` : "";
       const textView = prose && issue.magazine?.sections?.length
-        ? `<details class="digest-text"><summary>Pełna wersja tekstowa</summary>${prose}</details>`
+        ? `<details class="digest-text"><summary>Oryginalny tekst wydania</summary>${prose}</details>`
         : prose;
       const html = `<nav class="crumb" aria-label="Breadcrumb"><a href="/">TRAVNY</a> / <a href="/przeglad/">CoCzyDziennik</a> / <span aria-current="page">${escapeHtml(issue.title)}</span></nav>
 <article class="article${issue.magazine ? " magazine-issue" : ""}">
@@ -289,7 +289,7 @@ ${renderDigestMagazine(issue.magazine, "lead")}
 ${textView}
 ${issue.magazineUnavailable ? '<p role="status">Część magazynowa jest chwilowo niedostępna.</p>' : ""}
 ${renderDigestMagazine(issue.magazine, "sections")}
-${!issue.markdown && issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Wersja tekstowa</a></p>` : ""}
+${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja tekstowa</a></p>` : ""}
 <p><a href="/przeglad/">Wszystkie wydania</a></p>
 </article>`;
       const ld = JSON.stringify({

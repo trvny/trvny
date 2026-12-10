@@ -330,6 +330,7 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   assert.match(main.join(''),/magazine-issue/);
   assert.match(main.join(''),/<details class="digest-text"><summary>[^<]+<\/summary><div class="digest-prose">[\s\S]*?AI i technologie[\s\S]*?<\/div><\/details>/);
   assert.match(main.join(''),/<\/details>[\s\S]*?class="magazine-section [^"]+"[\s\S]*?Card headline/);
+  assert.match(main.join(''),/href="\/przeglad\/2026-12-06\/index\.md"/);
   head.length=0;
   main.length=0;
   assert.equal((await request('2026-12-07')).status,200);

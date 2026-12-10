@@ -4,6 +4,9 @@ on: # yamllint disable-line rule:truthy
   schedule:
     - cron: "37 1 * * 2,4,6"
       timezone: "Europe/Warsaw"
+    # Retry missed/delayed primary schedule; publish API is idempotent.
+    - cron: "17 3 * * 2,4,6"
+      timezone: "Europe/Warsaw"
   workflow_dispatch:
     inputs:
       issue_date:

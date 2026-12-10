@@ -52,6 +52,8 @@ before evidence collection on alarm and immediate review-completion paths.
 After exhaustion, only an unattempted delivery can renew the budget. Retain
 up to 4,096 delivery fingerprints across queue eviction and renewal until
 terminal cleanup; saturation blocks renewal rather than forgetting history.
+Retry renewal and terminal delivery recording batch related DO writes
+atomically; restart cannot observe reset counters without the matching IDs.
 Only file fingerprints and area labels persist (10min validity, head/base/count
 match); no raw patches or tokens.
 Bind checkpoints to PR update timestamp. Recheck head/base/count and timestamp

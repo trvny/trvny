@@ -1125,11 +1125,12 @@ export class CommentProbeLock {
     let refreshAttempts = ordinary ? (await this.state.storage.get<number>(REFRESH_ATTEMPTS_KEY) ?? 0) : 0;
     const attempted = new Set(ordinary ? ((await this.state.storage.get<string[]>(ATTEMPTED_DELIVERIES_KEY)) ?? []) : []);
     const fingerprints = ordinary ? await Promise.all(deliveries.map(delivery => hash(delivery))) : [];
+    let renew = false;
     if (ordinary && (fileAttempts >= FILE_SCAN_MAX_ATTEMPTS || refreshAttempts >= REFRESH_MAX_ATTEMPTS)) {
       if (attempted.size < ATTEMPTED_DELIVERIES_LIMIT && fingerprints.some(id => !attempted.has(id))) {
         // Keep history across queue eviction and budget renewal. At capacity,
         // fail closed: an absent ID is no longer proof of new work.
-        await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY]);
+        renew = true;
         fileAttempts = 0;
         refreshAttempts = 0;
       }
@@ -1144,10 +1145,22 @@ export class CommentProbeLock {
       }));
       result = { changed: false, commentId: null, quipSource: 'preset', state };
     } else {
-      if (ordinary) await this.state.storage.put({
-        [REFRESH_ATTEMPTS_KEY]: refreshAttempts + 1,
-        [ATTEMPTED_DELIVERIES_KEY]: [...new Set([...attempted, ...fingerprints])].slice(0, ATTEMPTED_DELIVERIES_LIMIT),
-      });
+      if (ordinary) {
+        const entries = {
+          [REFRESH_ATTEMPTS_KEY]: refreshAttempts + 1,
+          [ATTEMPTED_DELIVERIES_KEY]: [...new Set([...attempted, ...fingerprints])].slice(0, ATTEMPTED_DELIVERIES_LIMIT),
+        };
+        // Atomic DO storage batch: renewal cannot reset counters before
+        // recording the delivery that earned the new budget.
+        if (renew) {
+          await Promise.all([
+            this.state.storage.put(entries),
+            this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, FILE_SCAN_KEY]),
+          ]);
+        } else {
+          await this.state.storage.put(entries);
+        }
+      }
       result = target.sourceEvent === 'issues'
         ? await handleGptomekIssueControl(target, this.env)
         : target.sourceEvent === 'gptomek_comment'
@@ -1163,14 +1176,20 @@ export class CommentProbeLock {
       ]);
       return { ok: true, duplicate: false, queued: true, result };
     }
-    if (ordinary) await this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, ATTEMPTED_DELIVERIES_KEY]);
-    await this.state.storage.put(
-      PROCESSED_DELIVERIES_KEY,
-      [
-        ...deliveries,
-        ...processed.filter((delivery) => !deliveries.includes(delivery)),
-      ].slice(0, 64),
-    );
+    const completed = [
+      ...deliveries,
+      ...processed.filter((delivery) => !deliveries.includes(delivery)),
+    ].slice(0, 64);
+    // No intervening await: DO storage commits related writes atomically.
+    // Never reset a spent budget without recording the terminal deliveries.
+    if (ordinary) {
+      await Promise.all([
+        this.state.storage.put(PROCESSED_DELIVERIES_KEY, completed),
+        this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, ATTEMPTED_DELIVERIES_KEY]),
+      ]);
+    } else {
+      await this.state.storage.put(PROCESSED_DELIVERIES_KEY, completed);
+    }
     return { ok: true, duplicate: false, result };
   }
 }

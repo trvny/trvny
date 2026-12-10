@@ -115,7 +115,7 @@ const md = value => esc(value)
 const mdProse = value => String(value ?? '').split(/\r\n?|\n/).map(line =>
   md(line).replace(/^([ \t]*)(\d{1,9})([.)])(?=\s|$)/u, '$1$2\\$3')
     .replace(/^([ \t]*)([-+=])(?=\s|$|[-+=])/u, '$1\\$2')
-    .replace(/^ {4}|^\t/u, indent => indent.replace(/ /g, '&#32;').replace(/\t/g, '&#9;'))
+    .replace(/^(?: {4}| {0,3}\t)/u, indent => indent.replace(/ /g, '&#32;').replace(/\t/g, '&#9;'))
 ).join('\n');
 const mdLink = (url, label) => (isHttpsUrl(url) || isDigestMediaUrl(url))
   ? `[${md(label)}](<${esc(url.replaceAll('<', '%3C').replaceAll('>', '%3E'))}>)` : md(label);

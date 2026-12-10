@@ -188,7 +188,7 @@ function requestBody(payload: JsonObject): { body: string; contentType: string }
   if (Buffer.byteLength(json) <= 131_072) return { body: json, contentType: 'application/json' };
   const { markdown, ...metadata } = payload;
   return {
-    body: 'coczydziennik-v' + (metadata.magazine ? '2' : '1') + '\n' + JSON.stringify(metadata) + '\n---\n' + String(markdown),
+    body: 'coczydziennik-v' + (metadata.magazine ? '2' : '1') + '\n' + JSON.stringify(metadata) + '\n---' + (markdown === undefined ? '' : '\n' + String(markdown)),
     contentType: 'text/markdown',
   };
 }

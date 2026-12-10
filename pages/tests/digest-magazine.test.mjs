@@ -91,10 +91,11 @@ test('Markdown source URLs preserve literal entity-like query values', () => {
 });
 
 test('Markdown export preserves editorial paragraphs and neutralizes block markers', () => {
-  const magazine = {sections:[{kind:'news',title:'News',cards:[{title:'Story',body:'First paragraph.\n\n2026. A year in review\n- Not a list\n---\n    Not code'}]}]};
+  const magazine = {sections:[{kind:'news',title:'News',cards:[{title:'Story',body:'First paragraph.\n\n2026. A year in review\n- Not a list\n---\n    Not code\n\n  \tStill not code & details'}]}]};
   const result = magazineToMarkdown(magazine);
   assert.match(result, /First paragraph\.\n\n2026\\\. A year in review/);
   assert.ok(result.includes('\\- Not a list'));
   assert.ok(result.includes('\\---'));
   assert.ok(result.includes('&#32;&#32;&#32;&#32;Not code'));
+  assert.ok(result.includes('&#32;&#32;&#9;Still not code &amp; details'));
 });

@@ -279,9 +279,11 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   const original=globalThis.HTMLRewriter;
   globalThis.HTMLRewriter=RecordingRewriter;
   t.after(()=>{globalThis.HTMLRewriter=original;sqlite.close();});
-  const rich={...payload,magazine:{cover:{src:'/przeglad/assets/cover.svg',alt:'Cover',credit:'TRAVNY'}}};
+  const cover={src:'/przeglad/assets/cover.svg',alt:'Cover',credit:'TRAVNY'};
+  const rich={...payload,magazine:{cover,sections:[{kind:'news',title:'Magazine news',cards:[{title:'Card headline',body:'Card body'}]}]}};
   assert.equal((await call('publish','owner',rich)).status,201);
   assert.equal((await call('publish','owner',{...payload,date:'2026-12-07'})).status,201);
+  assert.equal((await call('publish','owner',{...payload,date:'2026-12-08',magazine:{cover}})).status,201);
   env.ASSETS.fetch=async input=>new URL(input).pathname.endsWith('.json')
     ? Response.json([]) : new Response('<html><head></head><body><main class="shell"></main></body></html>');
   const request=date=>onRequest({env,request:new Request('https://bartek.lol/przeglad/'+date+'/')});
@@ -298,9 +300,18 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   assert.match(head.join(''),/magazine\.css/);
   assert.match(head.join(''),/magazine\.js/);
   assert.match(main.join(''),/magazine-issue/);
+  assert.match(main.join(''),/<details class="digest-text"><summary>[^<]+<\/summary><div class="digest-prose">[\s\S]*?AI i technologie[\s\S]*?<\/div><\/details>/);
+  assert.match(main.join(''),/<\/details>[\s\S]*?class="magazine-section [^"]+"[\s\S]*?Card headline/);
   head.length=0;
+  main.length=0;
   assert.equal((await request('2026-12-07')).status,200);
   assert.doesNotMatch(head.join(''),/magazine\.(css|js)/);
+  assert.match(main.join(''),/<div class="digest-prose">[\s\S]*?AI i technologie/);
+  assert.doesNotMatch(main.join(''),/class="digest-text"/);
+  main.length=0;
+  assert.equal((await request('2026-12-08')).status,200);
+  assert.match(main.join(''),/<div class="digest-prose">[\s\S]*?AI i technologie/);
+  assert.doesNotMatch(main.join(''),/class="digest-text"/);
 });
 
 const basePublicDay = Date.now();

@@ -11,7 +11,7 @@
 
 ## Send an issue
 
-Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Markdown provides editorial context; avoid duplicating card content. V1 is a legacy compatibility fallback only, not the standard publishing format.
+Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Markdown provides editorial context; avoid duplicating card content. Published runtime editions with magazine sections display the cards by default and retain the complete Markdown in an expandable text view. Plain and cover-only editions retain visible prose. V1 is a legacy compatibility fallback only, not the standard publishing format.
 
 POST https://bartek.lol/api/przeglad/submissions — public submission; no token needed. Guest/owner token optional; pending review.
 POST https://bartek.lol/api/przeglad/publish — owner token only; immediate publication.

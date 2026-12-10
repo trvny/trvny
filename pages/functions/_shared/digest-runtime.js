@@ -49,8 +49,10 @@ export function validateDigestMetadata(value) {
     return { ok: false, error: `Invalid magazine at ${location}: ${reason}` };
   }
   const markdown = value.markdown === undefined ? "" : value.markdown;
-  if (typeof markdown !== "string" || encoder.encode(markdown).length > MAX_MARKDOWN_BYTES
-    || (!markdown.trim() && !magazine?.data.sections?.length)) {
+  if (typeof markdown !== "string" || encoder.encode(markdown).length > MAX_MARKDOWN_BYTES) {
+    return { ok: false, error: "Invalid markdown." };
+  }
+  if (!markdown.trim() && !magazine?.data.sections?.length) {
     return { ok: false, error: "Invalid markdown: required without magazine sections." };
   }
   return { ok: true, value: {
@@ -386,9 +388,9 @@ export function renderDigestMarkdown(markdown) {
 }
 
 export function markdownResponse(issue, headOnly = false) {
-  const parts = ["# " + issue.title, issue.description, issue.markdown,
+  const parts = headOnly ? null : ["# " + issue.title, issue.description, issue.markdown,
     issue.magazine ? magazineToMarkdown(issue.magazine) : issue.magazineUnavailable ? "Magazine content unavailable." : ""];
-  return new Response(headOnly ? null : parts.filter(Boolean).join("\n\n") + "\n", {
+  return new Response(parts ? parts.filter(Boolean).join("\n\n") + "\n" : null, {
     headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store",
       "x-content-type-options": "nosniff", vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
   });

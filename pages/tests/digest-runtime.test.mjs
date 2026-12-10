@@ -229,7 +229,7 @@ test('v2 moderation retains structured content and public Markdown, v1 hash unch
 
 test('magazine-only v2 stores no duplicate prose and exports generated Markdown', async () => {
   const {env,call,sqlite}=fixture();
-  const {markdown,...meta}=payload;
+  const meta={date:payload.date,title:payload.title,description:payload.description};
   const magazine={sections:[{kind:'news',title:'Unique section',layout:'grid',cards:[{title:'Unique story',body:'Full context',links:[{label:'Source',url:'https://example.com/'}]}]}]};
   const rich={...meta,magazine};
   const envelope='coczydziennik-v2\r\n'+JSON.stringify(rich)+'\r\n---';
@@ -239,7 +239,8 @@ test('magazine-only v2 stores no duplicate prose and exports generated Markdown'
     assert.equal(parseDigestEnvelope('text/plain','coczydziennik-v1\n'+JSON.stringify(meta)+'\n---').ok,false);
     assert.equal(parseDigestEnvelope('application/json',JSON.stringify(meta)).ok,false);
     assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...meta,magazine:{}})).ok,false);
-    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...rich,markdown:null})).ok,false);
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...rich,markdown:null})).error,'Invalid markdown.');
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...rich,markdown:'x'.repeat(102401)})).error,'Invalid markdown.');
     const created=await call('publish','owner',rich);
     assert.equal(created.status,201);
     assert.equal(sqlite.prepare('SELECT markdown FROM digest_submissions WHERE id=?').get(created.data.id).markdown,'');

@@ -3,7 +3,7 @@
   "info": {
     "title": "CoCzyDziennik publishing API",
     "version": "2.1.0",
-    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. Public submissions are rate limited, private until approved and do not reserve dates against authenticated publishers. One published issue per date. V1 plain Markdown remains supported; v2 adds a validated magazine object. Ordinary Markdown images remain links."
+    "description": "Direct HTTP publishing and moderation. No SDK, GitHub or MCP required. UTF-8 requests up to 128 KiB. Owner and guest bearer credentials are distinct. See https://bartek.lol/przeglad/llms.txt. Public submissions are rate limited, private until approved and do not reserve dates against authenticated publishers. One published issue per date. V1 plain Markdown remains supported; v2 accepts a complete validated magazine without a second Markdown copy. Ordinary Markdown images remain links."
   },
   "servers": [
     {
@@ -45,7 +45,6 @@
                     "date": "2026-12-06",
                     "title": "CoCzyDziennik",
                     "description": "Issue summary",
-                    "markdown": "## News\n\nVerified facts and [source](https://example.com/).",
                     "magazine": {
                       "sections": [
                         {
@@ -80,7 +79,7 @@
                   "value": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
                 },
                 "v2": {
-                  "value": "coczydziennik-v2\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\",\"magazine\":{\"sections\":[{\"kind\":\"news\",\"title\":\"Najważniejsze\",\"layout\":\"feature\",\"cards\":[{\"title\":\"Verified headline\",\"body\":\"Context and impact.\",\"links\":[{\"label\":\"Source\",\"url\":\"https://example.com/\"}]}]}]}}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+                  "value": "coczydziennik-v2\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\",\"magazine\":{\"sections\":[{\"kind\":\"news\",\"title\":\"Najważniejsze\",\"layout\":\"feature\",\"cards\":[{\"title\":\"Verified headline\",\"body\":\"Context and impact.\",\"links\":[{\"label\":\"Source\",\"url\":\"https://example.com/\"}]}]}]}}\n---"
                 }
               }
             },
@@ -112,21 +111,6 @@
               }
             }
           },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Error413"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error503"
-          },
           "202": {
             "description": "Public submission received or already processed, subject to the same admission limits. No private IDs or moderation status disclosed.",
             "content": {
@@ -150,6 +134,12 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
           "403": {
             "description": "Cross-origin browser submission denied.",
             "content": {
@@ -167,6 +157,12 @@
                 }
               }
             }
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
           },
           "429": {
             "description": "Public inbox quota exceeded. Retry later or use a submit token.",
@@ -194,6 +190,9 @@
                 "description": "Present for short edge rate limits; pending quotas need moderation."
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
           }
         }
       },
@@ -255,7 +254,6 @@
                     "date": "2026-12-06",
                     "title": "CoCzyDziennik",
                     "description": "Issue summary",
-                    "markdown": "## News\n\nVerified facts and [source](https://example.com/).",
                     "magazine": {
                       "sections": [
                         {
@@ -290,7 +288,7 @@
                   "value": "coczydziennik-v1\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\"}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
                 },
                 "v2": {
-                  "value": "coczydziennik-v2\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\",\"magazine\":{\"sections\":[{\"kind\":\"news\",\"title\":\"Najważniejsze\",\"layout\":\"feature\",\"cards\":[{\"title\":\"Verified headline\",\"body\":\"Context and impact.\",\"links\":[{\"label\":\"Source\",\"url\":\"https://example.com/\"}]}]}]}}\n---\n## News\n\nVerified facts and [source](https://example.com/)."
+                  "value": "coczydziennik-v2\n{\"date\":\"2026-12-06\",\"title\":\"CoCzyDziennik\",\"description\":\"Issue summary\",\"magazine\":{\"sections\":[{\"kind\":\"news\",\"title\":\"Najważniejsze\",\"layout\":\"feature\",\"cards\":[{\"title\":\"Verified headline\",\"body\":\"Context and impact.\",\"links\":[{\"label\":\"Source\",\"url\":\"https://example.com/\"}]}]}]}}\n---"
                 }
               }
             },
@@ -518,8 +516,7 @@
         "required": [
           "date",
           "title",
-          "description",
-          "markdown"
+          "description"
         ],
         "properties": {
           "date": {
@@ -538,17 +535,47 @@
           },
           "markdown": {
             "type": "string",
-            "minLength": 1,
-            "description": "UTF-8 Markdown; at most 102400 bytes. Raw HTML not executed. External images become links."
+            "description": "Optional for magazine with nonempty sections. Required and nonblank otherwise. At most 102400 UTF-8 bytes. Raw HTML not executed. External images become links."
           },
           "magazine": {
             "$ref": "./magazine.schema.json"
           }
-        }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "markdown"
+            ],
+            "properties": {
+              "markdown": {
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "required": [
+              "magazine"
+            ],
+            "properties": {
+              "magazine": {
+                "type": "object",
+                "required": [
+                  "sections"
+                ],
+                "properties": {
+                  "sections": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        ]
       },
       "Envelope": {
         "type": "string",
-        "description": "Line 1 coczydziennik-v1 or coczydziennik-v2; line 2 JSON object with date, title, description (v2 additionally requires magazine); line 3 ---; remainder nonblank Markdown. LF or CRLF."
+        "description": "Line 1 coczydziennik-v1 or coczydziennik-v2; line 2 JSON object with date, title, description (v2 additionally requires magazine); line 3 ---; v1 requires nonblank Markdown, v2 with nonempty magazine sections may end at delimiter. LF or CRLF."
       },
       "Receipt": {
         "type": "object",
@@ -707,8 +734,8 @@
                 "properties": {
                   "markdown": {
                     "type": "string",
-                    "minLength": 1,
-                    "description": "UTF-8 Markdown; at most 102400 bytes. Raw HTML not executed."
+                    "minLength": 0,
+                    "description": "Stored legacy prose; empty for magazine-only editions. UTF-8, max 102400 bytes. Raw HTML not executed."
                   },
                   "magazine": {
                     "$ref": "./magazine.schema.json"

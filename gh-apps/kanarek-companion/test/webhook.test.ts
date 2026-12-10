@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
+import { hash } from '../src/companion/quip.ts';
 import { GptomekWebhookJob } from '../src/gptomek/gptomek-webhook.ts';
 
 import worker, {
@@ -515,7 +516,7 @@ test('new delivery after retry exhaustion gets a fresh attempt before cleanup', 
     await lock().alarm();
   }
   assert.equal(refreshes, 6);
-  assert.deepEqual(values.get('companion-attempted-deliveries'), ['ci']);
+  assert.deepEqual(values.get('companion-attempted-deliveries'), [await hash('ci')]);
   failing = false;
   await send('new-ci');
   alarm = null;
@@ -531,6 +532,36 @@ test('new delivery after retry exhaustion gets a fresh attempt before cleanup', 
   assert.equal(refreshes, 8);
   assert.equal(alarm, null);
   assert.equal(values.has('pending-target'), false);
+
+  // An ID evicted from the 64-item pending queue is still attempted.
+  failing = true;
+  await send('old-ci');
+  alarm = null;
+  await lock().alarm();
+  for (let i = 0; i < 64; i += 1) await send('burst-' + i);
+  assert.equal((values.get('pending-deliveries') as string[]).includes('old-ci'), false);
+  for (let i = 0; i < 5; i += 1) {
+    alarm = null;
+    await lock().alarm();
+  }
+  assert.equal(refreshes, 14);
+  assert.ok((values.get('companion-attempted-deliveries') as string[]).includes(await hash('old-ci')));
+  await send('old-ci');
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 14);
+  assert.equal(alarm, null);
+  assert.equal(values.has('companion-attempted-deliveries'), false);
+
+  // A full history cannot prove that an absent fingerprint is new.
+  await send('saturated');
+  values.set('companion-refresh-attempts', 6);
+  values.set('companion-attempted-deliveries', Array.from({ length: 4_096 }, (_, i) => i.toString(16).padStart(16, '0')));
+  alarm = null;
+  await lock().alarm();
+  assert.equal(refreshes, 14);
+  assert.equal(values.has('companion-attempted-deliveries'), false);
+  assert.equal(alarm, null);
 });
 
 test('coalesces normal companion activity into ten-minute refresh windows', () => {

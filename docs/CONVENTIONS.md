@@ -4,7 +4,6 @@
 
 - TypeScript/JavaScript modules are predominantly kebab-case; types/classes use PascalCase; functions use camelCase.
 - Worker bindings, secrets and major constants use uppercase names such as `STATUS_MCP_TOKEN` and `TASK_QUEUE`.
-- Imports are package-local and relative; there is no repository-wide barrel or path-alias convention.
 - Keep feature code inside its owning component instead of adding a parallel shared layer without a real reuse case.
 
 ## Formatting and modules

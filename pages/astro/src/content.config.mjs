@@ -34,6 +34,8 @@ const texts = defineCollection({
     lang: text.optional(),
     titleLang: text.optional(),
     featured: z.boolean().default(false),
+    featureOrder: z.number().int().optional(),
+    featuredOnly: z.boolean().optional(),
   }),
 });
 

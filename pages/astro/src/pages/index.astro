@@ -322,8 +322,12 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 (async () => {
   const list = document.getElementById("tvHomeChannels");
   const intro = document.getElementById("tvHomeIntro");
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timeout = setTimeout(cancel, 6000);
+  document.addEventListener("astro:before-swap", cancel, { once: true });
   try {
-    const response = await fetch("/tv/api/channels", { signal: AbortSignal.timeout(6000) });
+    const response = await fetch("/tv/api/channels", { signal: controller.signal });
     if (!response.ok) return;
     const { channels } = await response.json();
     if (!list.isConnected || !Array.isArray(channels) || !channels.length) return;
@@ -344,6 +348,9 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     list.hidden = false;
   } catch {
     // Keep the catalogue link available.
+  } finally {
+    clearTimeout(timeout);
+    document.removeEventListener("astro:before-swap", cancel);
   }
 })();
 </script>

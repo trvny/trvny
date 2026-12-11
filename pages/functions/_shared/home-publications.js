@@ -53,7 +53,7 @@ function renderTexts(posts, digests, shitposts) {
     .sort((a, b) => (a.featureOrder ?? 0) - (b.featureOrder ?? 0));
   const latestDigest = digests.filter((post) => publicationPath(post)).sort(latestFirst)[0];
   const entries = [
-    ...posts.filter((post) => !featured.includes(post) && publicationPath(post)).map((value) => ({ type: "text", value })),
+    ...posts.filter((post) => !post.featuredOnly && publicationPath(post)).map((value) => ({ type: "text", value })),
     ...(latestDigest ? [{ type: "digest", value: latestDigest }] : []),
     ...shitposts.slice(0, 1).map((value) => ({ type: "shitpost", value })),
   ].sort((a, b) => latestFirst(a.value, b.value));
@@ -69,7 +69,7 @@ function renderTexts(posts, digests, shitposts) {
   const featuredControls = featured.length > 1 ? `<div class="rail-controls" id="featuredDots">
     <span class="rail-hint">SWIPE ↔</span>
     <div class="rail-dots" role="group" aria-label="Choose a featured publication">
-      ${featured.map((post, index) => `<button type="button" data-slide="${index}" aria-label="${escapeHtml(post.title)}" aria-pressed="${index === 0}">${601 + index}</button>`).join("")}
+      ${featured.map((post, index) => `<button type="button" data-slide="${index}" aria-label="P${601 + index} · ${escapeHtml(post.title)}" aria-pressed="${index === 0}">P${601 + index}</button>`).join("")}
     </div>
     <button class="rail-pause" lang="en" type="button" data-rail-toggle aria-label="Pause automatic rotation" hidden>Pause</button>
   </div>` : "";

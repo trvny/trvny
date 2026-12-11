@@ -13,7 +13,8 @@
       "cenzura"
     ],
     "featured": true,
-    "featureOrder": 3
+    "featureOrder": 3,
+    "featuredOnly": true
   },
   {
     "slug": "githubowa-kraina",

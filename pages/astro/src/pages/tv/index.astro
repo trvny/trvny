@@ -282,7 +282,7 @@ async function refreshTv() {
     rows.innerHTML = channels.map(tvRow).join("");
     counter.textContent = String(channels.length);
   } catch {
-    if (rows.isConnected) rows.textContent = "Katalog chwilowo niedostępny. Użyj playlisty M3U poniżej.";
+    if (rows.isConnected) rows.textContent = "Katalog chwilowo niedostępny. Użyj zapasowej playlisty M3U poniżej.";
   }
 }
 void refreshTv();

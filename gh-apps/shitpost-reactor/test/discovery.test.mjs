@@ -59,10 +59,20 @@ test('individual posts expose truthful BlogPosting schema and publication date',
   assert.match(html, /<time datetime="2026-10-01T18:01:00.000Z">/);
 });
 
-test('sitemap stays fixed and never reads archive storage', async () => {
+test('sitemap includes canonical post URLs from one current archive index read', async () => {
   const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
     FEED: {
-      get: async () => assert.fail('sitemap must not read R2'),
+      get: async (key) => {
+        assert.equal(key, 'index.json');
+        return {
+          customMetadata: { archive_index_version: '2' },
+          json: async () => [
+            { id: 'gh-123-1', published_at: '2026-12-10T12:00:00Z' },
+            { id: 'gh-124-1', published_at: '2026-12-11T12:00:00Z' },
+            { id: 'private-proposal', published_at: '2026-12-11T12:00:00Z' },
+          ],
+        };
+      },
       list: async () => assert.fail('sitemap must not list R2'),
     },
   });
@@ -71,6 +81,8 @@ test('sitemap stays fixed and never reads archive storage', async () => {
   assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), [
     'https://shitpost.bartek.lol/',
     'https://shitpost.bartek.lol/archive',
+    'https://shitpost.bartek.lol/posts/gh-124-1',
+    'https://shitpost.bartek.lol/posts/gh-123-1',
   ]);
   assert.doesNotMatch(xml, /<lastmod>/);
 });

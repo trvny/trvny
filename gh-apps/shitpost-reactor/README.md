@@ -46,9 +46,8 @@ The workflow still needs only the existing repository secret `KANAREK_REVIEW_ROU
 - `https://shitpost.bartek.lol/atom.xml` — Atom 1.0;
 - `https://shitpost.bartek.lol/feed.json` — JSON Feed 1.1;
 - `https://shitpost.bartek.lol/sitemap.xml`, `/robots.txt` and
-  `/llms.txt`, `/llms-full.txt` — crawler and agent discovery; sitemap lists only home and
-  archive, independent of post count; individual posts remain reachable through
-  archives and feeds;
+  `/llms.txt`, `/llms-full.txt` — crawler and agent discovery. Sitemap includes
+  home, archive and published post permalinks from the archive index;
 - `/site.webmanifest` and `/browserconfig.xml` — installability/platform metadata;
 - `/favicon.svg`, classic `/favicon.ico`, PNG favicon sizes, Apple touch icon and manifest icons — one generated icon propagated across browsers, feeds and install surfaces;
 - `/posts/gh-<run_id>-<run_attempt>` — stable canonical page for each published entry;

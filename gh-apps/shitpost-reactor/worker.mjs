@@ -525,8 +525,9 @@ export function renderJsonFeed(posts) {
   }, null, 2)}\n`;
 }
 
-function renderSitemap() {
-  const urls = ['/', '/archive'].map((path) => `  <url><loc>${escapeXml(SITE_URL + path)}</loc></url>`).join('\n');
+function renderSitemap(entries) {
+  const paths = ['/', '/archive', ...entries.map(({ id }) => '/posts/' + id)];
+  const urls = paths.map((path) => `  <url><loc>${escapeXml(SITE_URL + path)}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
@@ -949,9 +950,9 @@ async function handleGet(url, env, renderPage) {
     return response('not found\n', 'text/plain; charset=utf-8', { status: 404, cache: 'public, max-age=60' });
   }
 
-  // Stable discovery pages only. Posts remain discoverable via archive and feeds.
   if (url.pathname === '/sitemap.xml') {
-    return response(renderSitemap(), 'application/xml; charset=utf-8', { cache: 'public, max-age=3600' });
+    const entries = await readCompleteIndex(env);
+    return response(renderSitemap(entries), 'application/xml; charset=utf-8', { cache: 'public, max-age=3600' });
   }
 
   const posts = await readPosts(env);

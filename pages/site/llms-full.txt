@@ -225,15 +225,18 @@ The service combines multiple sources for Kościelec in Chrzanów and includes t
 - Editorial satire and archive: https://shitpost.bartek.lol/
 - LLM guide: https://shitpost.bartek.lol/llms.txt
 - Full guide: https://shitpost.bartek.lol/llms-full.txt
+- API catalog: https://shitpost.bartek.lol/.well-known/api-catalog
 - Sitemap: https://shitpost.bartek.lol/sitemap.xml
 
 ### Feedseek
 
 - Directory: https://rss.bartek.lol/
-- LLM guide: https://trvny.github.io/feedseek/llms.txt
-- Full guide: https://trvny.github.io/feedseek/llms-full.txt
+- LLM guide: https://rss.bartek.lol/llms.txt
+- Full guide: https://rss.bartek.lol/llms-full.txt
 - Markdown directory: https://trvny.github.io/feedseek/index.md
 - OPML bundle: https://trvny.github.io/feedseek/subscriptions.opml
+- API catalog: https://rss.bartek.lol/.well-known/api-catalog
+- Remote MCP: https://rss.bartek.lol/mcp (read-only)
 - Sitemap: https://rss.bartek.lol/sitemap.xml
 - Source: https://github.com/trvny/feedseek
 
@@ -248,6 +251,7 @@ Feedseek publishes self-updating Atom/RSS feeds, JSON Feed sidecars, OPML and a 
 - Full guide: https://streambench.bartek.lol/llms-full.txt
 - Health JSON: https://streambench.bartek.lol/health
 - Provider manifest: https://streambench.bartek.lol/api/providers
+- API catalog: https://streambench.bartek.lol/.well-known/api-catalog
 
 Streambench is a local-first IPTV, internet-radio, HLS, M3U/M3U8 and XMLTV workshop. Local files, edits, favorites and history remain in the browser.
 
@@ -282,6 +286,7 @@ Doc Bench edits text and structured documents and performs PDF maintenance local
 ## Discovery files
 
 - ARD resource manifest: https://bartek.lol/.well-known/ard.json
+- RFC 9727 API catalog: https://bartek.lol/.well-known/api-catalog (generated from ARD; nested service catalogs stay authoritative).
 - Legacy AI Catalog alias: https://bartek.lol/.well-known/ai-catalog.json
 - Sitemap: https://bartek.lol/sitemap.xml
 - Robots policy: https://bartek.lol/robots.txt

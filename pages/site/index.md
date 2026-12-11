@@ -35,6 +35,7 @@ Creator: Bartek (TRAVNY / trvny); the `travnie` GitHub organization hosts compan
 - [Unified publications · Atom](https://bartek.lol/teksty/feed.xml): articles, CoCzyDziennik and editorial commentary
 - [Concise LLM guide](https://bartek.lol/llms.txt)
 - [Full LLM guide](https://bartek.lol/llms-full.txt)
+- [API catalog](https://bartek.lol/.well-known/api-catalog)
 - [Sitemap](https://bartek.lol/sitemap.xml)
 - [Robots policy](https://bartek.lol/robots.txt)
 - [Web manifest](https://bartek.lol/site.webmanifest)

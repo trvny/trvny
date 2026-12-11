@@ -192,7 +192,7 @@
       "displayName": "CoCzyDziennik publishing API",
       "type": "application/json",
       "url": "https://bartek.lol/przeglad/openapi.json",
-      "description": "OpenAPI 3.1 contract for authenticated digest submission, publishing and moderation. Public schema; writes require scoped bearer tokens.",
+      "description": "OpenAPI 3.1 contract: public rate-limited submissions; owner bearer token required for publishing and moderation.",
       "capabilities": [
         "publication-submission",
         "publication-moderation"
@@ -200,6 +200,76 @@
       "representativeQueries": [
         "Submit a CoCzyDziennik issue for moderation",
         "Find the HTTP publishing contract without MCP"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:feedseek-api",
+      "displayName": "Feedseek API catalog",
+      "type": "application/linkset+json",
+      "url": "https://rss.bartek.lol/.well-known/api-catalog",
+      "description": "Read-only feed catalog, search and published Model Feeds.",
+      "capabilities": [
+        "api-discovery"
+      ],
+      "representativeQueries": [
+        "Discover Feedseek public APIs",
+        "Find the Feedseek API documentation"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:reactor-api",
+      "displayName": "Shitpost Reactor API catalog",
+      "type": "application/linkset+json",
+      "url": "https://shitpost.bartek.lol/.well-known/api-catalog",
+      "description": "Public satire feed and moderated draft submissions.",
+      "capabilities": [
+        "api-discovery"
+      ],
+      "representativeQueries": [
+        "Discover Shitpost Reactor public APIs",
+        "Find the Shitpost Reactor API documentation"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:streambench-api",
+      "displayName": "Streambench API catalog",
+      "type": "application/linkset+json",
+      "url": "https://streambench.bartek.lol/.well-known/api-catalog",
+      "description": "Public streaming provider and integration APIs.",
+      "capabilities": [
+        "api-discovery"
+      ],
+      "representativeQueries": [
+        "Discover Streambench public APIs",
+        "Find the Streambench API documentation"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:api:radio",
+      "displayName": "TRAVNY radio metadata",
+      "type": "application/json",
+      "url": "https://bartek.lol/api/radio-station?station=travny",
+      "description": "Read-only current station metadata.",
+      "capabilities": [
+        "radio-metadata"
+      ],
+      "representativeQueries": [
+        "What is playing on TRAVNY Radio?",
+        "Find current song and stream metadata"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:api:tv-channels",
+      "displayName": "TVPI channels",
+      "type": "application/json",
+      "url": "https://bartek.lol/tv/api/channels",
+      "description": "Read-only channel directory; does not guarantee playback.",
+      "capabilities": [
+        "tv-channel-discovery"
+      ],
+      "representativeQueries": [
+        "List TV channels",
+        "Find channel identifiers"
       ]
     }
   ]

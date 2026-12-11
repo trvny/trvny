@@ -18,6 +18,7 @@ const REDIRECT_HOSTS = new Set(["tvpi.pages.dev", "travny.pages.dev", "trfny.com
 const FEED_ALIAS_HOSTS = new Set(["trfny.com", "www.trfny.com"]);
 const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
+  ["/.well-known/api-catalog", 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'],
   ["/.well-known/ard.json", "application/ard+json"],
   ["/przeglad/openapi.json", "application/json"],
   ["/przeglad/magazine.schema.json", "application/schema+json"],
@@ -219,6 +220,10 @@ export async function onRequest(context) {
     const headers = new Headers(asset.headers);
     headers.set("content-type", AGENT_DISCOVERY.get(url.pathname) + "; charset=utf-8");
     headers.set("access-control-allow-origin", "*");
+    if (url.pathname === "/.well-known/api-catalog") {
+      headers.set("link", '</.well-known/api-catalog>; rel="api-catalog"');
+      headers.set("x-robots-tag", "noindex, follow");
+    }
     return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : asset.body, {
       status: asset.status,
       statusText: asset.statusText,
@@ -482,6 +487,7 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
       ? `<${alternate}>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"`
       : "</llms.txt>; rel=\"describedby\"",
   );
+  headers.append("link", '</.well-known/api-catalog>; rel="api-catalog"');
   if (isPreviewHost(url.hostname) || url.pathname.startsWith("/przeglad/inbox")) headers.set("x-robots-tag", "noindex, follow");
   headers.delete("content-length");
   headers.delete("etag");

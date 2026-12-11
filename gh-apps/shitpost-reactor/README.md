@@ -12,10 +12,12 @@ Small scheduled shitpost generator and public feed. GitHub Actions is the only c
 
 ## Hub reader
 
-`REACTOR_SERVICE` receives read-only requests for `https://bartek.lol/shitpost/`.
-Same Astro pages, R2 records and archive. Mounted feeds keep existing item IDs.
-Publishing, proposals and moderation stay on the Reactor origin. The Hub
-registers only the read WebMCP tool. Scheduled Node scripts remain JavaScript.
+Internal reader contract for the Hub rollout:
+`REACTOR_SERVICE` serves read-only requests for `https://bartek.lol/shitpost/`
+once the Hub route is deployed. Same Astro pages, R2 records and archive.
+Mounted feeds keep existing item IDs. Publishing, proposals and moderation
+stay on the Reactor origin. Hub WebMCP reads the public feed.
+Scheduled Node scripts remain JavaScript.
 
 ## Flow
 

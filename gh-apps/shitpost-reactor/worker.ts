@@ -22,6 +22,11 @@ const READER_PATHS = new Set([
   '/webmcp.js', '/site.webmanifest', '/browserconfig.xml',
 ]);
 
+const PAGE_LOCALES = new Map([
+  ['pl', 'pl_PL'], ['en', 'en_US'], ['de', 'de_DE'], ['fr', 'fr_FR'], ['es', 'es_ES'],
+  ['it', 'it_IT'], ['ru', 'ru_RU'], ['ja', 'ja_JP'], ['zh-Hans', 'zh_CN'],
+]);
+
 const FEED_TITLE = 'Reactor';
 const FEED_DESCRIPTION = 'Komentarze i obserwacje z pogranicza technologii, kultury i codzienności.';
 const FEED_LIMIT = 50;
@@ -106,10 +111,6 @@ function nonEmptyString(value: unknown, field: string, maxLength: number) {
   const result = value.trim();
   if (result.length > maxLength) throw new Error(`invalid_${field}_length`);
   return result;
-}
-
-function recordField(value: unknown, key: string) {
-  return isObject(value) ? value[key] : undefined;
 }
 
 function optionalHeadline(content: Record<string, unknown>) {
@@ -235,9 +236,10 @@ export function validateEditorial(value: unknown, record: Draft) {
   });
   const pick = value.pick;
   if (typeof pick !== 'number' || !Number.isInteger(pick) || pick < 0 || pick >= candidates.length) throw new Error('invalid_editorial_pick');
+  const judgeSource = isObject(value.judge) ? value.judge : null;
   const judge = value.judge == null ? null : {
-    provider: nonEmptyString(recordField(value.judge, 'provider'), 'editorial_judge_provider', 200),
-    model: nonEmptyString(recordField(value.judge, 'model'), 'editorial_judge_model', 200),
+    provider: nonEmptyString(judgeSource?.provider, 'editorial_judge_provider', 200),
+    model: nonEmptyString(judgeSource?.model, 'editorial_judge_model', 200),
   };
   // One survivor needs no private vault entry. Two finalists: store only loser.
   if (candidates.length === 1) return null;
@@ -690,14 +692,13 @@ function pageView({
   description = FEED_DESCRIPTION, language = 'pl', robots = 'index,follow,max-image-preview:large',
   olderHref = null, newerHref = null,
 }: PageInput): ReactorView {
-  const locales: Record<string, string> = { pl: 'pl_PL', en: 'en_US', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ru: 'ru_RU', ja: 'ja_JP', 'zh-Hans': 'zh_CN' };
-  const locale = locales[language] || 'en_US';
+  const locale = PAGE_LOCALES.get(language) ?? 'en_US';
   const basePath = new URL(siteUrl).pathname.replace(/\/$/u, '');
   return {
     basePath, mode, posts: posts.map(post => postView(post, basePath)), title: cleanXml(title), description: cleanXml(description),
     canonicalUrl, socialImage, language, locale, robots,
     olderHref: olderHref && basePath + olderHref, newerHref: newerHref && basePath + newerHref,
-    structuredData: structuredData || collectionStructuredData(canonicalUrl, title, description, language),
+    structuredData: structuredData || collectionStructuredData(canonicalUrl, title, description, language, siteUrl),
   };
 }
 

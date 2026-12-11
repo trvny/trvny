@@ -526,7 +526,8 @@ export function renderJsonFeed(posts) {
 }
 
 function renderSitemap(entries) {
-  const paths = ['/', '/archive', ...entries.map(({ id }) => '/posts/' + id)];
+  const posts = entries.slice(0, 49_998); // Sitemap URL limit minus home and archive.
+  const paths = ['/', '/archive', ...posts.map(({ id }) => '/posts/' + id)];
   const urls = paths.map((path) => `  <url><loc>${escapeXml(SITE_URL + path)}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
@@ -951,8 +952,10 @@ async function handleGet(url, env, renderPage) {
   }
 
   if (url.pathname === '/sitemap.xml') {
-    const entries = await readCompleteIndex(env);
-    return response(renderSitemap(entries), 'application/xml; charset=utf-8', { cache: 'public, max-age=3600' });
+    const entries = await readIndex(env).catch(() => null);
+    return response(renderSitemap(entries ?? []), 'application/xml; charset=utf-8', {
+      cache: entries ? 'public, max-age=3600' : 'public, max-age=60',
+    });
   }
 
   const posts = await readPosts(env);

@@ -60,9 +60,11 @@ test('individual posts expose truthful BlogPosting schema and publication date',
 });
 
 test('sitemap includes canonical post URLs from one current archive index read', async () => {
+  let reads = 0;
   const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
     FEED: {
       get: async (key) => {
+        reads++;
         assert.equal(key, 'index.json');
         return {
           customMetadata: { archive_index_version: '2' },
@@ -76,6 +78,7 @@ test('sitemap includes canonical post URLs from one current archive index read',
       list: async () => assert.fail('sitemap must not list R2'),
     },
   });
+  assert.equal(reads, 1);
   assert.equal(response.status, 200);
   const xml = await response.text();
   assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), [
@@ -85,6 +88,15 @@ test('sitemap includes canonical post URLs from one current archive index read',
     'https://shitpost.bartek.lol/posts/gh-123-1',
   ]);
   assert.doesNotMatch(xml, /<lastmod>/);
+});
+
+test('sitemap keeps stable pages during an archive storage outage', async () => {
+  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
+    FEED: { get: async () => { throw new Error('R2 unavailable'); } },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+  assert.match(await response.text(), /<loc>https:\/\/shitpost\.bartek\.lol\/archive<\/loc>/);
 });
 
 test('homepage hides the description while retaining discovery metadata', async () => {

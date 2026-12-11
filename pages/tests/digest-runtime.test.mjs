@@ -227,6 +227,33 @@ test('v2 moderation retains structured content and public Markdown, v1 hash unch
   } finally { sqlite.close(); }
 });
 
+test('magazine-only v2 stores no duplicate prose and exports generated Markdown', async () => {
+  const {env,call,sqlite}=fixture();
+  const meta={date:payload.date,title:payload.title,description:payload.description};
+  const magazine={sections:[{kind:'news',title:'Unique section',layout:'grid',cards:[{title:'Unique story',body:'Full context',links:[{label:'Source',url:'https://example.com/'}]}]}]};
+  const rich={...meta,magazine};
+  const envelope='coczydziennik-v2\r\n'+JSON.stringify(rich)+'\r\n---';
+  try {
+    assert.deepEqual(parseDigestEnvelope('text/markdown',envelope).value,{...rich,markdown:''});
+    assert.deepEqual(parseDigestEnvelope('text/markdown',envelope+'\r\n').value,{...rich,markdown:''});
+    assert.equal(parseDigestEnvelope('text/plain','coczydziennik-v1\n'+JSON.stringify(meta)+'\n---').ok,false);
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify(meta)).ok,false);
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...meta,magazine:{}})).ok,false);
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...rich,markdown:null})).error,'Invalid markdown.');
+    assert.equal(parseDigestEnvelope('application/json',JSON.stringify({...rich,markdown:'x'.repeat(102401)})).error,'Invalid markdown.');
+    const created=await call('publish','owner',rich);
+    assert.equal(created.status,201);
+    assert.equal(sqlite.prepare('SELECT markdown FROM digest_submissions WHERE id=?').get(created.data.id).markdown,'');
+    assert.equal((await call('publish','owner',{...rich,markdown:''})).data.id,created.data.id);
+    assert.equal((await getPublishedIssue(env,payload.date)).markdown,'');
+    const response=await onRequest({request:new Request('https://bartek.lol/przeglad/'+payload.date+'/index.md'),env});
+    const result=await response.text();
+    assert.equal(result.split('### Unique story').length,2);
+    assert.match(result,/Full context/);
+    assert.match(result,/https:\/\/example\.com\//);
+  } finally { sqlite.close(); }
+});
+
 test('v2 rejects invalid media and unrecognized fields', () => {
   const invalid = [
     {cover:{src:'javascript:alert(1)',alt:'x',credit:'x'}},
@@ -279,9 +306,12 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   const original=globalThis.HTMLRewriter;
   globalThis.HTMLRewriter=RecordingRewriter;
   t.after(()=>{globalThis.HTMLRewriter=original;sqlite.close();});
-  const rich={...payload,magazine:{cover:{src:'/przeglad/assets/cover.svg',alt:'Cover',credit:'TRAVNY'}}};
+  const cover={src:'/przeglad/assets/cover.svg',alt:'Cover',credit:'TRAVNY'};
+  const rich={...payload,magazine:{cover,sections:[{kind:'news',title:'Magazine news',cards:[{title:'Card headline',body:'Card body'}]}]}};
   assert.equal((await call('publish','owner',rich)).status,201);
   assert.equal((await call('publish','owner',{...payload,date:'2026-12-07'})).status,201);
+  assert.equal((await call('publish','owner',{...payload,date:'2026-12-08',magazine:{cover}})).status,201);
+  assert.equal((await call('publish','owner',{...rich,date:'2026-12-09',markdown:''})).status,201);
   env.ASSETS.fetch=async input=>new URL(input).pathname.endsWith('.json')
     ? Response.json([]) : new Response('<html><head></head><body><main class="shell"></main></body></html>');
   const request=date=>onRequest({env,request:new Request('https://bartek.lol/przeglad/'+date+'/')});
@@ -298,9 +328,24 @@ test('runtime HTML loads magazine assets only on rich issue pages', async t => {
   assert.match(head.join(''),/magazine\.css/);
   assert.match(head.join(''),/magazine\.js/);
   assert.match(main.join(''),/magazine-issue/);
+  assert.match(main.join(''),/<details class="digest-text"><summary>[^<]+<\/summary><div class="digest-prose">[\s\S]*?AI i technologie[\s\S]*?<\/div><\/details>/);
+  assert.match(main.join(''),/<\/details>[\s\S]*?class="magazine-section [^"]+"[\s\S]*?Card headline/);
+  assert.match(main.join(''),/href="\/przeglad\/2026-12-06\/index\.md"/);
   head.length=0;
+  main.length=0;
   assert.equal((await request('2026-12-07')).status,200);
   assert.doesNotMatch(head.join(''),/magazine\.(css|js)/);
+  assert.match(main.join(''),/<div class="digest-prose">[\s\S]*?AI i technologie/);
+  assert.doesNotMatch(main.join(''),/class="digest-text"/);
+  main.length=0;
+  assert.equal((await request('2026-12-08')).status,200);
+  assert.match(main.join(''),/<div class="digest-prose">[\s\S]*?AI i technologie/);
+  assert.doesNotMatch(main.join(''),/class="digest-text"/);
+  main.length=0;
+  assert.equal((await request('2026-12-09')).status,200);
+  assert.doesNotMatch(main.join(''),/class="digest-(?:text|prose)"/);
+  assert.match(main.join(''),/Card headline/);
+  assert.match(main.join(''),/href="\/przeglad\/2026-12-09\/index\.md"/);
 });
 
 const basePublicDay = Date.now();

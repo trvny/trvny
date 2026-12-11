@@ -41,10 +41,6 @@ export function validateDigestMetadata(value) {
     if (typeof value[field] !== "string" || !value[field].trim() || [...value[field]].length > max
       || [...value[field]].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return { ok: false, error: `Invalid ${field}.` };
   }
-  if (typeof value.markdown !== "string" || !value.markdown.trim()
-    || encoder.encode(value.markdown).length > MAX_MARKDOWN_BYTES) {
-    return { ok: false, error: "Invalid markdown." };
-  }
   const magazine = value.magazine === undefined ? null : magazineSchema.safeParse(value.magazine);
   if (magazine && !magazine.success) {
     const problem = magazine.error.issues[0];
@@ -52,10 +48,18 @@ export function validateDigestMetadata(value) {
     const reason = problem.code === "unrecognized_keys" ? "Unknown field." : problem.message;
     return { ok: false, error: `Invalid magazine at ${location}: ${reason}` };
   }
+  const markdown = value.markdown === undefined ? "" : value.markdown;
+  if (typeof markdown !== "string" || encoder.encode(markdown).length > MAX_MARKDOWN_BYTES) {
+    return { ok: false, error: "Invalid markdown." };
+  }
+  if (!markdown.trim() && !magazine?.data.sections?.length) {
+    return { ok: false, error: "Invalid markdown: required without magazine sections." };
+  }
   return { ok: true, value: {
     ...(magazine ? { magazine: magazine.data } : {}),
     date: value.date, title: value.title.trim(), description: value.description.trim(),
-    markdown: value.markdown.replace(/\r\n?/g, "\n").trim(),
+    // Empty string marks magazine-only editions; no second stored copy.
+    markdown: markdown.replace(/\r\n?/g, "\n").trim(),
   } };
 }
 
@@ -64,13 +68,13 @@ export function parseDigestEnvelope(contentType, text) {
   try {
     if (type === "application/json") return validateDigestMetadata(JSON.parse(text));
     if (!["text/plain", "text/markdown"].includes(type)) return { ok: false, error: "Unsupported content type." };
-    const envelope = /^coczydziennik-v([12])\r?\n([^\r\n]+)\r?\n---\r?\n([\s\S]+)$/u.exec(text);
+    const envelope = /^coczydziennik-v([12])\r?\n([^\r\n]+)\r?\n---(?:\r?\n([\s\S]*))?$/u.exec(text);
     if (!envelope) return { ok: false, error: "Invalid envelope." };
     const metadata = JSON.parse(envelope[2]);
     if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || "markdown" in metadata || (envelope[1] === "2") !== ("magazine" in metadata)) {
       return { ok: false, error: "Invalid envelope metadata." };
     }
-    return validateDigestMetadata({ ...metadata, markdown: envelope[3] });
+    return validateDigestMetadata({ ...metadata, markdown: envelope[3] ?? "" });
   } catch {
     return { ok: false, error: "Invalid JSON." };
   }
@@ -384,7 +388,9 @@ export function renderDigestMarkdown(markdown) {
 }
 
 export function markdownResponse(issue, headOnly = false) {
-  return new Response(headOnly ? null : "# " + issue.title + "\n\n" + issue.description + "\n\n" + issue.markdown + (issue.magazine ? "\n\n" + magazineToMarkdown(issue.magazine) : issue.magazineUnavailable ? "\n\nMagazine content unavailable." : "") + "\n", {
+  const parts = headOnly ? null : ["# " + issue.title, issue.description, issue.markdown,
+    issue.magazine ? magazineToMarkdown(issue.magazine) : issue.magazineUnavailable ? "Magazine content unavailable." : ""];
+  return new Response(parts ? parts.filter(Boolean).join("\n\n") + "\n" : null, {
     headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store",
       "x-content-type-options": "nosniff", vary: "Accept", link: "<https://bartek.lol/przeglad/" + issue.date + "/>; rel=\"canonical\"" },
   });

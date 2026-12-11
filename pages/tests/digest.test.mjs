@@ -18,7 +18,7 @@ test('digest archive is built and only its landing page is listed in the sitemap
 
 test('featured project metadata remains in the canonical publication catalog', async () => {
   const posts = JSON.parse(await readFile(new URL('../site/teksty/posts.json', import.meta.url), 'utf8'));
-  for (const slug of ['githubowa-kraina', 'token-worldcup']) {
+  for (const slug of ['githubowa-kraina', 'token-worldcup', 'grass-mud-horse']) {
     assert.equal(posts.find((post) => post.slug === slug)?.featured, true);
   }
 });

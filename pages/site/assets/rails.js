@@ -14,7 +14,13 @@ function setupRail(trackId, dotsId, delay, allWidths = false) {
   const reduced=matchMedia("(prefers-reduced-motion:reduce)");
   const enabled=()=>allWidths||mobile.matches;
   let observer;
-  let visible=false,pauseUntil=0,frame=0,paused=false;
+  let visible=false,pauseUntil=0,frame=0,paused=false,hovered=false;
+  if(allWidths){
+    for(const element of [track,nav]){
+      element.addEventListener("pointerenter",event=>{if(event.pointerType==="mouse")hovered=true;});
+      element.addEventListener("pointerleave",()=>{hovered=false;});
+    }
+  }
   const updateMotion=()=>{toggle.hidden=reduced.matches;};
   const toggle=nav.querySelector("[data-rail-toggle]");
   if(toggle){
@@ -75,7 +81,7 @@ function setupRail(trackId, dotsId, delay, allWidths = false) {
     const focused=document.activeElement;
     const keyboardFocus=focused&&((track.contains(focused)&&focused.matches("input, select, :focus-visible"))||
       (nav.contains(focused)&&focused.matches(":focus-visible")));
-    if(paused||!enabled()||reduced.matches||document.hidden||!visible||Date.now()<pauseUntil||keyboardFocus)return;
+    if(paused||hovered||!enabled()||reduced.matches||document.hidden||!visible||Date.now()<pauseUntil||keyboardFocus)return;
     show((current()+1)%slides.length);
   },delay);
   document.addEventListener("astro:after-swap",()=>{

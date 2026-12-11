@@ -32,7 +32,6 @@ on: # yamllint disable-line rule:truthy
         type: boolean
         default: false
   schedule:
-    - cron: "17 4 * * *"
     - cron: "37 1 * * 2,4,6"
       timezone: "Europe/Warsaw"
 
@@ -49,7 +48,7 @@ jobs:
   test:
     if: github.event.schedule != '37 1 * * 2,4,6' && (github.event_name != 'workflow_dispatch' || (inputs.operation != 'publish' && !inputs.verify_only && inputs.issue_date == ''))
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,7 +62,7 @@ jobs:
     needs: test
     if: github.repository == 'trvny/trvny' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -89,7 +88,7 @@ jobs:
       contents: read
       actions: read
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:

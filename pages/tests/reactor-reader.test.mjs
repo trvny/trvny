@@ -39,12 +39,19 @@ test('unsupported routes and writes never reach the binding', async () => {
     assert.equal((await reactorReader(new Request(primary + path, { method: 'POST' }), env)).status, 405);
   }
   assert.equal(await reactorReader(new Request(primary + '/api/submissions'), env), null);
-  const redirect = await reactorReader(new Request(free + '/shitpost?x=1'), env);
-  assert.equal(redirect.status, 308);
-  assert.equal(redirect.headers.get('location'), free + '/shitpost/?x=1');
+  for (const [source, location] of [
+    [free + '/shitpost?x=1', free + '/shitpost/?x=1'],
+    ['http://bartek.lol/shitpost', primary + '/shitpost/'],
+    ['http://bartek.lol/shitpost/archive?cursor=gh-123-1', primary + '/shitpost/archive?cursor=gh-123-1'],
+  ]) {
+    const redirect = await reactorReader(new Request(source), env);
+    assert.equal(redirect.status, 308);
+    assert.equal(redirect.headers.get('location'), location);
+  }
 });
 
-test('an absent, stale or redirecting Reactor binding fails closed', async () => {
+test('an absent, stale or redirecting Reactor binding fails closed with a bounded diagnostic', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
   for (const env of [
     {},
     { REACTOR_SERVICE: { fetch: () => { throw new Error('offline'); } } },
@@ -58,4 +65,29 @@ test('an absent, stale or redirecting Reactor binding fails closed', async () =>
     assert.equal(result.headers.get('cache-control'), 'no-store');
     assert.equal(result.headers.get('location'), null);
   }
+  assert.deepEqual(warn.mock.calls.map(call => call.arguments), [
+    ['reactor_reader_unavailable', 'binding_missing'],
+    ['reactor_reader_unavailable', 'binding_error'],
+    ['reactor_reader_unavailable', 'invalid_response'],
+    ['reactor_reader_unavailable', 'invalid_response'],
+  ]);
+});
+
+test('a stalled Reactor binding is aborted and returns an uncached 503', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const warn = t.mock.method(console, 'warn', () => {});
+  let signal;
+  const result = reactorReader(new Request(primary + '/shitpost/'), {
+    REACTOR_SERVICE: {
+      fetch(request) {
+        signal = request.signal;
+        return new Promise(() => {});
+      },
+    },
+  });
+  t.mock.timers.tick(5_000);
+  assert.equal((await result).status, 503);
+  assert.equal((await result).headers.get('cache-control'), 'no-store');
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(warn.mock.calls.map(call => call.arguments), [['reactor_reader_unavailable', 'timeout']]);
 });

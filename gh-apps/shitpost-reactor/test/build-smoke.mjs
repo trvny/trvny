@@ -52,6 +52,7 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
       assert.ok(html.includes('<link rel="canonical" href="' + reader + canonical + '">'));
       assert.ok(html.includes('href="/shitpost/archive"'));
       assert.ok(html.includes('href="/shitpost/atom.xml"'));
+      assert.ok(html.includes('href="/shitpost/llms.txt"'));
       assert.ok(html.includes('src="/shitpost/webmcp.js"'));
       if (path === '/archive') {
         assert.ok(html.includes('"@type":"BreadcrumbList"'));

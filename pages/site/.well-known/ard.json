@@ -217,6 +217,21 @@
       ]
     },
     {
+      "identifier": "urn:air:bartek.lol:guide:reactor",
+      "displayName": "Reactor publication guide",
+      "type": "text/plain",
+      "url": "https://bartek.lol/shitpost/llms.txt",
+      "description": "Reactor satire, archive, canonical permalinks, feeds and agent discovery.",
+      "capabilities": [
+        "publication-discovery",
+        "read-posts"
+      ],
+      "representativeQueries": [
+        "Where is the Reactor archive?",
+        "How do I cite a Reactor post?"
+      ]
+    },
+    {
       "identifier": "urn:air:bartek.lol:catalog:reactor-api",
       "displayName": "Shitpost Reactor API catalog",
       "type": "application/linkset+json",

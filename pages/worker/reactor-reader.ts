@@ -5,7 +5,7 @@ const READER_ROOT = REACTOR_HOME_PATH.slice(0, -1);
 const HUB_HOSTS = new Set(['bartek.lol', 'bartek.travny.workers.dev']);
 const READER_FILES = new Set([
   '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
-  '/browserconfig.xml', '/webmcp.js', '/site.webmanifest',
+  '/browserconfig.xml', '/webmcp.js', '/llms.txt', '/llms-full.txt', '/site.webmanifest',
   '/favicon.svg', '/favicon.ico', '/favicon-16x16.png', '/favicon-32x32.png', '/favicon-96x96.png',
   '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png', '/mstile-150x150.png',
   '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png',

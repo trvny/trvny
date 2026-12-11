@@ -22,10 +22,13 @@ function postUrl(value) {
     return null;
   }
 
-  if (!SOURCE_ORIGINS.has(url.origin) || url.username || url.password || !/^\/posts\/gh-\d+-\d+$/u.test(url.pathname)) return null;
+  const path = url.origin === ORIGIN && url.pathname.startsWith(REACTOR_HOME_PATH)
+    ? url.pathname.slice(REACTOR_HOME_PATH.length - 1)
+    : SOURCE_ORIGINS.has(url.origin) ? url.pathname : "";
+  if (url.username || url.password || !/^\/posts\/gh-\d+-\d+$/u.test(path)) return null;
   url.search = "";
   url.hash = "";
-  return url;
+  return { href: url.href, path };
 }
 
 function normalizeShitpostItem(item) {
@@ -33,8 +36,8 @@ function normalizeShitpostItem(item) {
   const sourceUrl = postUrl(item.url || item.id);
   if (!sourceUrl) return null;
   const sourceId = postUrl(item.id);
-  const id = sourceId?.pathname === sourceUrl.pathname ? sourceId.href : sourceUrl.href;
-  const path = REACTOR_HOME_PATH + sourceUrl.pathname.slice(1);
+  const id = sourceId?.path === sourceUrl.path ? sourceId.href : sourceUrl.href;
+  const path = REACTOR_HOME_PATH + sourceUrl.path.slice(1);
 
   const caption = String(item.summary || item.title || "").trim();
   if (!caption) return null;

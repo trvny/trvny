@@ -24,7 +24,6 @@ test("retired hub maps redirect directly to the canonical sitemap", async () => 
       "/sitemap.txt", "/sitemap.json", "/sitemap-atom.xml", "/sitemap-rss.xml",
       "/sitemaps/travny.xml", "/sitemaps/digests.xml", "/sitemaps/codebench.xml",
       "/sitemaps/docbench.xml", "/sitemaps/streambench.xml", "/sitemaps/weather.xml",
-      "/sitemaps/shitpost.xml",
     ]) {
       const result = await onRequest({
         request: new Request(base + path + "?test=1"),
@@ -34,6 +33,13 @@ test("retired hub maps redirect directly to the canonical sitemap", async () => 
       assert.equal(result.headers.get("location"), "https://bartek.lol/sitemap.xml?test=1");
     }
   }
+});
+
+test("former Reactor sitemap alias points to the mounted archive sitemap", async () => {
+  const request = new Request("https://bartek.travny.workers.dev/sitemaps/shitpost.xml?q=1", { method: "HEAD" });
+  const result = await crossSiteSitemap({ request }, new URL(request.url));
+  assert.equal(result.status, 301);
+  assert.equal(result.headers.get("location"), "https://bartek.lol/shitpost/sitemap.xml?q=1");
 });
 
 test("Pages alias sitemap redirects to canonical XML for GET and HEAD", async () => {

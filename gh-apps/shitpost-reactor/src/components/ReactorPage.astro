@@ -28,7 +28,7 @@ const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
   <meta property="og:site_name" content="Reactor" />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content={post ? "article" : "website"} />
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:image" content={socialImage} />
   <meta name="twitter:card" content="summary_large_image" />
@@ -37,9 +37,9 @@ const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
   <meta name="twitter:image" content={socialImage} />
   <link rel="canonical" href={canonicalUrl} />
   <Fragment set:html={structuredData} />
-  <link rel="alternate" type="text/plain" href={discovery('/llms.txt')} title="Reactor llms.txt" />
-  <link rel="alternate" type="text/plain" href={discovery('/llms-full.txt')} title="Reactor full LLM guide" />
-  <link rel="describedby" href={discovery('/llms.txt')} title="Reactor llms.txt" />
+  <link rel="alternate" type="text/plain" href={route('/llms.txt')} title="Reactor llms.txt" />
+  <link rel="alternate" type="text/plain" href={route('/llms-full.txt')} title="Reactor full LLM guide" />
+  <link rel="describedby" href={route('/llms.txt')} title="Reactor llms.txt" />
   <link rel="ard" href={discovery('/.well-known/ard.json')} type="application/ard+json" />
   <link rel="api-catalog" href={discovery('/.well-known/api-catalog')} type="application/linkset+json" />
   <link rel="alternate" type="application/rss+xml" title="Reactor RSS" href={route('/rss.xml')} />

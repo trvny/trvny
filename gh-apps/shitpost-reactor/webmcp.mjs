@@ -1,4 +1,7 @@
-export const WEBMCP_SCRIPT = String.raw`"use strict";
+import { HUB_REACTOR_PATH } from './urls.mjs';
+
+function webMcpScript(basePath, enableProposals) {
+  return String.raw`"use strict";
 (() => {
   const context = document.modelContext;
   if (!context?.registerTool) return;
@@ -27,7 +30,7 @@ export const WEBMCP_SCRIPT = String.raw`"use strict";
       if (!Number.isInteger(limit) || limit < 1 || limit > 5) {
         return { ok: false, error: "limit must be an integer from 1 to 5." };
       }
-      const response = await fetch("/feed.json", { signal, headers: { accept: "application/json" } });
+      const response = await fetch(${JSON.stringify(basePath + "/feed.json")}, { signal, headers: { accept: "application/json" } });
       if (!response.ok) return { ok: false, error: "Feed unavailable.", status: response.status };
       const feed = await response.json();
       return {
@@ -79,10 +82,16 @@ export const WEBMCP_SCRIPT = String.raw`"use strict";
   try {
     Promise.resolve(context.registerTool(tool, { signal: lifecycle.signal }))
       .catch(error => console.warn("Reactor WebMCP registration failed", error));
-    Promise.resolve(context.registerTool(proposal, { signal: lifecycle.signal }))
-      .catch(error => console.warn("Reactor proposal WebMCP registration failed", error));
+    if (${enableProposals}) {
+      Promise.resolve(context.registerTool(proposal, { signal: lifecycle.signal }))
+        .catch(error => console.warn("Reactor proposal WebMCP registration failed", error));
+    }
   } catch (error) {
     console.warn("Reactor WebMCP registration failed", error);
   }
 })();
 `;
+}
+
+export const WEBMCP_SCRIPT = webMcpScript('', true);
+export const HUB_WEBMCP_SCRIPT = webMcpScript(HUB_REACTOR_PATH, false);

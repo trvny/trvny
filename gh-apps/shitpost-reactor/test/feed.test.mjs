@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import worker from './worker-fixture.mjs';
-import { renderAtom, renderJsonFeed, renderRss, validateEditorial, validateOidcClaims, validateRecord, validatePublishLanguage } from '../worker.mjs';
+import { renderAtom, renderJsonFeed, renderRss, validateEditorial, validateOidcClaims, validateRecord, validatePublishLanguage } from '../worker.ts';
 
 const textPost = {
   id: 'gh-123-1',

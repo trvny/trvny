@@ -1,3 +1,5 @@
+import { isObject } from './models.ts';
+import type { OidcClaims, Proposal, ReactorEnv, StoredProposal } from './models.ts';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
 import { SHITPOST_TEXT_HARD_MAX_CHARS } from './limits.mjs';
 
@@ -8,11 +10,11 @@ const MAX_BODY_BYTES = 32 * 1024;
 const SUBMISSION_ID = /^s-\d{8}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const LANGUAGES = new Set(OUTPUT_LANGUAGES.map(({ code }) => code));
 
-export function submissionKey(id) {
+export function submissionKey(id: string) {
   return SUBMISSION_ID.test(id || '') ? SUBMISSION_PREFIX + id + '.json' : null;
 }
 
-export function publicJson(body, status = 200) {
+export function publicJson(body: unknown, status = 200) {
   return new Response(JSON.stringify(body) + '\n', {
     status,
     headers: {
@@ -23,22 +25,22 @@ export function publicJson(body, status = 200) {
   });
 }
 
-export function validateSubmission(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('invalid_submission');
+export function validateSubmission(value: unknown) {
+  if (!isObject(value)) throw Error('invalid_submission');
   const text = typeof value.text === 'string' ? value.text.trim() : '';
   if (!text || [...text].length > SHITPOST_TEXT_HARD_MAX_CHARS) throw Error('invalid_text');
   const title = typeof value.title === 'string' ? value.title.replace(/\s+/gu, ' ').trim() : '';
   if ([...title].length > 120) throw Error('invalid_title');
   const agent = typeof value.agent === 'string' ? value.agent.replace(/\s+/gu, ' ').trim() : '';
   if ([...agent].length > 80) throw Error('invalid_agent');
-  if (!LANGUAGES.has(value.language)) throw Error('invalid_language');
+  if (typeof value.language !== 'string' || !LANGUAGES.has(value.language)) throw Error('invalid_language');
   if (Object.keys(value).some((key) => !['title', 'text', 'language', 'agent'].includes(key))) {
     throw Error('unexpected_fields');
   }
   return { title, text, language: value.language, agent };
 }
 
-async function readBoundedBody(request) {
+async function readBoundedBody(request: Request) {
   const declared = Number(request.headers.get('content-length') || 0);
   if (declared > MAX_BODY_BYTES) throw Error('payload_too_large');
   const reader = request.body?.getReader();
@@ -70,11 +72,11 @@ async function readBoundedBody(request) {
 
 // R2 strong consistency + conditional ETag writes serialize the global cap.
 // All public accepts first reserve an index slot. Failed conflicts retry.
-async function mutateIndex(env, update) {
+async function mutateIndex(env: ReactorEnv, update: (ids: string[]) => string[] | null | Promise<string[] | null>) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const previous = await env.FEED.get(INDEX_KEY);
     const ids = previous ? await previous.json() : [];
-    if (!Array.isArray(ids) || ids.some((v) => !SUBMISSION_ID.test(v))) {
+    if (!Array.isArray(ids) || ids.some((v) => typeof v !== 'string' || !SUBMISSION_ID.test(v))) {
       throw Error('submission_index_invalid');
     }
     const next = await update(ids);
@@ -88,11 +90,11 @@ async function mutateIndex(env, update) {
   throw Error('submission_index_conflict');
 }
 
-export async function releaseSlot(env, id) {
+export async function releaseSlot(env: ReactorEnv, id: string) {
   return mutateIndex(env, (ids) => ids.filter((item) => item !== id));
 }
 
-async function reserveSlot(env, id) {
+async function reserveSlot(env: ReactorEnv, id: string) {
   return mutateIndex(env, async (ids) => {
     let active = ids;
     // Self-heal a failed slot release. Probe only when at the hard cap.
@@ -100,15 +102,17 @@ async function reserveSlot(env, id) {
       // In-flight reservations have no draft object yet; never reclaim those.
       // A missing object is stale only after its creation-day safety window.
       const safeDay = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().slice(0, 10).replaceAll('-', '');
-      const present = await Promise.all(ids.map(async (key) =>
-        key.slice(2, 10) >= safeDay ? true : env.FEED.head(submissionKey(key))));
-      active = ids.filter((_, index) => present[index] !== null);
+      const present = await Promise.all(ids.map(async (item) => {
+        const key = submissionKey(item);
+        return item.slice(2, 10) >= safeDay || (key !== null && await env.FEED.head(key) !== null);
+      }));
+      active = ids.filter((_, index) => present[index]);
     }
     return active.length >= MAX_PENDING ? null : [...active, id];
   });
 }
 
-export async function submitProposal(request, env) {
+export async function submitProposal(request: Request, env: ReactorEnv) {
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return publicJson({ error: 'content_type_required' }, 415);
   }
@@ -124,18 +128,20 @@ export async function submitProposal(request, env) {
   try {
     source = validateSubmission(JSON.parse(await readBoundedBody(request)));
   } catch (error) {
-    return publicJson({ error: error?.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_submission' },
-      error?.message === 'payload_too_large' ? 413 : 400);
+    const tooLarge = error instanceof Error && error.message === 'payload_too_large';
+    return publicJson({ error: tooLarge ? 'payload_too_large' : 'invalid_submission' }, tooLarge ? 413 : 400);
   }
   const submittedAt = new Date().toISOString();
   const id = 's-' + submittedAt.slice(0, 10).replaceAll('-', '') + '-' + crypto.randomUUID();
+  const key = submissionKey(id);
+  if (!key) return publicJson({ error: 'submission_service_unavailable' }, 503);
   try {
     if (!await reserveSlot(env, id)) return publicJson({ error: 'moderation_queue_full' }, 429);
   } catch {
     return publicJson({ error: 'submission_service_unavailable' }, 503);
   }
   try {
-    await env.FEED.put(submissionKey(id), JSON.stringify({
+    await env.FEED.put(key, JSON.stringify({
       id, status: 'pending_review', submitted_at: submittedAt, ...source,
     }) + '\n', {
       httpMetadata: { contentType: 'application/json; charset=utf-8' },
@@ -147,7 +153,7 @@ export async function submitProposal(request, env) {
   return publicJson({ ok: true, id, status: 'pending_review', published: false }, 202);
 }
 
-export async function listProposals(env) {
+export async function listProposals(env: ReactorEnv) {
   const index = await env.FEED.get(INDEX_KEY);
   const ids = index ? await index.json() : [];
   if (!Array.isArray(ids) || ids.length > MAX_PENDING) throw Error('submission_index_invalid');
@@ -163,24 +169,26 @@ export async function listProposals(env) {
   return { pending: items, total: items.length };
 }
 
-export async function getProposal(env, id) {
+export async function getProposal(env: ReactorEnv, id: string): Promise<StoredProposal | null> {
   const key = submissionKey(id);
   if (!key) return null;
   const object = await env.FEED.get(key);
-  return object ? { ...await object.json(), _etag: object.etag } : null;
+  return object ? { ...await object.json<Proposal>(), _etag: object.etag } : null;
 }
 
 // Reject only an untouched pending proposal. An interrupted approval must
 // finish approval (or be repaired privately), never become a rejected public post.
-export async function rejectProposal(env, proposal, claims) {
+export async function rejectProposal(env: ReactorEnv, proposal: StoredProposal, claims: OidcClaims) {
   const id = proposal.id;
+  const key = submissionKey(id);
+  if (!key) return publicJson({ error: 'moderation_conflict' }, 409);
   if (proposal.status === 'approving') return publicJson({ error: 'approval_in_progress' }, 409);
   if (proposal.status !== 'rejected') {
     if (proposal.status !== 'pending_review') return publicJson({ error: 'moderation_conflict' }, 409);
-    const updated = { ...proposal, status: 'rejected' };
-    delete updated._etag;
-    const cas = await env.FEED.put(submissionKey(id), JSON.stringify(updated) + '\n', {
-      onlyIf: { etagMatches: proposal._etag },
+    const { _etag, ...pending } = proposal;
+    const updated = { ...pending, status: 'rejected' };
+    const cas = await env.FEED.put(key, JSON.stringify(updated) + '\n', {
+      onlyIf: { etagMatches: _etag },
       httpMetadata: { contentType: 'application/json; charset=utf-8' },
     });
     if (cas === null) return publicJson({ error: 'moderation_conflict' }, 409);
@@ -189,7 +197,7 @@ export async function rejectProposal(env, proposal, claims) {
     id, decision: 'rejected', decided_at: new Date().toISOString(),
     run_id: String(claims.run_id),
   }) + '\n', { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
-  await env.FEED.delete(submissionKey(id));
+  await env.FEED.delete(key);
   await releaseSlot(env, id);
   return publicJson({ ok: true, id, status: 'rejected' });
 }

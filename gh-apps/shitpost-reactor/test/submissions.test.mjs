@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import worker from './worker-fixture.mjs';
-import { approveProposal } from '../worker.mjs';
-import { MAX_PENDING, getProposal, listProposals, rejectProposal, submitProposal, validateSubmission } from '../submissions.mjs';
+import { approveProposal } from '../worker.ts';
+import { MAX_PENDING, getProposal, listProposals, rejectProposal, submitProposal, validateSubmission } from '../submissions.ts';
 import { AGENT_SKILL } from '../agent-discovery.mjs';
 
 function makeBucket() {

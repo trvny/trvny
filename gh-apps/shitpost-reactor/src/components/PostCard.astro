@@ -1,4 +1,6 @@
 ---
+import type { PostView } from '../../models.ts';
+interface Props { entry: PostView; detail?: boolean }
 const { entry, detail = false } = Astro.props;
 const { title, href, image, alt, summary, published } = entry;
 const lines = summary.split('\n');

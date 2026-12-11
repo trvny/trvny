@@ -1,10 +1,15 @@
 ---
+import type { ReactorView } from '../../models.ts';
+import { PUBLIC_ORIGIN } from '../../urls.mjs';
 import PostCard from './PostCard.astro';
 import style from '../../presentation.css?raw';
+interface Props { view: ReactorView }
 const { view } = Astro.props;
-const { title, description, robots, language, locale, canonicalUrl, socialImage, structuredData, mode, posts, newerHref, olderHref } = view;
+const { title, description, robots, language, locale, canonicalUrl, socialImage, structuredData, mode, posts, newerHref, olderHref, basePath } = view;
 const post = mode === 'post';
 const archive = mode === 'archive';
+const route = (path: string) => basePath + path;
+const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
 ---
 <!doctype html>
 <html lang={language}>
@@ -18,7 +23,7 @@ const archive = mode === 'archive';
   <meta name="google-site-verification" content="Qu5-7v2tWoKtUYUVlQXisaFkGGVEImYlmycKDUg0QBw" />
   <meta name="theme-color" content="#111111" />
   <meta name="msapplication-TileColor" content="#111111" />
-  <meta name="msapplication-TileImage" content="/mstile-150x150.png" />
+  <meta name="msapplication-TileImage" content={route('/mstile-150x150.png')} />
   <meta property="og:locale" content={locale} />
   <meta property="og:site_name" content="Reactor" />
   <meta property="og:title" content={title} />
@@ -32,22 +37,22 @@ const archive = mode === 'archive';
   <meta name="twitter:image" content={socialImage} />
   <link rel="canonical" href={canonicalUrl} />
   <Fragment set:html={structuredData} />
-  <link rel="alternate" type="text/plain" href="/llms.txt" title="Reactor llms.txt" />
-  <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Reactor full LLM guide" />
-  <link rel="describedby" href="/llms.txt" title="Reactor llms.txt" />
-  <link rel="ard" href="/.well-known/ard.json" type="application/ard+json" />
-  <link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json" />
-  <link rel="alternate" type="application/rss+xml" title="Reactor RSS" href="/rss.xml" />
-  <link rel="alternate" type="application/atom+xml" title="Reactor Atom" href="/atom.xml" />
-  <link rel="alternate" type="application/feed+json" title="Reactor JSON Feed" href="/feed.json" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
-  <link rel="shortcut icon" href="/favicon.ico" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="mask-icon" href="/favicon.svg" color="#f5e94e" />
-  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="alternate" type="text/plain" href={discovery('/llms.txt')} title="Reactor llms.txt" />
+  <link rel="alternate" type="text/plain" href={discovery('/llms-full.txt')} title="Reactor full LLM guide" />
+  <link rel="describedby" href={discovery('/llms.txt')} title="Reactor llms.txt" />
+  <link rel="ard" href={discovery('/.well-known/ard.json')} type="application/ard+json" />
+  <link rel="api-catalog" href={discovery('/.well-known/api-catalog')} type="application/linkset+json" />
+  <link rel="alternate" type="application/rss+xml" title="Reactor RSS" href={route('/rss.xml')} />
+  <link rel="alternate" type="application/atom+xml" title="Reactor Atom" href={route('/atom.xml')} />
+  <link rel="alternate" type="application/feed+json" title="Reactor JSON Feed" href={route('/feed.json')} />
+  <link rel="icon" type="image/svg+xml" href={route('/favicon.svg')} />
+  <link rel="icon" type="image/png" sizes="32x32" href={route('/favicon-32x32.png')} />
+  <link rel="icon" type="image/png" sizes="16x16" href={route('/favicon-16x16.png')} />
+  <link rel="icon" type="image/png" sizes="96x96" href={route('/favicon-96x96.png')} />
+  <link rel="shortcut icon" href={route('/favicon.ico')} />
+  <link rel="apple-touch-icon" sizes="180x180" href={route('/apple-touch-icon.png')} />
+  <link rel="mask-icon" href={route('/favicon.svg')} color="#f5e94e" />
+  <link rel="manifest" href={route('/site.webmanifest')} />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Reactor" />
@@ -59,24 +64,24 @@ const archive = mode === 'archive';
     <nav class="site-nav" aria-label="TRAVNY navigation" lang="en">
       <a class="brand" href="https://bartek.lol/">TRAVNY</a>
       <a href="https://bartek.lol/teksty/">Texts</a><a href="https://bartek.lol/przeglad/">CoCzyDziennik</a>
-      <a href="/" aria-current={post || archive ? 'location' : 'page'}>Reactor</a><a href="https://bartek.lol/lab/">Lab</a>
+      <a href={route('/')} aria-current={post || archive ? 'location' : 'page'}>Reactor</a><a href="https://bartek.lol/lab/">Lab</a>
     </nav>
     <header class="masthead" lang="en">
-      <nav class="crumb" aria-label="Breadcrumb"><a href="https://bartek.lol/">TRAVNY</a> / <a href="/">Reactor</a>{post ? ' / Post' : archive ? ' / Archive' : ''}</nav>
+      <nav class="crumb" aria-label="Breadcrumb"><a href="https://bartek.lol/">TRAVNY</a> / <a href={route('/')}>Reactor</a>{post ? ' / Post' : archive ? ' / Archive' : ''}</nav>
       <p class="eyebrow">TRAVNY · Editorial</p>
-      <h1><a href="/">Reactor</a></h1>
-      <div class="feeds"><a href="/">Latest</a><a href="/archive">Full archive</a><a href="/rss.xml">RSS 2.0</a><a href="/atom.xml">Atom 1.0</a><a href="/feed.json">JSON Feed 1.1</a></div>
+      <h1><a href={route('/')}>Reactor</a></h1>
+      <div class="feeds"><a href={route('/')}>Latest</a><a href={route('/archive')}>Full archive</a><a href={route('/rss.xml')}>RSS 2.0</a><a href={route('/atom.xml')}>Atom 1.0</a><a href={route('/feed.json')}>JSON Feed 1.1</a></div>
     </header>
     <div class="rule" aria-hidden="true"></div>
     <main class={post ? 'reading' : 'listing'}>
       {archive && <><h2>Full archive</h2><p class="meta">Newest first · up to 25 entries per page</p></>}
       {posts.length ? posts.map(entry => <PostCard {entry} detail={post} />) : <p>{archive ? 'Nothing published yet.' : 'Pierwsze wydanie w przygotowaniu.'}</p>}
       {archive && <nav aria-label="Archive navigation" class="feeds">
-        <a href="/archive">Newest</a>{newerHref && <a rel="prev" href={newerHref}>← Newer 25</a>}{olderHref && <a rel="next" href={olderHref}>Older 25 →</a>}
+        <a href={route('/archive')}>Newest</a>{newerHref && <a rel="prev" href={newerHref}>← Newer 25</a>}{olderHref && <a rel="next" href={olderHref}>Older 25 →</a>}
       </nav>}
     </main>
-    <footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href="/">Reactor home</a><a href="/archive">Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a></nav></footer>
+    <footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href={route('/')}>Reactor home</a><a href={route('/archive')}>Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a></nav></footer>
   </div>
-  <script is:inline src="/webmcp.js" defer></script>
+  <script is:inline src={route('/webmcp.js')} defer></script>
 </body>
 </html>

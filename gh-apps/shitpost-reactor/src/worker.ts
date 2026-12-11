@@ -1,6 +1,6 @@
 import { FetchState, pages } from 'astro/fetch';
 import { cf } from '@astrojs/cloudflare/fetch';
-import { createWorker } from '../worker.mjs';
+import { createWorker } from '../worker.ts';
 
 // Existing router owns methods, redirects, R2, OIDC, feeds and response headers.
 export default createWorker(async (request, view, env, ctx) => {

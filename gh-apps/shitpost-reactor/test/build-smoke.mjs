@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createTestHarness } from 'wrangler';
-import { PUBLIC_ORIGIN, LEGACY_ORIGIN } from '../urls.mjs';
+import { PUBLIC_ORIGIN, LEGACY_ORIGIN, HUB_ORIGIN, HUB_REACTOR_PATH } from '../urls.mjs';
 
 test('compiled Reactor preserves routing, bindings and server-rendered pages', async () => {
   const configPath = './dist/server/wrangler.json';
@@ -43,6 +43,29 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
       assert.equal(head.status, 200);
       assert.equal(await head.text(), '');
     }
+    const reader = HUB_ORIGIN + HUB_REACTOR_PATH;
+    for (const [path, canonical] of [['/', '/'], ['/archive', '/archive'], ['/posts/' + id, '/posts/' + id]]) {
+      const result = await worker.fetch(reader + path);
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.get('x-reactor-reader'), '1');
+      const html = await result.text();
+      assert.ok(html.includes('<link rel="canonical" href="' + reader + canonical + '">'));
+      assert.ok(html.includes('href="/shitpost/archive"'));
+      assert.ok(html.includes('href="/shitpost/atom.xml"'));
+      assert.ok(html.includes('src="/shitpost/webmcp.js"'));
+      if (path !== '/posts/' + id) assert.ok(html.includes('href="/shitpost/posts/' + id + '"'));
+    }
+    const readerFeed = await (await worker.fetch(reader + '/feed.json')).json();
+    assert.equal(readerFeed.items[0].id, post.url);
+    assert.equal(readerFeed.items[0].url, reader + '/posts/' + id);
+    assert.equal(readerFeed.feed_url, reader + '/feed.json');
+    assert.match(await (await worker.fetch(reader + '/sitemap.xml')).text(), /<loc>https:\/\/bartek\.lol\/shitpost\/posts\/gh-123-1<\/loc>/u);
+    const icon = await worker.fetch(reader + '/favicon.svg', { method: 'HEAD' });
+    assert.equal(icon.status, 200);
+    assert.equal(await icon.text(), '');
+    assert.equal((await worker.fetch(reader + '/api/submissions')).status, 404);
+    assert.equal((await worker.fetch(reader + '/api/publish', { method: 'POST' })).status, 405);
+
     const feed = await worker.fetch(`${PUBLIC_ORIGIN}/feed.json`);
     assert.equal(feed.status, 200);
     assert.equal((await feed.json()).items[0].id, post.url);

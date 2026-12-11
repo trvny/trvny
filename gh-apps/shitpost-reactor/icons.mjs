@@ -180,6 +180,10 @@ const PNG_ROUTES = new Map([
   ['/icon-512-maskable.png', 512],
 ]);
 
+export function isIconPath(pathname) {
+  return pathname === '/favicon.svg' || pathname === '/favicon.ico' || PNG_ROUTES.has(pathname);
+}
+
 export function iconAsset(pathname) {
   if (pathname === '/favicon.svg') {
     return { body: ICON_SVG, contentType: 'image/svg+xml; charset=utf-8' };

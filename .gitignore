@@ -91,6 +91,8 @@ worker-configuration.d.ts
 
 # Generated Pages response headers
 /pages/site/_headers
+/pages/site/.well-known/api-catalog
+/pages/site/.well-known/ai-catalog.json
 
 # Astro-generated Pages entries
 /pages/site/index.html

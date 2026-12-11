@@ -18,7 +18,7 @@ Creator: Bartek (TRAVNY / trvny); the `travnie` GitHub organization hosts compan
 - [Bench Lab](https://bartek.lol/lab/): Streambench, Codebench and Docbench carousel.
 - [TVPI](https://bartek.lol/tv/): browser page for stable TVP IPTV entry points and playlists.
 - [Weather](https://weather.bartek.lol/): multi-source local weather for Kościelec in Chrzanów.
-- [Feedseek](https://rss.bartek.lol/): enhanced Atom/RSS directory, JSON Feed sidecars, OPML and Reader.
+- [Feedseek](https://rss.bartek.lol/): enhanced Atom/RSS directory, Model Feed v1 JSON, OPML and Reader.
 - [Streambench](https://streambench.bartek.lol/): IPTV, radio, HLS, M3U/M3U8 and XMLTV workshop.
 - [Codebench](https://codebench.bartek.lol/): local-first QR and barcode studio.
 - [Docbench](https://docbench.bartek.lol/): local-first document and PDF studio.

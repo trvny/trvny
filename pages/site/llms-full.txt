@@ -240,7 +240,7 @@ The service combines multiple sources for Kościelec in Chrzanów and includes t
 - Sitemap: https://rss.bartek.lol/sitemap.xml
 - Source: https://github.com/trvny/feedseek
 
-Feedseek publishes self-updating Atom/RSS feeds, JSON Feed sidecars, OPML and a browser Reader. Its own guides are the source of truth for the current feed inventory and supported WebMCP tools.
+Feedseek publishes self-updating Atom/RSS feeds, Model Feed v1 JSON, OPML and a browser Reader. Its own guides are the source of truth for the current feed inventory and supported WebMCP tools.
 
 ### Streambench
 

@@ -90,6 +90,23 @@ test('sitemap includes canonical post URLs from one current archive index read',
   assert.doesNotMatch(xml, /<lastmod>/);
 });
 
+test('sitemap recovers older post URLs from a legacy index', async () => {
+  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
+    FEED: {
+      get: async () => ({
+        json: async () => [{ id: 'gh-124-1', published_at: '2026-12-11T12:00:00Z' }],
+      }),
+      list: async () => ({
+        objects: [{ key: 'posts/gh-123-1.json', uploaded: new Date('2026-12-10T12:00:00Z') }],
+        truncated: false,
+      }),
+    },
+  });
+  const xml = await response.text();
+  assert.match(xml, /<loc>https:\/\/shitpost\.bartek\.lol\/posts\/gh-123-1<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/shitpost\.bartek\.lol\/posts\/gh-124-1<\/loc>/);
+});
+
 test('sitemap keeps stable pages during an archive storage outage', async () => {
   const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
     FEED: { get: async () => { throw new Error('R2 unavailable'); } },

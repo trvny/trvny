@@ -104,6 +104,8 @@ test('home and Teksty link latest digest title and archive separately; Atom keep
     // Teksty uses the built collection, not the mocked request-time digest index.
     assert.doesNotMatch(textsHtml, /News &amp; &lt;more&gt;/);
     assert.ok(homeHtml.includes('P600 · FEATURED'));
+    assert.equal([...homeHtml.matchAll(/href="\/teksty\/token-worldcup\/"/g)].length, 1);
+    assert.match(homeHtml, /id="featuredRail"><a class="textitem" href="\/teksty\/token-worldcup\/"/);
     assert.doesNotMatch(homeHtml, /<details class="textexpand">/);
     assert.ok(homeHtml.indexOf('CoCzyDziennik') < homeHtml.indexOf('<nav class="fastext">'));
     const archive = textsHtml.indexOf('href="/przeglad/"');

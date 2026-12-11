@@ -11,6 +11,7 @@ const READER_FILES = new Set([
   '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png',
 ]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const READER_TIMEOUT_MS = 5_000;
 const FORWARDED_HEADERS = ['content-type', 'cache-control', 'last-modified'];
 
 type ReaderEnv = { REACTOR_SERVICE?: { fetch(request: Request): Promise<Response> } };
@@ -27,6 +28,11 @@ function error(request: Request, message: string, status: number, extra: Record<
   });
 }
 
+function unavailable(request: Request, reason: 'binding_missing' | 'invalid_response' | 'timeout' | 'binding_error') {
+  console.warn('reactor_reader_unavailable', reason);
+  return error(request, 'Reactor unavailable', 503);
+}
+
 export async function reactorReader(request: Request, env: ReaderEnv): Promise<Response | null> {
   const url = new URL(request.url);
   if (!HUB_HOSTS.has(url.hostname)) return null;
@@ -34,24 +40,42 @@ export async function reactorReader(request: Request, env: ReaderEnv): Promise<R
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return error(request, 'method not allowed', 405, { allow: 'GET, HEAD' });
   }
-  if (url.pathname === READER_ROOT) return Response.redirect(url.origin + READER_ROOT + '/' + url.search, 308);
+  const slashless = url.pathname === READER_ROOT;
+  if (slashless || url.protocol !== 'https:') {
+    url.protocol = 'https:';
+    url.port = '';
+    if (slashless) url.pathname = REACTOR_HOME_PATH;
+    return Response.redirect(url.href, 308);
+  }
 
   const path = url.pathname.slice(READER_ROOT.length);
   if (!READER_FILES.has(path) && !/^\/posts\/gh-\d+-\d+$/u.test(path)) return error(request, 'not found', 404);
-  if (!env.REACTOR_SERVICE) return error(request, 'Reactor unavailable', 503);
+  if (!env.REACTOR_SERVICE) return unavailable(request, 'binding_missing');
 
   const target = new URL(ORIGIN);
   target.pathname = url.pathname;
   if (path === '/archive' && url.searchParams.has('cursor')) {
     target.searchParams.set('cursor', url.searchParams.get('cursor') ?? '');
   }
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('Reactor reader timed out'));
+    }, READER_TIMEOUT_MS);
+  });
   try {
-    const upstream = await env.REACTOR_SERVICE.fetch(new Request(target, {
-      method: request.method,
-      redirect: 'manual',
-    }));
+    const upstream = await Promise.race([
+      env.REACTOR_SERVICE.fetch(new Request(target, {
+        method: request.method,
+        redirect: 'manual',
+        signal: controller.signal,
+      })),
+      deadline,
+    ]);
     if (upstream.headers.get('x-reactor-reader') !== '1' || (upstream.status >= 300 && upstream.status < 400)) {
-      return error(request, 'Reactor unavailable', 503);
+      return unavailable(request, 'invalid_response');
     }
     const headers = new Headers();
     for (const name of FORWARDED_HEADERS) {
@@ -63,6 +87,8 @@ export async function reactorReader(request: Request, env: ReaderEnv): Promise<R
     headers.set('content-security-policy', CSP);
     return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status, headers });
   } catch {
-    return error(request, 'Reactor unavailable', 503);
+    return unavailable(request, controller.signal.aborted ? 'timeout' : 'binding_error');
+  } finally {
+    clearTimeout(timer);
   }
 }

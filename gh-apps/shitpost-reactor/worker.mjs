@@ -532,6 +532,28 @@ function renderSitemap(entries) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
+
+async function sitemapResponse(env, ctx) {
+  const type = 'application/xml; charset=utf-8';
+  const complete = (entries) => response(renderSitemap(entries), type, { cache: 'public, max-age=3600' });
+  let state;
+  try {
+    state = await readIndexState(env);
+    if (state.complete) return complete(state.entries);
+
+    // Reuse a recovered legacy snapshot until the next publisher migrates the index.
+    const cache = ctx?.waitUntil ? globalThis.caches?.default : undefined;
+    const key = new Request(SITE_URL + '/sitemap.xml');
+    const cached = await cache?.match(key).catch(() => undefined);
+    if (cached) return cached;
+    const result = complete(await readCompleteIndex(env, state));
+    if (cache) ctx.waitUntil(cache.put(key, result.clone()).catch(() => {}));
+    return result;
+  } catch {
+    return response(renderSitemap(state?.entries ?? []), type, { cache: 'public, max-age=60' });
+  }
+}
+
 function renderRobots() {
   return `# AI crawlers and user-triggered fetchers explicitly welcome.
 User-agent: GPTBot
@@ -907,7 +929,7 @@ async function reviewProposals(request, env, url) {
   return approveProposal(env, proposal, claims);
 }
 
-async function handleGet(url, env, renderPage) {
+async function handleGet(url, env, ctx, renderPage) {
   const found = await discoveryResponse(new Request(url.href));
   if (found) return found;
   if (url.pathname === '/healthz') return response('ok\n', 'text/plain; charset=utf-8', { cache: 'no-store' });
@@ -951,12 +973,7 @@ async function handleGet(url, env, renderPage) {
     return response('not found\n', 'text/plain; charset=utf-8', { status: 404, cache: 'public, max-age=60' });
   }
 
-  if (url.pathname === '/sitemap.xml') {
-    const entries = await readIndex(env).catch(() => null);
-    return response(renderSitemap(entries ?? []), 'application/xml; charset=utf-8', {
-      cache: entries ? 'public, max-age=3600' : 'public, max-age=60',
-    });
-  }
+  if (url.pathname === '/sitemap.xml') return sitemapResponse(env, ctx);
 
   const posts = await readPosts(env);
   const latest = posts[0]?.published_at;
@@ -992,7 +1009,7 @@ export function createWorker(renderPage) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return response('method not allowed\n', 'text/plain; charset=utf-8', { status: 405, cache: 'no-store' });
       }
-      const result = await handleGet(url, env, view => renderPage(request, view, env, ctx));
+      const result = await handleGet(url, env, ctx, view => renderPage(request, view, env, ctx));
       if (request.method === 'HEAD') return new Response(null, { status: result.status, headers: result.headers });
       return result;
     },

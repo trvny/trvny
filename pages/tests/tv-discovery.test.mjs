@@ -48,12 +48,12 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
     for (const slug of ["tvp1", "tvp2"]) {
       assert.ok(rows.includes(`data-copy="${origin}/tv/${slug}.m3u8"`));
     }
-    const playLinks = [...rows.matchAll(/<a class="play" href="([^"]+)"[^>]*>▶<\/a>/g)].map(([, url]) => url);
+    const playLinks = [...rows.matchAll(/<a class="play" href="([^"]+)"[^>]*>↗<\/a>/g)].map(([, url]) => url);
     const bench = origin.endsWith(".workers.dev") ? "https://streambench.travny.workers.dev/" : "https://streambench.bartek.lol/";
     assert.deepEqual(playLinks, [bench + "#tvpi=tvp1", bench + "#tvpi=tvp2"]);
     assert.equal(button.dataset.copy, origin + "/tv/playlist.m3u");
     if (origin.endsWith(".workers.dev")) assert.equal(getNode("tvPlaylistUrl").textContent, origin + "/tv/playlist.m3u");
-    assert.match(rows, /aria-label="Play TVP 1 HD in Streambench"/);
+    assert.match(rows, /aria-label="Open TVP 1 HD in Streambench"/);
   });
 }
 

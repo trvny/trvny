@@ -11,7 +11,9 @@
       "chiński",
       "memy",
       "cenzura"
-    ]
+    ],
+    "featured": true,
+    "featureOrder": 3
   },
   {
     "slug": "githubowa-kraina",

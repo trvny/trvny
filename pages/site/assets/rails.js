@@ -4,7 +4,7 @@ if (document[key]) return;
 document[key] = true;
 const mounted = new WeakSet();
 // Native scroll snapping; no carousel dependencies or offscreen animation.
-function setupRail(trackId, dotsId, delay) {
+function setupRail(trackId, dotsId, delay, allWidths = false) {
   const track=document.getElementById(trackId);
   const nav=document.getElementById(dotsId);
   if(!track||!nav||mounted.has(track))return;
@@ -12,6 +12,7 @@ function setupRail(trackId, dotsId, delay) {
   const slides=[...track.children],buttons=[...nav.querySelectorAll("button[data-slide]")];
   const mobile=matchMedia("(max-width:640px)");
   const reduced=matchMedia("(prefers-reduced-motion:reduce)");
+  const enabled=()=>allWidths||mobile.matches;
   let observer;
   let visible=false,pauseUntil=0,frame=0,paused=false;
   const updateMotion=()=>{toggle.hidden=reduced.matches;};
@@ -46,7 +47,7 @@ function setupRail(trackId, dotsId, delay) {
   let touchStart=null;
   track.addEventListener("touchstart",event=>{
     const touch=event.touches[0];
-    if(!mobile.matches||!touch||event.target.closest("input, select, button, audio")){touchStart=null;return;}
+    if(!enabled()||!touch||event.target.closest("input, select, button, audio")){touchStart=null;return;}
     const max=Math.max(0,track.scrollWidth-track.clientWidth);
     touchStart={x:touch.clientX,y:touch.clientY,atStart:track.scrollLeft<=2,atEnd:track.scrollLeft>=max-2};
   },{passive:true});
@@ -62,7 +63,7 @@ function setupRail(trackId, dotsId, delay) {
   track.addEventListener("touchcancel",()=>{touchStart=null;},{passive:true});
   track.addEventListener("scroll",()=>{
     if(frame)return;
-    frame=requestAnimationFrame(()=>{frame=0;if(mobile.matches)select(current());});
+    frame=requestAnimationFrame(()=>{frame=0;if(enabled())select(current());});
   },{passive:true});
   if("IntersectionObserver" in window){
     observer=new IntersectionObserver(entries=>{
@@ -74,7 +75,7 @@ function setupRail(trackId, dotsId, delay) {
     const focused=document.activeElement;
     const keyboardFocus=focused&&((track.contains(focused)&&focused.matches("input, select, :focus-visible"))||
       (nav.contains(focused)&&focused.matches(":focus-visible")));
-    if(paused||!mobile.matches||reduced.matches||document.hidden||!visible||Date.now()<pauseUntil||keyboardFocus)return;
+    if(paused||!enabled()||reduced.matches||document.hidden||!visible||Date.now()<pauseUntil||keyboardFocus)return;
     show((current()+1)%slides.length);
   },delay);
   document.addEventListener("astro:after-swap",()=>{
@@ -87,6 +88,7 @@ function setupRail(trackId, dotsId, delay) {
 function mountRails() {
   setupRail("featureRail","featureDots",10000);
   setupRail("benchRail","benchDots",19000);
+  setupRail("featuredRail","featuredDots",15000,true);
 }
 mountRails();
 document.addEventListener("astro:page-load",mountRails);

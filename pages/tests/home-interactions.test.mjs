@@ -49,9 +49,10 @@ function homeRuntime() {
 test("home inline script remains executable and parseable", () => {
   assert.doesNotThrow(homeRuntime);
   assert.doesNotMatch(home, /const CH = \[/);
-  assert.doesNotMatch(home, /\/tv\/api\/(?:status|channels)/);
+  assert.match(home, /fetch\("\/tv\/api\/channels"/);
+  assert.doesNotMatch(home, /\/tv\/api\/status/);
   assert.doesNotMatch(home, /id="tv(?:chips|big|count)"/);
-  assert.match(home, /class="panel tv" href="\/tv\/"/);
+  assert.match(home, /id="tvHomeHeading" href="\/tv\/"/);
 });
 
 for (const fails of [false, true]) {

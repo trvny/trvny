@@ -222,6 +222,7 @@ export async function onRequest(context) {
     headers.set("access-control-allow-origin", "*");
     if (url.pathname === "/.well-known/api-catalog") {
       headers.set("link", '</.well-known/api-catalog>; rel="api-catalog"');
+      headers.set("access-control-expose-headers", "Link");
       headers.set("x-robots-tag", "noindex, follow");
     }
     return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : asset.body, {
@@ -339,7 +340,7 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
       headers.set("x-content-type-options", "nosniff");
       headers.append("content-security-policy", `script-src 'self' 'nonce-${scriptNonce}'; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com https://open.spotify.com`);
       varyAccept(headers);
-      headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
+      headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical", </.well-known/api-catalog>; rel="api-catalog"`);
       return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {
         status: response.status,
         statusText: response.statusText,
@@ -381,9 +382,14 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
 
   if (context.request.method !== "GET") {
     const result = withPreviewNoindex(await context.next(), url.hostname);
-    return context.request.method === "HEAD"
-      ? withMarkdownCanonical(withMarkdownVary(result, url.pathname), url.pathname)
-      : result;
+    if (context.request.method !== "HEAD") return result;
+    const response = withMarkdownCanonical(withMarkdownVary(result, url.pathname), url.pathname);
+    if (response.ok && response.headers.get("content-type")?.includes("text/html") && !response.headers.get("link")?.includes('rel="api-catalog"')) {
+      const headers = new Headers(response.headers);
+      headers.append("link", '</.well-known/api-catalog>; rel="api-catalog"');
+      return new Response(null, { status: response.status, headers });
+    }
+    return response;
   }
 
   const page = identifyPage(url.pathname);

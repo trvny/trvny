@@ -192,7 +192,7 @@
       "displayName": "CoCzyDziennik publishing API",
       "type": "application/json",
       "url": "https://bartek.lol/przeglad/openapi.json",
-      "description": "OpenAPI 3.1 contract: public rate-limited submissions; owner bearer token required for publishing and moderation.",
+      "description": "OpenAPI 3.1 contract: rate-limited submissions when anonymous intake is enabled; otherwise submission requires a token. Owner bearer token required for publishing and moderation.",
       "capabilities": [
         "publication-submission",
         "publication-moderation"

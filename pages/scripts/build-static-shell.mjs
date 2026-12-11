@@ -123,6 +123,7 @@ export function staticHeaders() {
     "/.well-known/api-catalog",
     '  Content-Type: application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"; charset=utf-8',
     "  Access-Control-Allow-Origin: *",
+    "  Access-Control-Expose-Headers: Link",
     '  Link: </.well-known/api-catalog>; rel="api-catalog"',
     "  X-Robots-Tag: noindex, follow",
     "/.well-known/ard.json",

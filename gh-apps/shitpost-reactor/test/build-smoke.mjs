@@ -60,6 +60,9 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
       }
       if (path !== '/posts/' + id) assert.ok(html.includes('href="/shitpost/posts/' + id + '"'));
     }
+    const guide = await worker.fetch(reader + '/llms.txt');
+    assert.equal(guide.headers.get('x-reactor-reader'), '1');
+    assert.match(await guide.text(), /^# Reactor/m);
     const readerFeed = await (await worker.fetch(reader + '/feed.json')).json();
     assert.equal(readerFeed.items[0].id, post.url);
     assert.equal(readerFeed.items[0].url, reader + '/posts/' + id);

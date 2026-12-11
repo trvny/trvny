@@ -12,14 +12,13 @@ import {
   SHITPOST_TEXT_HARD_MAX_CHARS,
 } from './limits.mjs';
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
-import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
+import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
 
-const HUB_SITE_URL = HUB_ORIGIN + HUB_REACTOR_PATH;
 const POST_PATH = /^\/posts\/(gh-\d+-\d+)$/u;
 const READER_PATHS = new Set([
   '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
-  '/webmcp.js', '/site.webmanifest', '/browserconfig.xml',
+  '/webmcp.js', '/llms.txt', '/llms-full.txt', '/site.webmanifest', '/browserconfig.xml',
 ]);
 
 const PAGE_LOCALES = new Map([
@@ -682,6 +681,7 @@ function postStructuredData(post: PublishedPost, siteUrl: string) {
     headline: postTitle(post),
     description: summary,
     datePublished: post.published_at,
+    inLanguage: postLanguage(post) ?? 'pl',
     author: site,
     publisher: site,
   };
@@ -1035,7 +1035,7 @@ export function createWorker(renderPage: ReactorRenderer['page']) {
         }
         url.pathname = path;
         const inner = new Request(url, { method: request.method });
-        const result = await handleGet(url, env, ctx, view => renderPage(inner, view, env, ctx), HUB_SITE_URL);
+        const result = await handleGet(url, env, ctx, view => renderPage(inner, view, env, ctx), READER_URL);
         const headers = new Headers(result.headers);
         headers.set('x-reactor-reader', '1');
         return new Response(request.method === 'HEAD' ? null : result.body, { status: result.status, headers });

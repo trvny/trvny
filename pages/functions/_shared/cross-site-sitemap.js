@@ -3,6 +3,7 @@ import { ORIGIN } from "./page-seo.js";
 
 const FREE_ORIGIN = "https://bartek.travny.workers.dev";
 const HUB_ORIGINS = new Set([ORIGIN, FREE_ORIGIN, "https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com"]);
+const REACTOR_MAP = "/sitemaps/shitpost.xml";
 const FEEDSEEK_MAP = "/sitemaps/feedseek.xml";
 const RETIRED_MAPS = new Set([
   "/sitemap-cross-site.xml",
@@ -12,13 +13,16 @@ const RETIRED_MAPS = new Set([
   "/sitemap.json",
   "/sitemap-atom.xml",
   "/sitemap-rss.xml",
-  ...["travny", "digests", "codebench", "docbench", "streambench", "weather", "shitpost"]
+  ...["travny", "digests", "codebench", "docbench", "streambench", "weather"]
     .map(name => `/sitemaps/${name}.xml`),
 ]);
 
 export async function crossSiteSitemap(context, url) {
   const method = context.request.method;
   if (!["GET", "HEAD"].includes(method) || !HUB_ORIGINS.has(url.origin)) return null;
+  if (url.pathname === REACTOR_MAP) {
+    return Response.redirect(ORIGIN + "/shitpost/sitemap.xml" + url.search, 301);
+  }
   if (url.pathname === FEEDSEEK_MAP) {
     return Response.redirect("https://rss.bartek.lol/sitemap.xml" + url.search, 301);
   }

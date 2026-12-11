@@ -5,12 +5,13 @@ const READER_ROOT = REACTOR_HOME_PATH.slice(0, -1);
 const HUB_HOSTS = new Set(['bartek.lol', 'bartek.travny.workers.dev']);
 const READER_FILES = new Set([
   '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
-  '/browserconfig.xml', '/webmcp.js', '/site.webmanifest',
+  '/browserconfig.xml', '/webmcp.js', '/llms.txt', '/llms-full.txt', '/site.webmanifest',
   '/favicon.svg', '/favicon.ico', '/favicon-16x16.png', '/favicon-32x32.png', '/favicon-96x96.png',
   '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png', '/mstile-150x150.png',
   '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png',
 ]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const FEED_PATHS = new Set(['/feed.json', '/feed.xml', '/rss.xml', '/atom.xml']);
 const READER_TIMEOUT_MS = 5_000;
 const FORWARDED_HEADERS = ['content-type', 'cache-control', 'last-modified'];
 
@@ -82,6 +83,7 @@ export async function reactorReader(request: Request, env: ReaderEnv): Promise<R
       const value = upstream.headers.get(name);
       if (value) headers.set(name, value);
     }
+    if (FEED_PATHS.has(path)) headers.set('access-control-allow-origin', '*');
     headers.set('x-content-type-options', 'nosniff');
     headers.set('referrer-policy', 'no-referrer');
     headers.set('content-security-policy', CSP);

@@ -119,6 +119,16 @@ test("Reactor rollout accepts both origins without changing old entry IDs", asyn
   assert.equal(fallback[0].url, mountedUrl(first));
 });
 
+test("Hub permalinks deduplicate with legacy entries and keep stored feed IDs", async () => {
+  const canonicalItem = { ...first, url: mountedUrl(first) };
+  const posts = await getShitposts(fakeFetch([canonicalItem, first,
+    { ...second, url: "https://bartek.lol/posts/gh-56-78" },
+  ]));
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].id, first.id);
+  assert.equal(posts[0].url, canonicalItem.url);
+});
+
 test("Reactor origin compatibility does not admit credentials or lookalike hosts", async () => {
   const posts = await getShitposts(fakeFetch([
     { ...first, url: "https://user:password@shitpost.trfny.com/posts/gh-12-34" },

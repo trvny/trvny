@@ -18,6 +18,7 @@ const REDIRECT_HOSTS = new Set(["tvpi.pages.dev", "travny.pages.dev", "trfny.com
 const FEED_ALIAS_HOSTS = new Set(["trfny.com", "www.trfny.com"]);
 const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
+  ["/.well-known/api-catalog", 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'],
   ["/.well-known/ard.json", "application/ard+json"],
   ["/przeglad/openapi.json", "application/json"],
   ["/przeglad/magazine.schema.json", "application/schema+json"],
@@ -219,6 +220,11 @@ export async function onRequest(context) {
     const headers = new Headers(asset.headers);
     headers.set("content-type", AGENT_DISCOVERY.get(url.pathname) + "; charset=utf-8");
     headers.set("access-control-allow-origin", "*");
+    if (url.pathname === "/.well-known/api-catalog") {
+      headers.set("link", '</.well-known/api-catalog>; rel="api-catalog"');
+      headers.set("access-control-expose-headers", "Link");
+      headers.set("x-robots-tag", "noindex, follow");
+    }
     return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : asset.body, {
       status: asset.status,
       statusText: asset.statusText,
@@ -334,7 +340,7 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
       headers.set("x-content-type-options", "nosniff");
       headers.append("content-security-policy", `script-src 'self' 'nonce-${scriptNonce}'; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.tiktok.com https://open.spotify.com`);
       varyAccept(headers);
-      headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical"`);
+      headers.set("link", `</przeglad/${date}/index.md>; rel="alternate"; type="text/markdown", <${canonical}>; rel="canonical", </.well-known/api-catalog>; rel="api-catalog"`);
       return withPreviewNoindex(new Response(context.request.method === "HEAD" ? null : response.body, {
         status: response.status,
         statusText: response.statusText,
@@ -376,9 +382,14 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
 
   if (context.request.method !== "GET") {
     const result = withPreviewNoindex(await context.next(), url.hostname);
-    return context.request.method === "HEAD"
-      ? withMarkdownCanonical(withMarkdownVary(result, url.pathname), url.pathname)
-      : result;
+    if (context.request.method !== "HEAD") return result;
+    const response = withMarkdownCanonical(withMarkdownVary(result, url.pathname), url.pathname);
+    if (response.ok && response.headers.get("content-type")?.includes("text/html") && !response.headers.get("link")?.includes('rel="api-catalog"')) {
+      const headers = new Headers(response.headers);
+      headers.append("link", '</.well-known/api-catalog>; rel="api-catalog"');
+      return new Response(null, { status: response.status, headers });
+    }
+    return response;
   }
 
   const page = identifyPage(url.pathname);
@@ -482,6 +493,7 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
       ? `<${alternate}>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"`
       : "</llms.txt>; rel=\"describedby\"",
   );
+  headers.append("link", '</.well-known/api-catalog>; rel="api-catalog"');
   if (isPreviewHost(url.hostname) || url.pathname.startsWith("/przeglad/inbox")) headers.set("x-robots-tag", "noindex, follow");
   headers.delete("content-length");
   headers.delete("etag");

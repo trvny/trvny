@@ -225,19 +225,22 @@ The service combines multiple sources for Kościelec in Chrzanów and includes t
 - Editorial satire and archive: https://shitpost.bartek.lol/
 - LLM guide: https://shitpost.bartek.lol/llms.txt
 - Full guide: https://shitpost.bartek.lol/llms-full.txt
+- API catalog: https://shitpost.bartek.lol/.well-known/api-catalog
 - Sitemap: https://shitpost.bartek.lol/sitemap.xml
 
 ### Feedseek
 
 - Directory: https://rss.bartek.lol/
-- LLM guide: https://trvny.github.io/feedseek/llms.txt
-- Full guide: https://trvny.github.io/feedseek/llms-full.txt
+- LLM guide: https://rss.bartek.lol/llms.txt
+- Full guide: https://rss.bartek.lol/llms-full.txt
 - Markdown directory: https://trvny.github.io/feedseek/index.md
 - OPML bundle: https://trvny.github.io/feedseek/subscriptions.opml
+- API catalog: https://rss.bartek.lol/.well-known/api-catalog
+- Remote MCP: https://rss.bartek.lol/mcp (read-only)
 - Sitemap: https://rss.bartek.lol/sitemap.xml
 - Source: https://github.com/trvny/feedseek
 
-Feedseek publishes self-updating Atom/RSS feeds, JSON Feed sidecars, OPML and a browser Reader. Its own guides are the source of truth for the current feed inventory and supported WebMCP tools.
+Feedseek publishes self-updating Atom/RSS feeds, Model Feed v1 JSON, OPML and a browser Reader. Its own guides are the source of truth for the current feed inventory and supported WebMCP tools.
 
 ### Streambench
 
@@ -248,6 +251,7 @@ Feedseek publishes self-updating Atom/RSS feeds, JSON Feed sidecars, OPML and a 
 - Full guide: https://streambench.bartek.lol/llms-full.txt
 - Health JSON: https://streambench.bartek.lol/health
 - Provider manifest: https://streambench.bartek.lol/api/providers
+- API catalog: https://streambench.bartek.lol/.well-known/api-catalog
 
 Streambench is a local-first IPTV, internet-radio, HLS, M3U/M3U8 and XMLTV workshop. Local files, edits, favorites and history remain in the browser.
 
@@ -282,6 +286,7 @@ Doc Bench edits text and structured documents and performs PDF maintenance local
 ## Discovery files
 
 - ARD resource manifest: https://bartek.lol/.well-known/ard.json
+- RFC 9727 API catalog: https://bartek.lol/.well-known/api-catalog (generated from ARD; nested service catalogs stay authoritative).
 - Legacy AI Catalog alias: https://bartek.lol/.well-known/ai-catalog.json
 - Sitemap: https://bartek.lol/sitemap.xml
 - Robots policy: https://bartek.lol/robots.txt
@@ -322,4 +327,4 @@ Additional read-only tools: `list_travny_destinations` (optional query), `get_tr
 
 `search_travny_pages` searches the same static Pagefind index as the Ctrl+K menu. Query 2–100 characters, optional limit 1–12. Returns canonical URL, title and plain excerpt. Index built from final canonical HTML, including dated editions; noindex pages excluded. Public index catalog: https://bartek.lol/pagefind/pages.json. No search backend, credentials or arbitrary URL fetches. Detailed project inventory remains the atlas search tool.
 
-CoCzyDziennik publishing: https://bartek.lol/przeglad/llms.txt · https://bartek.lol/przeglad/openapi.json · https://bartek.lol/przeglad/magazine.schema.json (v2 rich format, recommended default; v1 legacy fallback). Public submission needs no token; guest token bypasses public quotas. Owner token publishes or moderates. Never send credentials in content, URLs or chat logs. No plugin required.
+CoCzyDziennik publishing: https://bartek.lol/przeglad/llms.txt · https://bartek.lol/przeglad/openapi.json · https://bartek.lol/przeglad/magazine.schema.json (v2 rich format, recommended default; v1 legacy fallback). Anonymous submission needs no token when enabled; otherwise a token is required. Guest token bypasses public quotas. Owner token publishes or moderates. Never send credentials in content, URLs or chat logs. No plugin required.

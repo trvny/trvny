@@ -55,3 +55,4 @@ node scripts/build-search.mjs
 
 # Legacy AI Catalog path uses the same ARD manifest; one maintained source.
 cp site/.well-known/ard.json site/.well-known/ai-catalog.json
+node scripts/build-api-catalog.mjs

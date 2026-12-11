@@ -50,6 +50,8 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
   assert.deepEqual(JSON.parse(JSON.stringify(tools.get("get_travny_agent_resources").tool.execute().resources)), [
     { name: "Concise guide", url: origin + "/llms.txt" },
     { name: "Full guide", url: origin + "/llms-full.txt" },
+    { name: "API catalog", url: origin + "/.well-known/api-catalog" },
+    { name: "ARD manifest", url: origin + "/.well-known/ard.json" },
     { name: "TVPI catalog", url: origin + "/tv/api/channels" },
     { name: "TVPI playlist", url: origin + "/tv/playlist.m3u" },
     { name: "TRAVNY Radio guide", url: origin + "/radio/index.md" },
@@ -116,7 +118,7 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
   });
   assert.equal(tools.size, 10);
   assert.equal(tools.get("list_travny_destinations").tool.execute().destinations.length, 0);
-  assert.equal(tools.get("get_travny_agent_resources").tool.execute().resources.length, 12);
+  assert.equal(tools.get("get_travny_agent_resources").tool.execute().resources.length, 14);
   const cached = new Event("pagehide");
   cached.persisted = true;
   window.dispatchEvent(cached);

@@ -83,7 +83,7 @@ test("build writes all documents and static headers; repeat build is stable", as
       assert.ok(block, alias);
       assert.ok(block.includes("Content-Language: " + page.lang), alias);
       assert.equal(block.includes("X-Robots-Tag: noindex, follow"), Boolean(page.noindex), alias);
-      assert.ok(block.includes("Link: " + (page.markdown ? "<" + page.markdown + '>; rel="alternate"; type="text/markdown", ' : "") + '</llms.txt>; rel="describedby"'), alias);
+      assert.ok(block.includes("Link: " + (page.markdown ? "<" + page.markdown + '>; rel="alternate"; type="text/markdown", ' : "") + '</llms.txt>; rel="describedby", </.well-known/api-catalog>; rel="api-catalog"'), alias);
     }
   }
   assert.ok(headers.includes("/teksty/githubowa-kraina/index.md>; rel=\"alternate\""));

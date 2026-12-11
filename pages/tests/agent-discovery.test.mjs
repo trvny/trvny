@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pageShellHead } from "../functions/_shared/page-shell.js";
+import { buildApiCatalog } from "../scripts/build-api-catalog.mjs";
 import { staticHeaders } from "../scripts/build-static-shell.mjs";
 import { onRequest } from "../functions/_middleware.js";
 
@@ -40,6 +41,7 @@ test("ARD manifest advertises real, well-formed public capability URLs", async (
 
 test("Pages Functions returns real discovery content types, CORS and HEAD", async () => {
   for (const [path, mediaType] of [
+    ["/.well-known/api-catalog", 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'],
     ["/.well-known/ard.json", "application/ard+json"],
     ["/przeglad/openapi.json", "application/json"],
     ["/przeglad/magazine.schema.json", "application/schema+json"],
@@ -54,7 +56,30 @@ test("Pages Functions returns real discovery content types, CORS and HEAD", asyn
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-type"), mediaType + "; charset=utf-8");
       assert.equal(response.headers.get("access-control-allow-origin"), "*");
+      if (path === "/.well-known/api-catalog") {
+        assert.equal(response.headers.get("link"), '</.well-known/api-catalog>; rel="api-catalog"');
+        assert.equal(response.headers.get("x-robots-tag"), "noindex, follow");
+      }
       assert.equal(await response.text(), method === "HEAD" ? "" : '{"catalog":true}');
     }
   }
+});
+
+test("RFC 9727 catalog projects public ARD APIs and delegates service catalogs", async () => {
+  const ard = JSON.parse(await readFile(new URL("../site/.well-known/ard.json", import.meta.url), "utf8"));
+  const spec = JSON.parse(await readFile(new URL("../astro/public/przeglad/openapi.json", import.meta.url), "utf8"));
+  const { linkset } = buildApiCatalog(ard, spec);
+  const root = linkset[0];
+  assert.equal(root.anchor, "https://bartek.lol/.well-known/api-catalog");
+  assert.deepEqual(root["api-catalog"].map(e => e.href), [
+    "https://rss.bartek.lol/.well-known/api-catalog",
+    "https://shitpost.bartek.lol/.well-known/api-catalog",
+    "https://streambench.bartek.lol/.well-known/api-catalog",
+  ]);
+  assert.equal(new Set(root.item.map(e => e.href)).size, root.item.length);
+  assert.ok(root.item.some(e => e.href === "https://bartek.lol/api/przeglad/submissions"));
+  assert.ok(root.item.every(e => !/moderation|inbox|openapi\.json/.test(e.href)));
+  assert.equal(linkset.find(e => e.anchor.endsWith("/api/przeglad/submissions"))["service-desc"][0].href, "https://bartek.lol/przeglad/openapi.json");
+  assert.ok(staticHeaders().includes('  Link: </.well-known/api-catalog>; rel="api-catalog"'));
+  assert.ok(pageShellHead("/", "home").includes('rel="api-catalog"'));
 });

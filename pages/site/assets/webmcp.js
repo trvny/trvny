@@ -93,7 +93,7 @@
   const catalogue = {
     name: "get_travny_agent_resources",
     title: "Get TRAVNY agent resources",
-    description: "Discover machine-readable hub guides, publication feed, sitemap and structured project atlas.",
+    description: "Discover hub guides, API catalog, ARD manifest, publications, sitemap and structured project atlas.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: false },
     execute() {
@@ -101,6 +101,8 @@
       return { resources: [
         { name: "Concise guide", url: base + "/llms.txt" },
         { name: "Full guide", url: base + "/llms-full.txt" },
+        { name: "API catalog", url: base + "/.well-known/api-catalog" },
+        { name: "ARD manifest", url: base + "/.well-known/ard.json" },
         { name: "TVPI catalog", url: base + "/tv/api/channels" },
         { name: "TVPI playlist", url: base + "/tv/playlist.m3u" },
         { name: "TRAVNY Radio guide", url: base + "/radio/index.md" },

@@ -60,3 +60,4 @@ Content-Signal: ai-train=yes, search=yes, ai-input=yes
 Allow: /
 
 Sitemap: https://bartek.lol/sitemap.xml
+Sitemap: https://bartek.lol/shitpost/sitemap.xml

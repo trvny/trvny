@@ -1,9 +1,12 @@
 import pages from './dist/functions/index.js';
 import backend from './index.js';
+import { reactorReader } from './reactor-reader.ts';
 
 // Keep Pages routing and API implementations; remove the network hop.
 export default {
-  fetch(request, env, ctx) {
+  async fetch(request, env, ctx) {
+    const reactor = await reactorReader(request, env);
+    if (reactor) return reactor;
     const HUB_BACKEND = {
       fetch: incoming => backend.fetch(incoming, env, ctx),
     };

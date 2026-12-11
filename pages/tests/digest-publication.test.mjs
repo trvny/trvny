@@ -220,12 +220,12 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     assert.equal(listing.split('href="/przeglad/"').length - 1, 1);
     assert.equal(listing.split('href="/przeglad/2026-11-01/"').length - 1, 1);
     assert.doesNotMatch(listing, /Recently edited older digest|ARCHIWUM/);
-    assert.match(listing, /href="https:\/\/shitpost\.bartek\.lol\/posts\/gh-1-7"/);
-    assert.doesNotMatch(listing, /href="https:\/\/shitpost\.bartek\.lol\/posts\/gh-1-6"/);
+    assert.match(listing, /href="\/shitpost\/posts\/gh-1-7"/);
+    assert.doesNotMatch(listing, /href="\/shitpost\/posts\/gh-1-6"/);
     assert.match(listing, /href="\/teksty\/">P500 · TEKSTY<\/a>/);
-    const reactorHome = 'href="https://shitpost.bartek.lol/"';
+    const reactorHome = 'href="/shitpost/"';
     assert.equal(listing.split(reactorHome).length - 1, 1);
-    assert.match(initial, /href="https:\/\/shitpost\.bartek\.lol\/">Reactor<\/a>/);
+    assert.match(initial, /href="\/shitpost\/">Reactor<\/a>/);
     const textsHtml = await (await texts(context('/teksty/'))).text();
     const main = textsHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
     assert.ok(main, 'publication list is present');
@@ -233,9 +233,9 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     assert.equal(main.split('href="/przeglad/"').length - 1, 1);
     assert.equal(textsHtml.split('href="/przeglad/"').length - 1, 2, 'one archive link in the list and one in the navigation');
     assert.ok(main.includes('REACTOR ↗'));
-    assert.ok(!textsHtml.includes('href="https://shitpost.bartek.lol/posts/gh-1-7"'));
+    assert.ok(!textsHtml.includes('href="/shitpost/posts/gh-1-7"'));
     const atom = await (await feed(context('/teksty/feed.xml'))).text();
-    assert.ok(atom.includes('<link rel="alternate" href="https://shitpost.bartek.lol/posts/gh-1-7"/>'));
+    assert.ok(atom.includes('<link rel="alternate" href="https://bartek.lol/shitpost/posts/gh-1-7"/>'));
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.HTMLRewriter = originalRewriter;

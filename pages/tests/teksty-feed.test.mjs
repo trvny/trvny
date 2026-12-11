@@ -5,6 +5,8 @@ import { getLatestShitpost, getShitposts } from "../functions/_shared/shitpost.j
 import { onRequestGet, onRequestHead } from "../functions/teksty/feed.xml.js";
 
 const origin = "https://shitpost.bartek.lol";
+const mounted = "https://bartek.lol/shitpost";
+const mountedUrl = (post) => mounted + new URL(post.url).pathname;
 const reactorWorker = "https://shitpost-reactor.travny.workers.dev";
 const legacy = "https://shitpost.trfny.com";
 const first = {
@@ -48,14 +50,14 @@ test("shitpost items are validated, de-duplicated and chronologically sorted", a
     first, second, first, { ...second, url: "https://evil.test/posts/gh-56-78" },
   ]));
   assert.equal(posts.length, 2);
-  assert.equal(posts[0].url, second.url);
+  assert.equal(posts[0].url, mountedUrl(second));
   assert.equal(posts[0].title, "A current observation");
   assert.deepEqual(posts[0].tags, []);
-  assert.equal(posts[1].url, first.url);
-  assert.equal((await getLatestShitpost(fakeFetch([first, second]))).url, second.url);
+  assert.equal(posts[1].url, mountedUrl(first));
+  assert.equal((await getLatestShitpost(fakeFetch([first, second]))).url, mountedUrl(second));
 });
 
-test("merged Atom feed escapes source content and keeps stable original links", async () => {
+test("merged Atom feed escapes source content and keeps stable entry IDs", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = fakeFetch([{ ...first, language: 'ja' }, second]);
   try {
@@ -80,9 +82,9 @@ test("merged Atom feed escapes source content and keeps stable original links", 
     assert.ok(!xml.includes("<id>https://bartek.lol/teksty"));
     assert.match(xml, /<source><id>https:\/\/shitpost\.trfny\.com\/<\/id>/);
     assert.ok(xml.includes(`<id>${first.id}</id>`));
-    assert.ok(xml.includes(`<link rel="alternate" href="${first.url}"/>`));
-    assert.ok(xml.indexOf(second.url) < xml.indexOf("Alpaca &amp; crab"));
-    assert.ok(xml.indexOf("Alpaca &amp; crab") < xml.indexOf(first.url));
+    assert.ok(xml.includes(`<link rel="alternate" href="${mountedUrl(first)}"/>`));
+    assert.ok(xml.indexOf(mountedUrl(second)) < xml.indexOf("Alpaca &amp; crab"));
+    assert.ok(xml.indexOf("Alpaca &amp; crab") < xml.indexOf(mountedUrl(first)));
     const head = await onRequestHead(context());
     assert.equal(head.status, 200);
     assert.equal(await head.text(), "");
@@ -110,11 +112,11 @@ test("Reactor rollout accepts both origins without changing old entry IDs", asyn
   assert.equal(requested, `${reactorWorker}/feed.json`);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].id, first.id);
-  assert.equal(posts[0].url, first.url);
+  assert.equal(posts[0].url, mountedUrl(first));
   assert.equal(posts[0].updated, "2026-10-10T15:00:00.000Z");
   const fallback = await getShitposts(fakeFetch([{ ...old, id: undefined }]));
   assert.equal(fallback[0].id, first.id);
-  assert.equal(fallback[0].url, first.url);
+  assert.equal(fallback[0].url, mountedUrl(first));
 });
 
 test("Reactor origin compatibility does not admit credentials or lookalike hosts", async () => {
@@ -173,7 +175,7 @@ test("newer duplicate updates win and tracking URL variants collapse", async () 
   };
   const posts = await getShitposts(fakeFetch([stale, edited]));
   assert.equal(posts.length, 1);
-  assert.equal(posts[0].url, first.url);
+  assert.equal(posts[0].url, mountedUrl(first));
   assert.equal(posts[0].caption, "Edited copy");
   assert.equal(posts[0].published, "2026-10-07T08:00:00.000Z");
   assert.equal(posts[0].updated, "2026-10-10T15:00:00.000Z");

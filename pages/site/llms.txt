@@ -32,7 +32,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - [TVPI streaming Worker](https://tvpi.travny.workers.dev/) · [LLM guide](https://tvpi.travny.workers.dev/llms.txt) · [full guide](https://tvpi.travny.workers.dev/llms-full.txt) · [playlist](https://tvpi.travny.workers.dev/playlist.m3u)
 - [Weather](https://weather.bartek.lol/) · [LLM guide](https://weather.bartek.lol/llms.txt) · [full guide](https://weather.bartek.lol/llms-full.txt) · [state JSON](https://weather.bartek.lol/state.json)
 - [Feedseek](https://rss.bartek.lol/) · [LLM guide](https://rss.bartek.lol/llms.txt) · [full guide](https://rss.bartek.lol/llms-full.txt) · [OPML](https://trvny.github.io/feedseek/subscriptions.opml)
-- [Shitpost Reactor](https://shitpost.bartek.lol/) · [LLM guide](https://shitpost.bartek.lol/llms.txt) · [API catalog](https://shitpost.bartek.lol/.well-known/api-catalog)
+- [Shitpost Reactor](https://bartek.lol/shitpost/) · [LLM guide](https://shitpost.bartek.lol/llms.txt) · [API catalog](https://shitpost.bartek.lol/.well-known/api-catalog)
 - [Streambench](https://streambench.bartek.lol/) · [LLM guide](https://streambench.bartek.lol/llms.txt) · [full guide](https://streambench.bartek.lol/llms-full.txt)
 - [Code Bench](https://codebench.bartek.lol/) · [LLM guide](https://codebench.bartek.lol/llms.txt) · [full guide](https://codebench.bartek.lol/llms-full.txt)
 - [Doc Bench](https://docbench.bartek.lol/) · [LLM guide](https://docbench.bartek.lol/llms.txt) · [full guide](https://docbench.bartek.lol/llms-full.txt)
@@ -53,7 +53,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - [API catalog](https://bartek.lol/.well-known/api-catalog): RFC 9727 Linkset; public HTTP endpoints and nested service catalogs (Feedseek, Reactor, Streambench).
 - [Full TRAVNY guide](https://bartek.lol/llms-full.txt)
 - [Sitemap](https://bartek.lol/sitemap.xml)
-- Service sitemaps: [Reactor](https://shitpost.bartek.lol/sitemap.xml) · [Feedseek](https://rss.bartek.lol/sitemap.xml) · [Weather](https://weather.bartek.lol/sitemap.xml) · [Streambench](https://streambench.bartek.lol/sitemap.xml) · [Code Bench](https://codebench.bartek.lol/sitemap.xml) · [Doc Bench](https://docbench.bartek.lol/sitemap.xml) · [.ai Wiki](https://ai.bartek.lol/sitemap.xml)
+- Service sitemaps: [Reactor](https://bartek.lol/shitpost/sitemap.xml) · [Feedseek](https://rss.bartek.lol/sitemap.xml) · [Weather](https://weather.bartek.lol/sitemap.xml) · [Streambench](https://streambench.bartek.lol/sitemap.xml) · [Code Bench](https://codebench.bartek.lol/sitemap.xml) · [Doc Bench](https://docbench.bartek.lol/sitemap.xml) · [.ai Wiki](https://ai.bartek.lol/sitemap.xml)
 - [Robots policy](https://bartek.lol/robots.txt)
 - [Web manifest](https://bartek.lol/site.webmanifest)
 - [Source](https://github.com/trvny/trvny/tree/main/pages)

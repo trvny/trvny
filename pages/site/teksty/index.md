@@ -4,7 +4,7 @@
 
 ## Reactor
 
-- [Latest editorial note](https://shitpost.bartek.lol/): the newest Reactor entry is featured dynamically on the human `/teksty/` page from its JSON Feed, without copying it into this publication catalog.
+- [Latest editorial note](https://bartek.lol/shitpost/): the newest Reactor entry is featured dynamically on the human `/teksty/` page from its JSON Feed, without copying it into this publication catalog.
 
 ## CoCzyDziennik
 

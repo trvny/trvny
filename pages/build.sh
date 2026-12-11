@@ -44,7 +44,7 @@ node scripts/build-badge-previews.mjs
 # Render shared navigation and SEO once for known static HTML routes.
 node scripts/build-static-shell.mjs
 
-# Drop digest editions left in the sitemap by older local builds.
+# Build from canonical HTML. Keep only the digest archive.
 node scripts/sitemap-variants.mjs
 
 # Agent-readable variants from the same published HTML.

@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { attribute, canonicalSearchPath } from '../../scripts/build-search.mjs';
+import { fileURLToPath } from 'node:url';
+import { attribute, canonicalSearchPath, collectSearchPages } from '../../scripts/build-search.mjs';
 const site = new URL('../../site/', import.meta.url);
 
 test('published sitemap pages have canonical metadata, icons and shared local fonts', async () => {
   const sitemap = await readFile(new URL('sitemap.xml', site), 'utf8');
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]));
-  assert.ok(urls.length);
+  const pages = (await collectSearchPages(fileURLToPath(site)))
+    .map(({ path }) => path).filter(path => !/^\/przeglad\/.+/.test(path));
+  assert.deepEqual(urls.map(url => url.pathname), pages);
   for (const url of urls) {
     assert.equal(url.origin, 'https://bartek.lol');
     const path = url.pathname;

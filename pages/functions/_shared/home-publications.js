@@ -49,11 +49,12 @@ function renderShitpostTextCard(post) {
 }
 
 function renderTexts(posts, digests, shitposts) {
-  const featured = posts.filter((post) => post.featured === true && publicationPath(post))
+  const articles = posts.filter((post) => publicationPath(post));
+  const featured = articles.filter((post) => post.featured === true)
     .sort((a, b) => (a.featureOrder ?? 0) - (b.featureOrder ?? 0));
   const latestDigest = digests.filter((post) => publicationPath(post)).sort(latestFirst)[0];
   const entries = [
-    ...posts.filter((post) => !post.featuredOnly && publicationPath(post)).map((value) => ({ type: "text", value })),
+    ...articles.filter((post) => post.featured !== true).map((value) => ({ type: "text", value })),
     ...(latestDigest ? [{ type: "digest", value: latestDigest }] : []),
     ...shitposts.slice(0, 1).map((value) => ({ type: "shitpost", value })),
   ].sort((a, b) => latestFirst(a.value, b.value));

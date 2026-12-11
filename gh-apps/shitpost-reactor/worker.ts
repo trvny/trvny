@@ -1,14 +1,26 @@
-import { iconAsset } from './icons.mjs';
-import { WEBMCP_SCRIPT } from './webmcp.mjs';
+import { isObject } from './models.ts';
+import type {
+  Draft, IndexEntry, IndexState, OidcClaims, PageInput, PublishedPost, ReactorEnv, StoredProposal,
+  ReactorView, RenderPage, RenderView, ResponseOptions,
+} from './models.ts';
+import { iconAsset, isIconPath } from './icons.mjs';
+import { WEBMCP_SCRIPT, HUB_WEBMCP_SCRIPT } from './webmcp.mjs';
 import { discoveryResponse, renderLlms, collectionStructuredData } from './agent-discovery.mjs';
-import { publicJson, submitProposal, listProposals, getProposal, rejectProposal, submissionKey, releaseSlot } from './submissions.mjs';
+import { publicJson, submitProposal, listProposals, getProposal, rejectProposal, submissionKey, releaseSlot } from './submissions.ts';
 import {
   SHITPOST_MEME_LINE_HARD_MAX_CHARS,
   SHITPOST_TEXT_HARD_MAX_CHARS,
 } from './limits.mjs';
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
-import { PUBLIC_ORIGIN as SITE_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
+import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
+
+const HUB_SITE_URL = HUB_ORIGIN + HUB_REACTOR_PATH;
+const POST_PATH = /^\/posts\/(gh-\d+-\d+)$/u;
+const READER_PATHS = new Set([
+  '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
+  '/webmcp.js', '/site.webmanifest', '/browserconfig.xml',
+]);
 
 const FEED_TITLE = 'Reactor';
 const FEED_DESCRIPTION = 'Komentarze i obserwacje z pogranicza technologii, kultury i codzienności.';
@@ -22,8 +34,9 @@ const EXPECTED_REF = 'refs/heads/main';
 const EXPECTED_WORKFLOW_REF = `${EXPECTED_REPOSITORY}/.github/workflows/shitpost-reactor.yml@${EXPECTED_REF}`;
 const ALLOWED_EVENTS = new Set(['schedule', 'workflow_dispatch']);
 
-function isXml10Char(char) {
+function isXml10Char(char: string) {
   const code = char.codePointAt(0);
+  if (code === undefined) return false;
   return code === 0x09
     || code === 0x0A
     || code === 0x0D
@@ -32,11 +45,11 @@ function isXml10Char(char) {
     || (code >= 0x10000 && code <= 0x10FFFF);
 }
 
-function cleanXml(value) {
+function cleanXml(value: unknown) {
   return Array.from(String(value ?? '')).filter(isXml10Char).join('');
 }
 
-export function escapeXml(value) {
+export function escapeXml(value: unknown) {
   return cleanXml(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -45,7 +58,7 @@ export function escapeXml(value) {
     .replaceAll("'", '&apos;');
 }
 
-function escapeHtml(value) {
+function escapeHtml(value: unknown) {
   return cleanXml(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -54,16 +67,16 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
-function cdata(value) {
+function cdata(value: string) {
   return `<![CDATA[${String(value).replaceAll(']]>', ']]]]><![CDATA[>')}]]>`;
 }
 
-function shortTitle(caption) {
+function shortTitle(caption: string) {
   const oneLine = String(caption || '').replace(/\s+/gu, ' ').trim();
   return oneLine.length <= 120 ? oneLine : `${oneLine.slice(0, 117)}...`;
 }
 
-function postLanguage(post) {
+function postLanguage(post: { language?: unknown }) {
   const code = post?.language;
   return typeof code === 'string' && /^[a-z]{2,3}(?:-(?:[A-Z][a-z]{3}|[A-Z]{2}))?$/u.test(code)
     ? code : null;
@@ -71,7 +84,7 @@ function postLanguage(post) {
 
 // Stored topic may be an internal lane instruction or a sourced headline.
 // Prefer the subject, not the provider prefix, URL, or generation instructions.
-function postTitle(post) {
+function postTitle(post: Draft) {
   const modelTitle = typeof post.content?.title === 'string' ? post.content.title.trim() : '';
   // Multilingual entries use their generated title, not the original headline's language.
   if (postLanguage(post) && modelTitle && !/\b(?:shitpost|meme)\b|żart/iu.test(modelTitle)) return shortTitle(modelTitle);
@@ -88,27 +101,31 @@ function postTitle(post) {
   return shortTitle(postSummary(post).split(/\r?\n/u).find((line) => line.trim()) || FEED_TITLE);
 }
 
-function nonEmptyString(value, field, maxLength) {
+function nonEmptyString(value: unknown, field: string, maxLength: number) {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`invalid_${field}`);
   const result = value.trim();
   if (result.length > maxLength) throw new Error(`invalid_${field}_length`);
   return result;
 }
 
-function optionalHeadline(content) {
+function recordField(value: unknown, key: string) {
+  return isObject(value) ? value[key] : undefined;
+}
+
+function optionalHeadline(content: Record<string, unknown>) {
   const title = typeof content.title === 'string'
     ? content.title.replace(/\s+/gu, ' ').trim().slice(0, 120) : '';
   return title ? { title } : {};
 }
 
-export function validateRecord(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid_record');
+export function validateRecord(input: unknown): Draft {
+  if (!isObject(input)) throw new Error('invalid_record');
   if (input.schema_version !== 1 && input.schema_version !== 2) throw new Error('invalid_schema_version');
   const generatedAt = nonEmptyString(input.generated_at, 'generated_at', 64);
   if (!Number.isFinite(Date.parse(generatedAt))) throw new Error('invalid_generated_at');
 
   const skill = input.skill;
-  if (!skill || typeof skill !== 'object' || Array.isArray(skill)) throw new Error('invalid_skill');
+  if (!isObject(skill)) throw new Error('invalid_skill');
 
   let topic = null;
   if (input.topic !== null && input.topic !== undefined) {
@@ -116,9 +133,9 @@ export function validateRecord(input) {
   }
 
   if (input.language != null && !postLanguage(input)) throw new Error('invalid_language');
+  const language = postLanguage(input);
   const common = {
-    schema_version: input.schema_version,
-    ...(postLanguage(input) ? { language: postLanguage(input) } : {}),
+    ...(language ? { language } : {}),
     generated_at: new Date(generatedAt).toISOString(),
     provider: nonEmptyString(input.provider, 'provider', 200),
     model: nonEmptyString(input.model, 'model', 200),
@@ -131,9 +148,10 @@ export function validateRecord(input) {
 
   if (input.schema_version === 1) {
     const meme = input.meme;
-    if (!meme || typeof meme !== 'object' || Array.isArray(meme)) throw new Error('invalid_meme');
+    if (!isObject(meme)) throw new Error('invalid_meme');
     return {
       ...common,
+      schema_version: 1,
       meme: {
         dialect: nonEmptyString(meme.dialect, 'dialect', 200),
         format: nonEmptyString(meme.format, 'format', 200),
@@ -145,10 +163,11 @@ export function validateRecord(input) {
   }
 
   const content = input.content;
-  if (!content || typeof content !== 'object' || Array.isArray(content)) throw new Error('invalid_content');
+  if (!isObject(content)) throw new Error('invalid_content');
   if (content.kind === 'text') {
     return {
       ...common,
+      schema_version: 2,
       content: {
         kind: 'text',
         ...optionalHeadline(content),
@@ -175,6 +194,7 @@ export function validateRecord(input) {
     memeImageUrl(template, fittedTop, fittedBottom, look);
     return {
       ...common,
+      schema_version: 2,
       content: {
         kind: 'meme',
         ...optionalHeadline(content),
@@ -192,30 +212,32 @@ export function validateRecord(input) {
 const PUBLISH_LANGUAGES = new Set(OUTPUT_LANGUAGES.map(({ code }) => code));
 
 // Archived entries keep their original language; only new writes are restricted.
-export function validatePublishLanguage(record) {
-  if (!PUBLISH_LANGUAGES.has(record?.language)) throw new Error('unsupported_publish_language');
+export function validatePublishLanguage<T extends { language?: string }>(record: T): T {
+  if (!record?.language || !PUBLISH_LANGUAGES.has(record.language)) throw new Error('unsupported_publish_language');
   return record;
 }
 
-export function validateEditorial(value, record) {
+export function validateEditorial(value: unknown, record: Draft) {
   if (value == null) return null;
-  if (record.schema_version !== 2 || !value || typeof value !== 'object' || Array.isArray(value)
+  if (record.schema_version !== 2 || !isObject(value)
     || !Array.isArray(value.candidates) || value.candidates.length < 1 || value.candidates.length > 2) {
     throw new Error('invalid_editorial');
   }
   const candidates = value.candidates.map((item) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('invalid_editorial_candidate');
+    if (!isObject(item)) throw new Error('invalid_editorial_candidate');
+    const candidate = validateRecord({ ...record, content: item.content });
+    if (candidate.schema_version !== 2) throw new Error('invalid_editorial_candidate');
     return {
       provider: nonEmptyString(item.provider, 'editorial_provider', 200),
       model: nonEmptyString(item.model, 'editorial_model', 200),
-      content: validateRecord({ ...record, content: item.content }).content,
+      content: candidate.content,
     };
   });
   const pick = value.pick;
-  if (!Number.isInteger(pick) || pick < 0 || pick >= candidates.length) throw new Error('invalid_editorial_pick');
+  if (typeof pick !== 'number' || !Number.isInteger(pick) || pick < 0 || pick >= candidates.length) throw new Error('invalid_editorial_pick');
   const judge = value.judge == null ? null : {
-    provider: nonEmptyString(value.judge.provider, 'editorial_judge_provider', 200),
-    model: nonEmptyString(value.judge.model, 'editorial_judge_model', 200),
+    provider: nonEmptyString(recordField(value.judge, 'provider'), 'editorial_judge_provider', 200),
+    model: nonEmptyString(recordField(value.judge, 'model'), 'editorial_judge_model', 200),
   };
   // One survivor needs no private vault entry. Two finalists: store only loser.
   if (candidates.length === 1) return null;
@@ -233,7 +255,7 @@ export function validateEditorial(value, record) {
 
 // One full index serves the archive and the bounded feed/homepage views.
 // Older versions stored only the newest 250 IDs in a raw array.
-function normalizeIndex(value) {
+function normalizeIndex(value: unknown): IndexEntry[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set();
   const result = [];
@@ -249,7 +271,7 @@ function normalizeIndex(value) {
     b.published_at.localeCompare(a.published_at) || b.id.localeCompare(a.id));
 }
 
-async function readIndexState(env) {
+async function readIndexState(env: ReactorEnv): Promise<IndexState> {
   const object = await env.FEED.get('index.json');
   if (!object) return { entries: [], complete: false, etag: null };
   try {
@@ -257,7 +279,7 @@ async function readIndexState(env) {
     // Older Workers require the JSON body to remain an array. The metadata
     // marker distinguishes a complete archive index from a legacy 250-item
     // array without breaking a possible code rollback.
-    if (data?.version === 2 && Array.isArray(data.entries)) {
+    if (isObject(data) && data.version === 2 && Array.isArray(data.entries)) {
       return { entries: normalizeIndex(data.entries), complete: true, etag: object.etag };
     }
     return {
@@ -270,7 +292,7 @@ async function readIndexState(env) {
   }
 }
 
-async function readIndex(env) {
+async function readIndex(env: ReactorEnv) {
   return (await readIndexState(env)).entries;
 }
 
@@ -278,14 +300,14 @@ async function readIndex(env) {
 // canonical R2 post metadata; normal v2 archive reads never list the bucket.
 // A legacy archive GET scans without writing; the next authenticated publish
 // persists the complete v2 index, preserving the Worker write boundary.
-async function readCompleteIndex(env, state = null, reconcile = false) {
+async function readCompleteIndex(env: ReactorEnv, state: IndexState | null = null, reconcile = false) {
   state ||= await readIndexState(env);
   if (state.complete && !reconcile) return state.entries;
   const entries = [...state.entries];
   const seen = new Set(entries.map((entry) => entry.id));
-  let cursor;
+  let cursor: string | null = null;
   do {
-    const page = await env.FEED.list({
+    const page: R2Objects = await env.FEED.list({
       prefix: 'posts/',
       limit: 500,
       include: ['customMetadata'],
@@ -295,9 +317,10 @@ async function readCompleteIndex(env, state = null, reconcile = false) {
       const id = /^posts\/(gh-\d+-\d+)\.json$/u.exec(object.key)?.[1];
       if (!id || seen.has(id)) continue;
       const timestamp = object.customMetadata?.published_at || object.uploaded;
-      if (!Number.isFinite(Date.parse(timestamp))) continue;
+      const published = new Date(timestamp);
+      if (!Number.isFinite(published.getTime())) continue;
       seen.add(id);
-      entries.push({ id, published_at: new Date(timestamp).toISOString() });
+      entries.push({ id, published_at: published.toISOString() });
     }
     if (page.truncated && !page.cursor) throw new Error('archive_migration_cursor_missing');
     cursor = page.truncated ? page.cursor : null;
@@ -305,7 +328,7 @@ async function readCompleteIndex(env, state = null, reconcile = false) {
   return normalizeIndex(entries);
 }
 
-async function writeIndex(env, entries, etag) {
+async function writeIndex(env: ReactorEnv, entries: IndexEntry[], etag: string | null) {
   const index = normalizeIndex(entries);
   return env.FEED.put('index.json', `${JSON.stringify(index)}\n`, {
     httpMetadata: { contentType: 'application/json; charset=utf-8' },
@@ -314,7 +337,7 @@ async function writeIndex(env, entries, etag) {
   });
 }
 
-export async function ensureIndexed(env, post) {
+export async function ensureIndexed(env: ReactorEnv, post: IndexEntry) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const state = await readIndexState(env);
     // Reconcile stored posts; reject stale snapshots from concurrent publishers.
@@ -325,23 +348,23 @@ export async function ensureIndexed(env, post) {
   throw new Error('archive_index_update_conflict');
 }
 
-async function readPost(env, id) {
+async function readPost(env: ReactorEnv, id: string): Promise<PublishedPost | null> {
   const object = await env.FEED.get(`posts/${id}.json`);
   if (!object) return null;
   try {
-    return await object.json();
+    return await object.json<PublishedPost>();
   } catch {
     return null;
   }
 }
 
-async function readPosts(env, limit = FEED_LIMIT) {
+async function readPosts(env: ReactorEnv, limit = FEED_LIMIT) {
   const index = (await readIndex(env)).slice(0, limit);
   const posts = await Promise.all(index.map((entry) => readPost(env, entry.id)));
-  return posts.filter(Boolean);
+  return posts.filter(post => post !== null);
 }
 
-async function renderArchive(env, url, renderPage) {
+async function renderArchive(env: ReactorEnv, url: URL, renderPage: RenderView, siteUrl: string) {
   const cursor = url.searchParams.get('cursor');
   if (cursor !== null && !/^gh-\d+-\d+$/u.test(cursor)) {
     return response('invalid cursor\n', 'text/plain; charset=utf-8', { status: 400, cache: 'no-store' });
@@ -357,7 +380,7 @@ async function renderArchive(env, url, renderPage) {
   // never shift the items seen while paging through older posts.
   const start = anchor + 1;
   const entries = index.slice(start, start + ARCHIVE_PAGE_SIZE);
-  const posts = (await Promise.all(entries.map((entry) => readPost(env, entry.id)))).filter(Boolean);
+  const posts = (await Promise.all(entries.map((entry) => readPost(env, entry.id)))).filter(post => post !== null);
   const olderCursor = start + entries.length < index.length ? entries.at(-1)?.id : null;
   const newerStart = Math.max(0, start - ARCHIVE_PAGE_SIZE);
   const newerCursor = newerStart > 0 ? index[newerStart - 1].id : null;
@@ -365,15 +388,15 @@ async function renderArchive(env, url, renderPage) {
   const newerHref = start > 0
     ? `/archive${newerCursor ? `?cursor=${encodeURIComponent(newerCursor)}` : ''}`
     : null;
-  const canonicalUrl = cursor ? `${SITE_URL}/archive?cursor=${encodeURIComponent(cursor)}` : `${SITE_URL}/archive`;
+  const canonicalUrl = cursor ? `${siteUrl}/archive?cursor=${encodeURIComponent(cursor)}` : `${siteUrl}/archive`;
   // Cursor pages only re-list posts; keep crawl paths, index posts and /archive instead.
   return renderHtml(renderPage, pageView({
-    mode: 'archive', title: `${FEED_TITLE} archive`, posts, canonicalUrl, olderHref, newerHref,
+    mode: 'archive', title: `${FEED_TITLE} archive`, posts, canonicalUrl, olderHref, newerHref, siteUrl,
     robots: cursor ? 'noindex,follow' : undefined,
   }));
 }
 
-function postSummary(post) {
+function postSummary(post: Draft) {
   if (post.schema_version === 2 && post.content?.kind === 'text') return post.content.text;
   if (post.schema_version === 2 && post.content?.kind === 'meme') {
     return [post.content.top_text, post.content.bottom_text].filter(Boolean).join(' / ');
@@ -381,11 +404,11 @@ function postSummary(post) {
   return post.meme?.caption || 'Notatka';
 }
 
-function postKind(post) {
+function postKind(post: Draft) {
   return post.schema_version === 2 ? post.content?.kind || 'text' : 'text';
 }
 
-function postImageUrl(post) {
+function postImageUrl(post: Draft) {
   if (post.schema_version !== 2 || post.content?.kind !== 'meme') return null;
   // Stored posts are not re-validated; a template later dropped from the set
   // must degrade one post to text, not fail every feed render.
@@ -396,16 +419,16 @@ function postImageUrl(post) {
   }
 }
 
-function postAlt(post) {
+function postAlt(post: Draft) {
   if (post.schema_version !== 2 || post.content?.kind !== 'meme') return postSummary(post);
   const template = getMemeTemplate(post.content.template);
   const text = [post.content.top_text, post.content.bottom_text].filter(Boolean).join(' / ');
   return `${template?.name || 'Meme'}: ${text}`;
 }
 
-function postView(post) {
+function postView(post: PublishedPost, basePath: string) {
   return {
-    href: `/posts/${post.id}`,
+    href: `${basePath}/posts/${post.id}`,
     title: cleanXml(postTitle(post)),
     summary: cleanXml(postSummary(post)),
     image: postImageUrl(post),
@@ -414,7 +437,7 @@ function postView(post) {
   };
 }
 
-function feedContentHtml(post) {
+function feedContentHtml(post: Draft) {
   const image = postImageUrl(post);
   if (image) {
     return `<p><img src="${escapeHtml(image)}" alt="${escapeHtml(postAlt(post))}"></p>`;
@@ -422,17 +445,17 @@ function feedContentHtml(post) {
   return `<p>${escapeHtml(postSummary(post)).replaceAll('\n', '<br>')}</p>`;
 }
 
-function publicPostUrl(post) {
-  return `${SITE_URL}/posts/${post.id}`;
+function publicPostUrl(post: Pick<PublishedPost, 'id'>, siteUrl = SITE_URL) {
+  return `${siteUrl}/posts/${post.id}`;
 }
 
-export function renderRss(posts) {
+export function renderRss(posts: PublishedPost[], siteUrl = SITE_URL) {
   const latest = posts[0]?.published_at || new Date(0).toISOString();
   const items = posts.map((post) => {
     const summary = postSummary(post);
     return `    <item>
       <title>${escapeXml(postTitle(post))}</title>
-      <link>${escapeXml(publicPostUrl(post))}</link>
+      <link>${escapeXml(publicPostUrl(post, siteUrl))}</link>
       <guid isPermaLink="${post.url === publicPostUrl(post)}">${escapeXml(post.url)}</guid>
       <pubDate>${escapeXml(new Date(post.published_at).toUTCString())}</pubDate>
       <category>${escapeXml(postKind(post))}</category>
@@ -444,26 +467,26 @@ export function renderRss(posts) {
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>${escapeXml(FEED_TITLE)}</title>
-    <link>${escapeXml(`${SITE_URL}/`)}</link>
+    <link>${escapeXml(`${siteUrl}/`)}</link>
     <description>${escapeXml(FEED_DESCRIPTION)}</description>
     <lastBuildDate>${escapeXml(new Date(latest).toUTCString())}</lastBuildDate>
     <generator>TRAVNY</generator>
     <ttl>5</ttl>
     <image>
-      <url>${escapeXml(`${SITE_URL}/favicon-96x96.png`)}</url>
+      <url>${escapeXml(`${siteUrl}/favicon-96x96.png`)}</url>
       <title>${escapeXml(FEED_TITLE)}</title>
-      <link>${escapeXml(`${SITE_URL}/`)}</link>
+      <link>${escapeXml(`${siteUrl}/`)}</link>
       <width>96</width>
       <height>96</height>
     </image>
-    <atom:link href="${escapeXml(`${SITE_URL}/rss.xml`)}" rel="self" type="application/rss+xml" />
+    <atom:link href="${escapeXml(`${siteUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />
 ${items}
   </channel>
 </rss>
 `;
 }
 
-export function renderAtom(posts) {
+export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
   const latest = posts[0]?.published_at || new Date(0).toISOString();
   const entries = posts.map((post) => {
     const summary = postSummary(post);
@@ -471,7 +494,7 @@ export function renderAtom(posts) {
     return `  <entry${postLanguage(post) ? ` xml:lang="${postLanguage(post)}"` : ''}>
     <title>${escapeXml(postTitle(post))}</title>
     <id>${escapeXml(post.url)}</id>
-    <link href="${escapeXml(publicPostUrl(post))}" rel="alternate" type="text/html" />
+    <link href="${escapeXml(publicPostUrl(post, siteUrl))}" rel="alternate" type="text/html" />
     <published>${escapeXml(post.published_at)}</published>
     <updated>${escapeXml(post.published_at)}</updated>
     <category term="${escapeXml(postKind(post))}" />
@@ -484,34 +507,34 @@ export function renderAtom(posts) {
   <title>${escapeXml(FEED_TITLE)}</title>
   <subtitle>${escapeXml(FEED_DESCRIPTION)}</subtitle>
   <id>${escapeXml(`${LEGACY_ORIGIN}/`)}</id>
-  <link href="${escapeXml(`${SITE_URL}/`)}" rel="alternate" type="text/html" />
-  <link href="${escapeXml(`${SITE_URL}/atom.xml`)}" rel="self" type="application/atom+xml" />
+  <link href="${escapeXml(`${siteUrl}/`)}" rel="alternate" type="text/html" />
+  <link href="${escapeXml(`${siteUrl}/atom.xml`)}" rel="self" type="application/atom+xml" />
   <updated>${escapeXml(latest)}</updated>
   <generator uri="https://github.com/trvny/trvny">TRAVNY</generator>
-  <icon>${escapeXml(`${SITE_URL}/favicon.svg`)}</icon>
-  <logo>${escapeXml(`${SITE_URL}/icon-512.png`)}</logo>
+  <icon>${escapeXml(`${siteUrl}/favicon.svg`)}</icon>
+  <logo>${escapeXml(`${siteUrl}/icon-512.png`)}</logo>
   <author><name>TRAVNY</name></author>
 ${entries}
 </feed>
 `;
 }
 
-export function renderJsonFeed(posts) {
+export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
   return `${JSON.stringify({
     version: 'https://jsonfeed.org/version/1.1',
     title: FEED_TITLE,
-    home_page_url: `${SITE_URL}/`,
-    feed_url: `${SITE_URL}/feed.json`,
+    home_page_url: `${siteUrl}/`,
+    feed_url: `${siteUrl}/feed.json`,
     description: FEED_DESCRIPTION,
     language: 'mul',
-    icon: `${SITE_URL}/icon-512.png`,
-    favicon: `${SITE_URL}/favicon-32x32.png`,
+    icon: `${siteUrl}/icon-512.png`,
+    favicon: `${siteUrl}/favicon-32x32.png`,
     items: posts.map((post) => {
       const summary = postSummary(post);
       const image = postImageUrl(post);
       return {
         id: post.url,
-        url: publicPostUrl(post),
+        url: publicPostUrl(post, siteUrl),
         title: postTitle(post),
         ...(postLanguage(post) ? { language: postLanguage(post) } : {}),
         content_html: feedContentHtml(post),
@@ -525,32 +548,32 @@ export function renderJsonFeed(posts) {
   }, null, 2)}\n`;
 }
 
-function renderSitemap(entries) {
+function renderSitemap(entries: IndexEntry[], siteUrl: string) {
   const posts = entries.slice(0, 49_998); // Sitemap URL limit minus home and archive.
   const paths = ['/', '/archive', ...posts.map(({ id }) => '/posts/' + id)];
-  const urls = paths.map((path) => `  <url><loc>${escapeXml(SITE_URL + path)}</loc></url>`).join('\n');
+  const urls = paths.map((path) => `  <url><loc>${escapeXml(siteUrl + path)}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
 
-async function sitemapResponse(env, ctx) {
+async function sitemapResponse(env: ReactorEnv, ctx: ExecutionContext, siteUrl: string) {
   const type = 'application/xml; charset=utf-8';
-  const complete = (entries) => response(renderSitemap(entries), type, { cache: 'public, max-age=3600' });
+  const complete = (entries: IndexEntry[]) => response(renderSitemap(entries, siteUrl), type, { cache: 'public, max-age=3600' });
   let state;
   try {
     state = await readIndexState(env);
     if (state.complete) return complete(state.entries);
 
     // Reuse a recovered legacy snapshot until the next publisher migrates the index.
-    const cache = ctx?.waitUntil ? globalThis.caches?.default : undefined;
-    const key = new Request(SITE_URL + '/sitemap.xml');
+    const cache = ctx ? (globalThis.caches as CacheStorage & { default?: Cache } | undefined)?.default : undefined;
+    const key = new Request(siteUrl + '/sitemap.xml');
     const cached = await cache?.match(key).catch(() => undefined);
     if (cached) return cached;
     const result = complete(await readCompleteIndex(env, state));
     if (cache) ctx.waitUntil(cache.put(key, result.clone()).catch(() => {}));
     return result;
   } catch {
-    return response(renderSitemap(state?.entries ?? []), type, { cache: 'public, max-age=60' });
+    return response(renderSitemap(state?.entries ?? [], siteUrl), type, { cache: 'public, max-age=60' });
   }
 }
 
@@ -605,36 +628,36 @@ Sitemap: ${SITE_URL}/sitemap.xml
 }
 
 
-function renderManifest() {
+function renderManifest(basePath: string) {
   return `${JSON.stringify({
-    id: '/',
+    id: basePath + '/',
     name: FEED_TITLE,
     short_name: 'Reactor',
     description: FEED_DESCRIPTION,
     lang: 'pl-PL',
     dir: 'ltr',
-    start_url: '/',
-    scope: '/',
+    start_url: basePath + '/',
+    scope: basePath + '/',
     display: 'standalone',
     orientation: 'any',
     categories: ['entertainment'],
     background_color: '#111111',
     theme_color: '#111111',
     icons: [
-      { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: basePath + '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+      { src: basePath + '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: basePath + '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: basePath + '/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }, null, 2)}\n`;
 }
 
-function renderBrowserConfig() {
+function renderBrowserConfig(basePath: string) {
   return `<?xml version="1.0" encoding="utf-8"?>
 <browserconfig>
   <msapplication>
     <tile>
-      <square150x150logo src="/mstile-150x150.png"/>
+      <square150x150logo src="${basePath}/mstile-150x150.png"/>
       <TileColor>#111111</TileColor>
     </tile>
   </msapplication>
@@ -642,14 +665,14 @@ function renderBrowserConfig() {
 `;
 }
 
-function postStructuredData(post) {
+function postStructuredData(post: PublishedPost, siteUrl: string) {
   const summary = postSummary(post);
-  const site = { '@type': 'Organization', name: FEED_TITLE, url: `${SITE_URL}/` };
+  const site = { '@type': 'Organization', name: FEED_TITLE, url: `${siteUrl}/` };
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
-    '@id': `${publicPostUrl(post)}#post`,
-    mainEntityOfPage: { '@type': 'WebPage', '@id': publicPostUrl(post) },
+    '@id': `${publicPostUrl(post, siteUrl)}#post`,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': publicPostUrl(post, siteUrl) },
     headline: postTitle(post),
     description: summary,
     datePublished: post.published_at,
@@ -657,32 +680,34 @@ function postStructuredData(post) {
     publisher: site,
   };
   const image = postImageUrl(post);
-  if (image) schema.image = image;
-  else schema.articleBody = summary;
-  return `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`;
+  const data = { ...schema, ...(image ? { image } : { articleBody: summary }) };
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
 }
 
 function pageView({
-  mode, posts, title = FEED_TITLE, canonicalUrl = `${SITE_URL}/`,
-  socialImage = `${SITE_URL}/icon-512.png`, structuredData,
+  mode, posts, siteUrl = SITE_URL, title = FEED_TITLE, canonicalUrl = `${siteUrl}/`,
+  socialImage = `${siteUrl}/icon-512.png`, structuredData,
   description = FEED_DESCRIPTION, language = 'pl', robots = 'index,follow,max-image-preview:large',
   olderHref = null, newerHref = null,
-}) {
-  const locale = { pl: 'pl_PL', en: 'en_US', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ru: 'ru_RU', ja: 'ja_JP', 'zh-Hans': 'zh_CN' }[language] || 'en_US';
+}: PageInput): ReactorView {
+  const locales: Record<string, string> = { pl: 'pl_PL', en: 'en_US', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', ru: 'ru_RU', ja: 'ja_JP', 'zh-Hans': 'zh_CN' };
+  const locale = locales[language] || 'en_US';
+  const basePath = new URL(siteUrl).pathname.replace(/\/$/u, '');
   return {
-    mode, posts: posts.map(postView), title: cleanXml(title), description: cleanXml(description),
-    canonicalUrl, socialImage, language, locale, robots, olderHref, newerHref,
+    basePath, mode, posts: posts.map(post => postView(post, basePath)), title: cleanXml(title), description: cleanXml(description),
+    canonicalUrl, socialImage, language, locale, robots,
+    olderHref: olderHref && basePath + olderHref, newerHref: newerHref && basePath + newerHref,
     structuredData: structuredData || collectionStructuredData(canonicalUrl, title, description, language),
   };
 }
 
-async function renderHtml(renderPage, view, options = {}) {
+async function renderHtml(renderPage: RenderView, view: ReactorView, options: ResponseOptions = {}) {
   const rendered = await renderPage(view);
   if (!rendered.ok) return response(rendered.body, 'text/html; charset=utf-8', { status: rendered.status, cache: 'no-store' });
   return response(rendered.body, 'text/html; charset=utf-8', options);
 }
 
-function response(body, contentType, { cache = 'public, max-age=300, stale-while-revalidate=600', status = 200, lastModified } = {}) {
+function response(body: BodyInit | null, contentType: string, { cache = 'public, max-age=300, stale-while-revalidate=600', status = 200, lastModified }: ResponseOptions = {}) {
   const headers = new Headers({
     'content-type': contentType,
     'cache-control': cache,
@@ -693,18 +718,18 @@ function response(body, contentType, { cache = 'public, max-age=300, stale-while
   return new Response(body, { status, headers });
 }
 
-function decodeBase64Url(value) {
+function decodeBase64Url(value: string) {
   const normalized = value.replaceAll('-', '+').replaceAll('_', '/');
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
   const raw = atob(padded);
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
-function decodeJwtPart(value) {
+function decodeJwtPart(value: string): unknown {
   return JSON.parse(new TextDecoder().decode(decodeBase64Url(value)));
 }
 
-function normalizeAudienceOrigin(value) {
+function normalizeAudienceOrigin(value: unknown) {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value);
@@ -715,7 +740,7 @@ function normalizeAudienceOrigin(value) {
   }
 }
 
-function audienceMatches(aud) {
+function audienceMatches(aud: unknown) {
   const expectedOrigin = normalizeAudienceOrigin(OIDC_AUDIENCE);
   if (!expectedOrigin) return false;
   if (typeof aud === 'string') {
@@ -724,35 +749,35 @@ function audienceMatches(aud) {
   return Array.isArray(aud) && aud.some((entry) => normalizeAudienceOrigin(entry) === expectedOrigin);
 }
 
-export function validateOidcClaims(claims, nowSeconds = Math.floor(Date.now() / 1000)) {
-  if (!claims || typeof claims !== 'object') throw new Error('oidc_invalid_claims');
+export function validateOidcClaims(claims: unknown, nowSeconds = Math.floor(Date.now() / 1000)): OidcClaims {
+  if (!isObject(claims)) throw new Error('oidc_invalid_claims');
   if (claims.iss !== OIDC_ISSUER) throw new Error('oidc_invalid_issuer');
   if (!audienceMatches(claims.aud)) throw new Error('oidc_invalid_audience');
   if (claims.repository !== EXPECTED_REPOSITORY) throw new Error('oidc_invalid_repository');
   if (claims.ref !== EXPECTED_REF) throw new Error('oidc_invalid_ref');
   if (claims.workflow_ref !== EXPECTED_WORKFLOW_REF) throw new Error('oidc_invalid_workflow');
-  if (!ALLOWED_EVENTS.has(claims.event_name)) throw new Error('oidc_invalid_event');
+  if (typeof claims.event_name !== 'string' || !ALLOWED_EVENTS.has(claims.event_name)) throw new Error('oidc_invalid_event');
   if (claims.runner_environment !== 'github-hosted') throw new Error('oidc_invalid_runner');
   if (!/^\d+$/u.test(String(claims.run_id || ''))) throw new Error('oidc_invalid_run_id');
   if (!/^\d+$/u.test(String(claims.run_attempt || ''))) throw new Error('oidc_invalid_run_attempt');
   const skew = 60;
-  if (!Number.isFinite(claims.exp) || claims.exp < nowSeconds - skew) throw new Error('oidc_expired');
-  if (Number.isFinite(claims.nbf) && claims.nbf > nowSeconds + skew) throw new Error('oidc_not_yet_valid');
-  if (Number.isFinite(claims.iat) && claims.iat > nowSeconds + skew) throw new Error('oidc_issued_in_future');
-  return claims;
+  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp < nowSeconds - skew) throw new Error('oidc_expired');
+  if (typeof claims.nbf === 'number' && Number.isFinite(claims.nbf) && claims.nbf > nowSeconds + skew) throw new Error('oidc_not_yet_valid');
+  if (typeof claims.iat === 'number' && Number.isFinite(claims.iat) && claims.iat > nowSeconds + skew) throw new Error('oidc_issued_in_future');
+  return claims as OidcClaims;
 }
 
-async function verifyGithubOidc(token, fetchImpl = fetch) {
+async function verifyGithubOidc(token: string, fetchImpl = fetch) {
   const parts = token.split('.');
   if (parts.length !== 3) throw new Error('oidc_invalid_token');
   const header = decodeJwtPart(parts[0]);
   const claims = decodeJwtPart(parts[1]);
-  if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('oidc_invalid_header');
+  if (!isObject(header) || header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('oidc_invalid_header');
 
   const configResponse = await fetchImpl(OIDC_CONFIG_URL, { headers: { accept: 'application/json' } });
   if (!configResponse.ok) throw new Error('oidc_config_unavailable');
   const config = await configResponse.json();
-  if (config.issuer !== OIDC_ISSUER || typeof config.jwks_uri !== 'string') {
+  if (!isObject(config) || config.issuer !== OIDC_ISSUER || typeof config.jwks_uri !== 'string') {
     throw new Error('oidc_invalid_config');
   }
   let jwksUrl = null;
@@ -768,7 +793,7 @@ async function verifyGithubOidc(token, fetchImpl = fetch) {
   const jwksResponse = await fetchImpl(jwksUrl, { headers: { accept: 'application/json' } });
   if (!jwksResponse.ok) throw new Error('oidc_jwks_unavailable');
   const jwks = await jwksResponse.json();
-  const jwk = Array.isArray(jwks.keys) ? jwks.keys.find((key) => key.kid === header.kid && key.kty === 'RSA') : null;
+  const jwk = isObject(jwks) && Array.isArray(jwks.keys) ? jwks.keys.find((key: unknown) => isObject(key) && key.kid === header.kid && key.kty === 'RSA') : null;
   if (!jwk) throw new Error('oidc_key_not_found');
 
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
@@ -782,7 +807,7 @@ async function verifyGithubOidc(token, fetchImpl = fetch) {
   return validateOidcClaims(claims);
 }
 
-async function publish(request, env) {
+async function publish(request: Request, env: ReactorEnv) {
   const length = Number(request.headers.get('content-length') || '0');
   if (length > MAX_BODY_BYTES) return response('payload too large\n', 'text/plain; charset=utf-8', { status: 413, cache: 'no-store' });
 
@@ -797,7 +822,7 @@ async function publish(request, env) {
   }
 
   let source = null;
-  let editorial = null;
+  let editorial: ReturnType<typeof validateEditorial> = null;
   try {
     const text = await request.text();
     if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw new Error('payload_too_large');
@@ -834,7 +859,7 @@ async function publish(request, env) {
   }
   await saveEditorial();
   const publishedAt = new Date().toISOString();
-  const post = { ...source, id, published_at: publishedAt, url: `${WORKER_ORIGIN}/posts/${id}` };
+  const post: PublishedPost = { ...source, id, published_at: publishedAt, url: `${WORKER_ORIGIN}/posts/${id}` };
   await env.FEED.put(`posts/${id}.json`, `${JSON.stringify(post, null, 2)}\n`, {
     httpMetadata: { contentType: 'application/json; charset=utf-8' },
     customMetadata: { published_at: publishedAt, run_id: String(claims.run_id) },
@@ -846,22 +871,23 @@ async function publish(request, env) {
 
 // The public submission queue is separate from the OIDC-only publishing path.
 // Moderation is exclusively a manual dispatch of the already-pinned workflow.
-export async function approveProposal(env, proposal, claims) {
+export async function approveProposal(env: ReactorEnv, proposal: StoredProposal, claims: OidcClaims) {
   const id = proposal.id;
+  const key = submissionKey(id);
+  if (!key) return publicJson({ error: 'invalid_review_state' }, 409);
   if (proposal.status === 'rejected') return publicJson({ error: 'already_rejected' }, 409);
   let postId = proposal.post_id;
   if (!postId) {
     if (proposal.status !== 'pending_review') return publicJson({ error: 'invalid_review_state' }, 409);
     postId = 'gh-' + claims.run_id + '-' + claims.run_attempt;
-    const updated = { ...proposal, status: 'approving', post_id: postId };
-    delete updated._etag;
+    const { _etag, ...pending } = proposal;
+    const updated = { ...pending, status: 'approving', post_id: postId };
     // Exclusive R2 ETag transition. Reject cannot race once approval begins.
-    const locked = await env.FEED.put(submissionKey(id), JSON.stringify(updated) + '\n', {
+    const locked = await env.FEED.put(key, JSON.stringify(updated) + '\n', {
       httpMetadata: { contentType: 'application/json; charset=utf-8' },
-      onlyIf: { etagMatches: proposal._etag },
+      onlyIf: { etagMatches: _etag },
     });
     if (locked === null) return publicJson({ error: 'moderation_conflict' }, 409);
-    proposal = updated;
   }
   if (!/^gh-\d+-\d+$/u.test(postId)) return publicJson({ error: 'invalid_review_state' }, 409);
 
@@ -896,12 +922,12 @@ export async function approveProposal(env, proposal, claims) {
     id, decision: 'approved', post_id: postId, decided_at: new Date().toISOString(),
     run_id: String(claims.run_id),
   }) + '\n', { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
-  await env.FEED.delete(submissionKey(id));
+  await env.FEED.delete(key);
   await releaseSlot(env, id);
   return publicJson({ ok: true, id, status: 'approved', url: publicPostUrl(post) });
 }
 
-async function reviewProposals(request, env, url) {
+async function reviewProposals(request: Request, env: ReactorEnv, url: URL) {
   const bearer = request.headers.get('authorization') || '';
   if (!bearer.startsWith('Bearer ')) return publicJson({ error: 'unauthorized' }, 401);
   let claims;
@@ -929,7 +955,8 @@ async function reviewProposals(request, env, url) {
   return approveProposal(env, proposal, claims);
 }
 
-async function handleGet(url, env, ctx, renderPage) {
+async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, renderPage: RenderView, siteUrl = SITE_URL) {
+  const basePath = new URL(siteUrl).pathname.replace(/\/$/u, '');
   const found = await discoveryResponse(new Request(url.href));
   if (found) return found;
   if (url.pathname === '/healthz') return response('ok\n', 'text/plain; charset=utf-8', { cache: 'no-store' });
@@ -944,26 +971,26 @@ async function handleGet(url, env, ctx, renderPage) {
   if (icon) return response(icon.body, icon.contentType, { cache: 'public, max-age=31536000, immutable' });
 
   if (url.pathname === '/3d7f6f7c227e7f3cd4010a286e1e6065.txt') return response('3d7f6f7c227e7f3cd4010a286e1e6065\n', 'text/plain; charset=utf-8', { cache: 'public, max-age=86400' });
-  if (url.pathname === '/webmcp.js') return response(WEBMCP_SCRIPT, 'text/javascript; charset=utf-8');
+  if (url.pathname === '/webmcp.js') return response(basePath ? HUB_WEBMCP_SCRIPT : WEBMCP_SCRIPT, 'text/javascript; charset=utf-8');
   if (url.pathname === '/robots.txt') return response(renderRobots(), 'text/plain; charset=utf-8', { cache: 'public, max-age=86400' });
   if (url.pathname === '/llms.txt' || url.pathname === '/llms-full.txt') return response(renderLlms(url.pathname === '/llms-full.txt'), 'text/plain; charset=utf-8', { cache: 'public, max-age=3600' });
   if (url.pathname === '/site.webmanifest' || url.pathname === '/manifest.json') {
-    return response(renderManifest(), 'application/manifest+json; charset=utf-8', { cache: 'public, max-age=86400' });
+    return response(renderManifest(basePath), 'application/manifest+json; charset=utf-8', { cache: 'public, max-age=86400' });
   }
   if (url.pathname === '/browserconfig.xml') {
-    return response(renderBrowserConfig(), 'application/xml; charset=utf-8', { cache: 'public, max-age=86400' });
+    return response(renderBrowserConfig(basePath), 'application/xml; charset=utf-8', { cache: 'public, max-age=86400' });
   }
 
-  if (url.pathname === '/archive') return renderArchive(env, url, renderPage);
+  if (url.pathname === '/archive') return renderArchive(env, url, renderPage, siteUrl);
 
-  const match = url.pathname.match(/^\/posts\/(gh-\d+-\d+)$/u);
+  const match = url.pathname.match(POST_PATH);
   if (match) {
     const post = await readPost(env, match[1]);
     if (!post) return response('not found\n', 'text/plain; charset=utf-8', { status: 404, cache: 'public, max-age=60' });
     const summary = postSummary(post);
     return renderHtml(renderPage, pageView({
-      mode: 'post', posts: [post], title: postTitle(post), canonicalUrl: publicPostUrl(post),
-      socialImage: postImageUrl(post) || `${SITE_URL}/icon-512.png`, structuredData: postStructuredData(post),
+      mode: 'post', posts: [post], siteUrl, title: postTitle(post), canonicalUrl: publicPostUrl(post, siteUrl),
+      socialImage: postImageUrl(post) || `${siteUrl}/icon-512.png`, structuredData: postStructuredData(post, siteUrl),
       description: shortTitle(summary), language: postLanguage(post) || 'pl',
     }), { lastModified: post.published_at });
   }
@@ -973,26 +1000,41 @@ async function handleGet(url, env, ctx, renderPage) {
     return response('not found\n', 'text/plain; charset=utf-8', { status: 404, cache: 'public, max-age=60' });
   }
 
-  if (url.pathname === '/sitemap.xml') return sitemapResponse(env, ctx);
+  if (url.pathname === '/sitemap.xml') return sitemapResponse(env, ctx, siteUrl);
 
   const posts = await readPosts(env);
   const latest = posts[0]?.published_at;
   if (url.pathname === '/rss.xml' || url.pathname === '/feed.xml') {
-    return response(renderRss(posts), 'application/rss+xml; charset=utf-8', { lastModified: latest });
+    return response(renderRss(posts, siteUrl), 'application/rss+xml; charset=utf-8', { lastModified: latest });
   }
   if (url.pathname === '/atom.xml') {
-    return response(renderAtom(posts), 'application/atom+xml; charset=utf-8', { lastModified: latest });
+    return response(renderAtom(posts, siteUrl), 'application/atom+xml; charset=utf-8', { lastModified: latest });
   }
   if (url.pathname === '/feed.json') {
-    return response(renderJsonFeed(posts), 'application/feed+json; charset=utf-8', { lastModified: latest });
+    return response(renderJsonFeed(posts, siteUrl), 'application/feed+json; charset=utf-8', { lastModified: latest });
   }
-  return renderHtml(renderPage, pageView({ mode: 'home', posts: posts.slice(0, 20) }), { lastModified: latest });
+  return renderHtml(renderPage, pageView({ mode: 'home', posts: posts.slice(0, 20), siteUrl }), { lastModified: latest });
 }
 
-export function createWorker(renderPage) {
+export function createWorker(renderPage: RenderPage) {
   return {
-    async fetch(request, env, ctx) {
+    async fetch(request: Request, env: ReactorEnv, ctx: ExecutionContext) {
       const url = new URL(request.url);
+      if (url.origin === HUB_ORIGIN && url.pathname.startsWith(HUB_REACTOR_PATH + '/')) {
+        const path = url.pathname.slice(HUB_REACTOR_PATH.length);
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+        }
+        if (!READER_PATHS.has(path) && !POST_PATH.test(path) && !isIconPath(path)) {
+          return new Response('not found\n', { status: 404 });
+        }
+        url.pathname = path;
+        const inner = new Request(url, { method: request.method });
+        const result = await handleGet(url, env, ctx, view => renderPage(inner, view, env, ctx), HUB_SITE_URL);
+        const headers = new Headers(result.headers);
+        headers.set('x-reactor-reader', '1');
+        return new Response(request.method === 'HEAD' ? null : result.body, { status: result.status, headers });
+      }
       if (request.method === 'POST' && url.pathname === '/api/publish') return publish(request, env);
       if (url.pathname === '/api/submissions' && request.method === 'POST') return submitProposal(request, env);
       if ((url.pathname === '/api/submissions' && request.method === 'GET') || url.pathname.startsWith('/api/submissions/')) {

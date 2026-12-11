@@ -40,3 +40,18 @@ test('Reactor exposes a read-only WebMCP tool with bounded public feed access', 
   window.dispatchEvent(new Event('pagehide'));
   assert.equal(options.signal.aborted, true);
 });
+
+test('the Hub reader registers only the read tool and uses its mounted feed', async () => {
+  const script = await worker.fetch(new Request('https://bartek.lol/shitpost/webmcp.js'), {});
+  const tools = [];
+  runInNewContext(await script.text(), {
+    window: new EventTarget(), AbortController, console,
+    document: { modelContext: { registerTool: tool => tools.push(tool) } },
+    fetch: async path => {
+      assert.equal(path, '/shitpost/feed.json');
+      return Response.json({ items: [] });
+    },
+  });
+  assert.deepEqual(tools.map(tool => tool.name), ['read_reactor_posts']);
+  assert.equal((await tools[0].execute()).ok, true);
+});

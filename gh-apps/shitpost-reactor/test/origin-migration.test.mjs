@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { afterEach, test, vi } from 'vitest';
 afterEach(() => vi.restoreAllMocks());
 import worker from './worker-fixture.mjs';
-import { renderAtom, renderJsonFeed, renderRss } from '../worker.mjs';
+import { renderAtom, renderJsonFeed, renderRss } from '../worker.ts';
 
 const stable = 'https://shitpost.bartek.lol';
 const legacy = 'https://shitpost.trfny.com';

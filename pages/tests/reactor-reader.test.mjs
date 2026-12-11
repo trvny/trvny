@@ -91,3 +91,17 @@ test('a stalled Reactor binding is aborted and returns an uncached 503', async t
   assert.equal(signal.aborted, true);
   assert.deepEqual(warn.mock.calls.map(call => call.arguments), [['reactor_reader_unavailable', 'timeout']]);
 });
+
+test('public feeds are readable cross-origin without forwarding credentials', async () => {
+  const env = { REACTOR_SERVICE: {
+    fetch: () => new Response('{}', { headers: {
+      'x-reactor-reader': '1',
+      'content-type': 'application/feed+json',
+    } }),
+  } };
+  const feed = await reactorReader(new Request(primary + '/shitpost/feed.json'), env);
+  assert.equal(feed.headers.get('access-control-allow-origin'), '*');
+  assert.equal(feed.headers.get('access-control-allow-credentials'), null);
+  const page = await reactorReader(new Request(primary + '/shitpost/'), env);
+  assert.equal(page.headers.get('access-control-allow-origin'), null);
+});

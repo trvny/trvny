@@ -223,10 +223,9 @@ The service combines multiple sources for Kościelec in Chrzanów and includes t
 ### Reactor
 
 - Editorial satire and archive: https://bartek.lol/shitpost/
-- LLM guide: https://bartek.lol/shitpost/llms.txt
-- Full guide: https://bartek.lol/shitpost/llms-full.txt
+- LLM guide: https://shitpost.bartek.lol/llms.txt
+- Full guide: https://shitpost.bartek.lol/llms-full.txt
 - API catalog: https://shitpost.bartek.lol/.well-known/api-catalog
-- JSON Feed: https://bartek.lol/shitpost/feed.json
 - Sitemap: https://bartek.lol/shitpost/sitemap.xml
 
 ### Feedseek

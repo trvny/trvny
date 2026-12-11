@@ -179,10 +179,10 @@ test('llms.txt exposes canonical feeds and discovery routes', async () => {
   assert.match(text, /RSS 2\.0/);
   assert.match(text, /Atom 1\.0/);
   assert.match(text, /JSON Feed 1\.1/);
-  assert.match(text, /^- \[RSS 2\.0\]\(https:\/\/bartek\.lol\/shitpost\/rss\.xml\)$/m);
-  assert.match(text, /^- \[Atom 1\.0\]\(https:\/\/bartek\.lol\/shitpost\/atom\.xml\)$/m);
-  assert.match(text, /^- \[JSON Feed 1\.1\]\(https:\/\/bartek\.lol\/shitpost\/feed\.json\)$/m);
-  assert.match(text, /^- \[Full archive\]\(https:\/\/bartek\.lol\/shitpost\/archive\)$/m);
+  assert.match(text, /^- \[RSS 2\.0\]\(https:\/\/shitpost\.bartek\.lol\/rss\.xml\)$/m);
+  assert.match(text, /^- \[Atom 1\.0\]\(https:\/\/shitpost\.bartek\.lol\/atom\.xml\)$/m);
+  assert.match(text, /^- \[JSON Feed 1\.1\]\(https:\/\/shitpost\.bartek\.lol\/feed\.json\)$/m);
+  assert.match(text, /^- \[Full archive\]\(https:\/\/shitpost\.bartek\.lol\/archive\)$/m);
   assert.match(text, /Existing Atom feed IDs and entry identifiers are preserved/);
   assert.match(text, /Robots policy/);
   assert.match(text, /site\.webmanifest/);
@@ -225,7 +225,7 @@ test('collection pages expose site and archive schema', async () => {
 });
 
 test('full LLM guide extends the same public discovery contract', async () => {
-  const origin = 'https://bartek.lol/shitpost';
+  const origin = 'https://shitpost.bartek.lol';
   const short = await (await worker.fetch(new Request(origin + '/llms.txt'), {})).text();
   const fullResponse = await worker.fetch(new Request(origin + '/llms-full.txt'), {});
   assert.equal(fullResponse.status, 200);

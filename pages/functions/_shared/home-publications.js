@@ -49,9 +49,11 @@ function renderShitpostTextCard(post) {
 }
 
 function renderTexts(posts, digests, shitposts) {
+  const featured = posts.filter((post) => post.featured === true && publicationPath(post))
+    .sort((a, b) => (a.featureOrder ?? 0) - (b.featureOrder ?? 0));
   const latestDigest = digests.filter((post) => publicationPath(post)).sort(latestFirst)[0];
   const entries = [
-    ...posts.filter((post) => publicationPath(post)).map((value) => ({ type: "text", value })),
+    ...posts.filter((post) => !featured.includes(post) && publicationPath(post)).map((value) => ({ type: "text", value })),
     ...(latestDigest ? [{ type: "digest", value: latestDigest }] : []),
     ...shitposts.slice(0, 1).map((value) => ({ type: "shitpost", value })),
   ].sort((a, b) => latestFirst(a.value, b.value));
@@ -64,8 +66,18 @@ function renderTexts(posts, digests, shitposts) {
   const openSlots = 3 - required.length;
   const visible = new Set([...required, ...remaining.slice(0, openSlots)]);
   const hidden = remaining.slice(openSlots, 10 - required.length);
-  const featured = posts.filter((post) => post.featured === true);
-  const pinned = featured.length ? `<section class="featurehome" aria-labelledby="featuredHeading"><div class="labhead"><h2 id="featuredHeading">P600 · FEATURED</h2></div><div class="featuregrid">${featured.map((post, index) => renderTextCard(post, index, 601)).join("")}</div></section>` : "";
+  const featuredControls = featured.length > 1 ? `<div class="rail-controls" id="featuredDots">
+    <span class="rail-hint">SWIPE ↔</span>
+    <div class="rail-dots" role="group" aria-label="Choose a featured publication">
+      ${featured.map((post, index) => `<button type="button" data-slide="${index}" aria-label="${escapeHtml(post.title)}" aria-pressed="${index === 0}">${601 + index}</button>`).join("")}
+    </div>
+    <button class="rail-pause" lang="en" type="button" data-rail-toggle aria-label="Pause automatic rotation" hidden>Pause</button>
+  </div>` : "";
+  const pinned = featured.length ? `<section class="featurehome" aria-labelledby="featuredHeading">
+    <h2 id="featuredHeading">P600 · FEATURED</h2>
+    <div class="featuregrid" id="featuredRail">${featured.map((post, index) => renderTextCard(post, index, 601)).join("")}</div>
+    ${featuredControls}
+  </section>` : "";
   const cards = (items, offset = 0) => items.map((entry, index) =>
     entry.type === "shitpost"
       ? renderShitpostTextCard(entry.value)

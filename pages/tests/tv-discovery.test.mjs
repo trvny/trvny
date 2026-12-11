@@ -6,11 +6,11 @@ import { Script } from "node:vm";
 const html = await readFile(new URL("../astro/dist/tv/index.html", import.meta.url), "utf8");
 const tvScript = html.match(/<script data-astro-rerun>([\s\S]*?)<\/script>/)?.[1];
 
-test("TV page scripts parse and use same-origin catalog and freshness endpoints", () => {
+test("TV page scripts parse and use the same-origin channel catalog", () => {
   assert.ok(tvScript);
   assert.doesNotThrow(() => new Script(tvScript));
   assert.match(html, /\/tv\/api\/channels/);
-  assert.match(html, /\/tv\/api\/status/);
+  assert.doesNotMatch(html, /\/tv\/api\/status/);
   assert.match(html, /https:\/\/bartek\.lol\/tv\/playlist\.m3u/);
   assert.doesNotMatch(html, /const CHANNELS = \[/);
   assert.doesNotMatch(html, /data-copy="https:\/\/tvpi\.travny\.workers\.dev\/tvp1\.m3u8"/);
@@ -34,14 +34,16 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
       setTimeout: () => 1, clearTimeout() {}, setInterval() {},
       fetch: async url => {
         called.push(url);
-        return Response.json(url === "/tv/api/channels"
-          ? { channels: [{ slug: "tvp1", number: "101", name: "TVP 1 HD" },
-            { slug: "tvp2", number: "102", name: "TVP 2 HD" }] }
-          : { channels: [{ slug: "tvp1", manifest: "fresh" }] });
+        assert.equal(url, "/tv/api/channels");
+        return Response.json({ channels: [
+          { slug: "tvp1", number: "101", name: "TVP 1 HD" },
+          { slug: "tvp2", number: "102", name: "TVP 2 HD" },
+        ] });
       },
     });
     await new Promise(resolve => setTimeout(resolve, 0));
-    assert.deepEqual(called, ["/tv/api/channels", "/tv/api/status"]);
+    assert.deepEqual(called, ["/tv/api/channels"]);
+    assert.equal(getNode("chCount").textContent, "2");
     const rows = getNode("rows").innerHTML;
     for (const slug of ["tvp1", "tvp2"]) {
       assert.ok(rows.includes(`data-copy="${origin}/tv/${slug}.m3u8"`));

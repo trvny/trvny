@@ -129,7 +129,8 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   a.panel:hover,a.panel:focus-visible,.panel:focus-within{background:#111826}
   a.panel:focus-visible{outline:3px solid var(--c);outline-offset:3px}
   a.panel:hover{transform:translateY(-1px)}
-  .panel.tv{border-color:var(--c)} .panel.wx{border-color:var(--y)} .panel.fd{border-color:var(--g); grid-column:1 / -1}
+  .panel.tv{border-color:var(--c)} .panel.wx{border-color:var(--y)} .panel.fd{border-color:var(--g)}
+  .grid>.radio{margin-top:0}
   .phead{font-size:24px; letter-spacing:.06em; display:flex; align-items:center; gap:10px;
     margin-bottom:10px; text-decoration:none; color:inherit}
   .phead .blk{font-family:"Silkscreen"; font-size:12px; padding:3px 8px; color:var(--k); text-shadow:none}
@@ -137,7 +138,12 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   .tv .phead{color:var(--c)} .wx .phead{color:var(--y)} .fd .phead{color:var(--g)}
   .phead .en{color:var(--dim); font-size:18px; margin-left:auto; letter-spacing:.02em}
   a.phead:hover .en{color:var(--w)}
-  .tv-intro{font-size:24px;color:var(--w);margin:2px 0 10px}
+  .tv-intro{font-size:21px;color:var(--dim);margin:2px 0 10px}
+  .tv-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;list-style:none}
+  .tv-links[hidden]{display:none}
+  .tv-links a{display:block;color:var(--w);padding:4px 0;text-decoration:none}
+  .tv-links a:hover,.tv-links a:focus-visible{color:var(--c);text-decoration:underline}
+  .tv-links small{color:var(--c);font-size:inherit;margin-right:.4ch}
   .wxrow{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
   .wxtemp{font-family:"Silkscreen"; font-size:40px; color:var(--y); text-shadow:0 0 12px}
   .wxcond{font-size:24px; color:var(--w); letter-spacing:.04em}
@@ -207,9 +213,6 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   footer a:hover{text-decoration:underline}
   @media (min-width:1200px){
     .crt{max-width:1320px}
-    .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-
-    .panel.fd{grid-column:span 2}
     .fastext{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
   @media (max-width:640px){
@@ -266,13 +269,12 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
       <div class="wxwarn" id="wxwarn"></div>
       <div class="wxplace">Kościelec (Chrzanów) · mediana źródeł</div>
       <span class="go">OTWÓRZ ›</span>
-    </a>    <a class="panel tv" href="/tv/">
-      <div class="phead"><span class="blk">P101</span> TVP ✕ IPTV</div>
-      <div class="tv-intro">Kanały TVP · playlisty M3U</div>
-      <span class="go">OTWÓRZ ›</span>
     </a>
-
-
+    <section class="panel tv" aria-labelledby="tvHomeHeading">
+      <a class="phead" id="tvHomeHeading" href="/tv/"><span class="blk">P101</span> TVP ✕ IPTV <span class="en">KANAŁY ›</span></a>
+      <p class="tv-intro" id="tvHomeIntro">Kanały TVP · playlisty M3U</p>
+      <ul class="tv-links" id="tvHomeChannels" hidden></ul>
+    </section>
     </div>
     <div class="rail-controls" id="featureDots">
       <span class="rail-hint">SWIPE ↔</span>
@@ -296,9 +298,8 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
       </div>
       <a class="pgo" href="https://rss.bartek.lol/reader/">▶ OTWÓRZ CZYTNIK</a>
     </section>
+    <RadioPanel />
   </div>
-
-<RadioPanel />
   <nav class="fastext" aria-label="Skróty do narzędzi TRAVNY">
     <a class="ft cyan" href="/tv/">TVP IPTV<small>Odtwarzacz IPTV i kanały TVP</small></a>
     <a class="ft yellow" href="https://weather.bartek.lol/">POGODA<small>Pogoda, AQI i alerty Chrzanów</small></a>
@@ -317,6 +318,35 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     <span><a href="/about/">About</a> &middot; <a href="/about/#privacy">Privacy policy</a> &middot; <a href="/about/#source-heading">Contact</a></span>
   </footer>
 </div></div>
+<script is:inline data-astro-rerun>
+(async () => {
+  const list = document.getElementById("tvHomeChannels");
+  const intro = document.getElementById("tvHomeIntro");
+  try {
+    const response = await fetch("/tv/api/channels", { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return;
+    const { channels } = await response.json();
+    if (!list.isConnected || !Array.isArray(channels) || !channels.length) return;
+    const player = location.hostname === "bartek.travny.workers.dev"
+      ? "https://streambench.travny.workers.dev/" : "https://streambench.bartek.lol/";
+    for (const { slug, name } of channels) {
+      const row = document.createElement("li");
+      const link = document.createElement("a");
+      const icon = document.createElement("small");
+      link.href = player + "#tvpi=" + encodeURIComponent(slug);
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "▶ ";
+      link.append(icon, name);
+      row.append(link);
+      list.append(row);
+    }
+    intro.hidden = true;
+    list.hidden = false;
+  } catch {
+    // Keep the catalogue link available.
+  }
+})();
+</script>
 <script is:inline data-astro-rerun>
 (() => {
 const clock = document.getElementById("clk");

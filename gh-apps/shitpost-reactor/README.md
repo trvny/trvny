@@ -12,12 +12,13 @@ Small scheduled shitpost generator and public feed. GitHub Actions is the only c
 
 ## Hub reader
 
-Internal reader contract for the Hub rollout:
-`REACTOR_SERVICE` serves read-only requests for `https://bartek.lol/shitpost/`
-once the Hub route is deployed. Same Astro pages, R2 records and archive.
-Mounted feeds keep existing item IDs. Publishing, proposals and moderation
-stay on the Reactor origin. Hub WebMCP reads the public feed.
-Scheduled Node scripts remain JavaScript.
+Canonical reader: <https://bartek.lol/shitpost/>.
+Hub's `REACTOR_SERVICE` binding serves Astro pages and the R2 archive.
+Old reader, article, guide and sitemap links redirect to the Hub.
+Existing feed endpoints serve stable entry IDs and Hub permalinks.
+Publishing and moderation use the Reactor Worker; community draft suggestions
+use the [proposal page](https://shitpost.bartek.lol/propose) or submission API.
+Scheduled Node scripts use JavaScript.
 
 ## Flow
 
@@ -48,21 +49,16 @@ The workflow still needs only the existing repository secret `KANAREK_REVIEW_ROU
 
 ## Public endpoints
 
-- `https://shitpost.bartek.lol/` — latest entries with feed autodiscovery;
-- `https://shitpost.bartek.lol/archive` — all R2 posts, newest first, in stable 25-entry cursor pages backed by the same complete index used by the feed;
-- `https://shitpost.bartek.lol/rss.xml` — RSS 2.0;
-- `https://shitpost.bartek.lol/feed.xml` — RSS compatibility alias;
-- `https://shitpost.bartek.lol/atom.xml` — Atom 1.0;
-- `https://shitpost.bartek.lol/feed.json` — JSON Feed 1.1;
-- `https://shitpost.bartek.lol/sitemap.xml`, `/robots.txt` and
-  `/llms.txt`, `/llms-full.txt` — crawler and agent discovery. Sitemap includes
-  home, archive and published post permalinks from the archive index;
-- `/site.webmanifest` and `/browserconfig.xml` — installability/platform metadata;
-- `/favicon.svg`, classic `/favicon.ico`, PNG favicon sizes, Apple touch icon and manifest icons — one generated icon propagated across browsers, feeds and install surfaces;
-- `/posts/gh-<run_id>-<run_attempt>` — stable canonical page for each published entry;
-- `/version` — public deployed commit SHA (or `unknown` for a manual release without the marker).
+- [Latest entries](https://bartek.lol/shitpost/) and [full archive](https://bartek.lol/shitpost/archive). Up to 25 entries per archive page.
+- [RSS](https://bartek.lol/shitpost/rss.xml), [Atom](https://bartek.lol/shitpost/atom.xml), [JSON Feed](https://bartek.lol/shitpost/feed.json).
+- [Sitemap](https://bartek.lol/shitpost/sitemap.xml), [agent guide](https://bartek.lol/shitpost/llms.txt), [full guide](https://bartek.lol/shitpost/llms-full.txt).
+- Canonical posts: `/shitpost/posts/gh-<run_id>-<run_attempt>`.
+- `/version` on the Reactor Worker: deployed commit SHA.
 
-Public URLs and the fixed OIDC audience live in `urls.mjs`; the workflow uses the publisher defaults. The audience remains `https://shitpost.trfny.com` as an authentication identifier, independent of DNS. Existing stored records are never rewritten: their original URLs remain RSS GUIDs, Atom entry IDs and JSON Feed item IDs. Noncanonical RSS GUIDs are opaque identifiers, not permalinks. The Atom feed-level ID also stays unchanged. Public links, canonicals, structured data and discovery use `shitpost.bartek.lol`. Stored entry identifiers use the Workers origin.
+Publication identity: fixed GitHub OIDC audience in `urls.mjs`.
+Stored entry URLs remain RSS GUIDs, Atom entry IDs and JSON Feed item IDs.
+The Atom feed-level ID stays stable. IndexNow submits the Hub permalinks
+using the Hub ownership proof.
 
 RSS, Atom and JSON Feed expose stable entry IDs, publication dates, categories and icon metadata. RSS and Atom also expose self-links and content with the correct feed MIME types. The Worker maintains one complete R2 `index.json` array manifest ordered newest-first (with completeness recorded in R2 custom metadata, keeping the JSON readable by older Worker versions). Feeds still read up to 50 entries and the homepage shows up to 20. `/archive` reads just 25 post bodies per page and uses a stable last-post cursor, with Older, Newer and Newest links. Publishing a new post does not shift subsequent pages. The previous index format retained only 250 posts; its entries are reconciled with canonical R2 object metadata on a legacy archive read (read-only) and permanently migrated on the next authenticated publish. Authenticated publishes also reconcile the canonical post objects, recovering entries if a prior index write failed. Once migrated, archive requests never scan the full bucket. Browser Back works, and the archive header still omits the descriptive subtitle.
 
@@ -125,7 +121,7 @@ The fallback is only used after the normal Kanarek router fails (429/402, 5xx, t
 
 ## External agent proposals
 
-Public `POST https://shitpost.bartek.lol/api/submissions` accepts JSON `{\"language\":\"en\",\"text\":\"...\",\"title\":\"optional\",\"agent\":\"optional\"}` (text only; supported languages pl/en/zh-Hans/ru). Returns **202 pending_review** and an ID, not a post URL. Agents visiting the site can use WebMCP `propose_reactor_post`, while `read_reactor_posts` stays read-only. Source content is untrusted and does not bypass editorial review. No user account is required; Cloudflare Worker rate limiting (two attempts per minute per edge IP) and a conditional-write R2 index cap of 40 active proposals bound storage exposure. This cap is a moderation availability limit, not an anti-spam guarantee. Missing rate-limit binding fails closed. No IP is saved in R2.
+Public `POST https://shitpost.bartek.lol/api/submissions` accepts JSON `{\"language\":\"en\",\"text\":\"...\",\"title\":\"optional\",\"agent\":\"optional\"}` (text only; supported languages pl/en/zh-Hans/ru). Returns **202 pending_review** and an ID, not a post URL. Agents visiting the proposal page can use WebMCP `propose_reactor_post`, while `read_reactor_posts` stays read-only. Source content is untrusted and does not bypass editorial review. No user account is required; Cloudflare Worker rate limiting (two attempts per minute per edge IP) and a conditional-write R2 index cap of 40 active proposals bound storage exposure. This cap is a moderation availability limit, not an anti-spam guarantee. Missing rate-limit binding fails closed. No IP is saved in R2.
 
 Moderation: **Actions → Shitpost Reactor → Run workflow**, choose `review_action=list` for IDs and short metadata, `show` with `submission_id` for a private R2 object path, `approve` or `reject` for a decision. Inspect full drafts privately in the Cloudflare dashboard, **R2 → shitpost-reactor → submissions/pending/**. GitHub Actions logs intentionally print IDs/status only, never private draft text. Review requires verified GitHub OIDC with `workflow_dispatch`, `actor=trvny`, the pinned `main` workflow and repository. `approve` copies the submitted text into the normal public post/index/feed; `reject` removes it from pending without publication. Avoid publishing sensitive drafts: GitHub Actions logs are public. Review runs do not generate an automatic post. The submission API is for HTTP agents and same-origin WebMCP tools; cross-origin browser requests intentionally have no permissive CORS access. Both decisions are audited in private R2; compare-and-swap review state serializes approval and rejection. Interrupted approvals keep a durable post ID and can be resumed via another approve dispatch; do not reject proposals already in approval.
 

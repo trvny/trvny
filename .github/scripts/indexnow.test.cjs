@@ -61,3 +61,22 @@ test('submit scoped URLs once; failures do not fail publishing', async () => {
   assert.match(payload.keyLocation, /^https:\/\/trvny\.github\.io\/feedseek\//);
   assert.equal(await notify('hub', undefined, { ...options, fetchImpl: async () => ({ status: 429 }) }), false);
 });
+
+test('Reactor submits scoped Hub permalinks using the Hub proof', async () => {
+  const submitted = [];
+  const options = {
+    log() {}, warn() {},
+    fetchImpl: async (url, init) => {
+      submitted.push(JSON.parse(init.body));
+      return { status: 200 };
+    },
+  };
+  const page = 'https://bartek.lol/shitpost/posts/gh-123-1';
+  assert.equal(await notify('reactor', [page], options), true);
+  assert.equal(await notify('reactor', ['https://bartek.lol/'], options), false);
+  assert.equal(await notify('reactor', ['https://shitpost.bartek.lol/'], options), false);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].host, 'bartek.lol');
+  assert.match(submitted[0].keyLocation, /^https:\/\/bartek\.lol\/[a-f0-9]+\.txt$/u);
+  assert.deepEqual(submitted[0].urlList, [page]);
+});

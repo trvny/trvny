@@ -137,7 +137,7 @@ test('persistent conditional-write conflicts fail after a bounded number of atte
 });
 
 async function archive(env, cursor) {
-  const url = `https://shitpost-reactor.travny.workers.dev/archive${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
+  const url = `https://bartek.lol/shitpost/archive${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
   const response = await worker.fetch(new Request(url), env);
   return { status: response.status, body: await response.text() };
 }
@@ -180,7 +180,7 @@ test('stable post-ID cursor never skips or repeats items after a new publish', a
   const latest = post(49);
   b.add(latest);
   const after = await archive(b.env, post(24).id);
-  const postIds = (html) => [...html.matchAll(/<article><h2><a href="\/posts\/(gh-\d+-\d+)"/g)]
+  const postIds = (html) => [...html.matchAll(/<article><h2><a href="\/shitpost\/posts\/(gh-\d+-\d+)"/g)]
     .map((match) => match[1]);
   assert.equal(postIds(before.body)[0], post(23).id);
   assert.equal(postIds(before.body).at(-1), post(1).id);
@@ -194,8 +194,8 @@ test('stable post-ID cursor never skips or repeats items after a new publish', a
 test('deep archive navigation returns a newer page and a first-page link', async () => {
   const b = bucket(Array.from({ length: 75 }, (_, i) => post(i + 1)));
   const current = await archive(b.env, post(25).id);
-  assert.match(current.body, /href="\/archive\?cursor=gh-1050-1">← Newer 25<\/a>/);
-  assert.match(current.body, /href="\/archive">Newest<\/a>/);
+  assert.match(current.body, /href="\/shitpost\/archive\?cursor=gh-1050-1">← Newer 25<\/a>/);
+  assert.match(current.body, /href="\/shitpost\/archive">Newest<\/a>/);
 });
 
 test('bad, unknown, and previous opaque R2 cursors fail rather than reset silently', async () => {

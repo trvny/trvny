@@ -1,7 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PUBLIC_ORIGIN, PUBLISH_AUDIENCE, WORKER_ORIGIN } from './urls.mjs';
+import { PUBLISH_AUDIENCE, READER_URL, WORKER_ORIGIN } from './urls.mjs';
 
 export const DEFAULT_PUBLISH_URL = `${WORKER_ORIGIN}/api/publish`;
 export const DEFAULT_AUDIENCE = PUBLISH_AUDIENCE;
@@ -61,9 +61,9 @@ export async function main() {
   // Optional publication notification; never invalidate a successful publish.
   if (process.env.GITHUB_OUTPUT) {
     try {
-      const urls = [PUBLIC_ORIGIN + '/', PUBLIC_ORIGIN + '/archive'];
+      const urls = [READER_URL + '/', READER_URL + '/archive'];
       if (typeof result.id === 'string' && /^gh-\d+-\d+$/u.test(result.id)) {
-        urls.push(`${PUBLIC_ORIGIN}/posts/${result.id}`);
+        urls.push(`${READER_URL}/posts/${result.id}`);
       }
       await appendFile(process.env.GITHUB_OUTPUT, `indexnow_urls=${JSON.stringify(urls)}\n`);
     } catch {

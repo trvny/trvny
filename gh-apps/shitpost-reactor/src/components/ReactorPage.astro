@@ -1,6 +1,6 @@
 ---
 import type { ReactorView } from '../../models.ts';
-import { PUBLIC_ORIGIN } from '../../urls.mjs';
+import { PUBLIC_ORIGIN, READER_URL } from '../../urls.mjs';
 import PostCard from './PostCard.astro';
 import style from '../../presentation.css?raw';
 interface Props { view: ReactorView }
@@ -8,7 +8,9 @@ const { view } = Astro.props;
 const { title, description, robots, language, locale, canonicalUrl, socialImage, structuredData, mode, posts, newerHref, olderHref, basePath } = view;
 const post = mode === 'post';
 const archive = mode === 'archive';
+const proposal = mode === 'propose';
 const route = (path: string) => basePath + path;
+const reader = (path: string) => proposal ? READER_URL + path : route(path);
 const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
 ---
 <!doctype html>
@@ -28,7 +30,7 @@ const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
   <meta property="og:site_name" content="Reactor" />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content={post ? "article" : "website"} />
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:image" content={socialImage} />
   <meta name="twitter:card" content="summary_large_image" />
@@ -37,9 +39,9 @@ const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
   <meta name="twitter:image" content={socialImage} />
   <link rel="canonical" href={canonicalUrl} />
   <Fragment set:html={structuredData} />
-  <link rel="alternate" type="text/plain" href={discovery('/llms.txt')} title="Reactor llms.txt" />
-  <link rel="alternate" type="text/plain" href={discovery('/llms-full.txt')} title="Reactor full LLM guide" />
-  <link rel="describedby" href={discovery('/llms.txt')} title="Reactor llms.txt" />
+  <link rel="alternate" type="text/plain" href={route('/llms.txt')} title="Reactor llms.txt" />
+  <link rel="alternate" type="text/plain" href={route('/llms-full.txt')} title="Reactor full LLM guide" />
+  <link rel="describedby" href={route('/llms.txt')} title="Reactor llms.txt" />
   <link rel="ard" href={discovery('/.well-known/ard.json')} type="application/ard+json" />
   <link rel="api-catalog" href={discovery('/.well-known/api-catalog')} type="application/linkset+json" />
   <link rel="alternate" type="application/rss+xml" title="Reactor RSS" href={route('/rss.xml')} />
@@ -64,23 +66,23 @@ const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
     <nav class="site-nav" aria-label="TRAVNY navigation" lang="en">
       <a class="brand" href="https://bartek.lol/">TRAVNY</a>
       <a href="https://bartek.lol/teksty/">Texts</a><a href="https://bartek.lol/przeglad/">CoCzyDziennik</a>
-      <a href={route('/')} aria-current={post || archive ? 'location' : 'page'}>Reactor</a><a href="https://bartek.lol/lab/">Lab</a>
+      <a href={reader('/')} aria-current={post || archive || proposal ? 'location' : 'page'}>Reactor</a><a href="https://bartek.lol/lab/">Lab</a>
     </nav>
     <header class="masthead" lang="en">
-      <nav class="crumb" aria-label="Breadcrumb"><a href="https://bartek.lol/">TRAVNY</a> / <a href={route('/')}>Reactor</a>{post ? ' / Post' : archive ? ' / Archive' : ''}</nav>
+      <nav class="crumb" aria-label="Breadcrumb"><a href="https://bartek.lol/">TRAVNY</a> / <a href={reader('/')}>Reactor</a>{post ? ' / Post' : archive ? ' / Archive' : proposal ? ' / Propose' : ''}</nav>
       <p class="eyebrow">TRAVNY · Editorial</p>
-      <h1><a href={route('/')}>Reactor</a></h1>
-      <div class="feeds"><a href={route('/')}>Latest</a><a href={route('/archive')}>Full archive</a><a href={route('/rss.xml')}>RSS 2.0</a><a href={route('/atom.xml')}>Atom 1.0</a><a href={route('/feed.json')}>JSON Feed 1.1</a></div>
+      <h1>{proposal ? 'Propose a Reactor post' : <a href={reader('/')}>Reactor</a>}</h1>
+      <div class="feeds"><a href={reader('/')}>Latest</a><a href={reader('/archive')}>Full archive</a><a href={route('/rss.xml')}>RSS 2.0</a><a href={route('/atom.xml')}>Atom 1.0</a><a href={route('/feed.json')}>JSON Feed 1.1</a></div>
     </header>
     <div class="rule" aria-hidden="true"></div>
     <main class={post ? 'reading' : 'listing'}>
       {archive && <><h2>Full archive</h2><p class="meta">Newest first · up to 25 entries per page</p></>}
-      {posts.length ? posts.map(entry => <PostCard {entry} detail={post} />) : <p>{archive ? 'Nothing published yet.' : 'Pierwsze wydanie w przygotowaniu.'}</p>}
+      {proposal ? <p>Browser agents can use <code>propose_reactor_post</code> to send a text draft for private editorial review. <a href={PUBLIC_ORIGIN + '/.well-known/agent-skills/reactor-propose-post/SKILL.md'}>Submission instructions</a>.</p> : posts.length ? posts.map(entry => <PostCard {entry} detail={post} />) : <p>{archive ? 'Nothing published yet.' : 'Pierwsze wydanie w przygotowaniu.'}</p>}
       {archive && <nav aria-label="Archive navigation" class="feeds">
-        <a href={route('/archive')}>Newest</a>{newerHref && <a rel="prev" href={newerHref}>← Newer 25</a>}{olderHref && <a rel="next" href={olderHref}>Older 25 →</a>}
+        <a href={reader('/archive')}>Newest</a>{newerHref && <a rel="prev" href={newerHref}>← Newer 25</a>}{olderHref && <a rel="next" href={olderHref}>Older 25 →</a>}
       </nav>}
     </main>
-    <footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href={route('/')}>Reactor home</a><a href={route('/archive')}>Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a></nav></footer>
+    <footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href={reader('/')}>Reactor home</a><a href={reader('/archive')}>Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a>{!proposal && <a href={PUBLIC_ORIGIN + '/propose'}>Propose a post</a>}</nav></footer>
   </div>
   <script is:inline src={route('/webmcp.js')} defer></script>
 </body>

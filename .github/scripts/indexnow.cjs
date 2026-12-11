@@ -4,12 +4,13 @@
 const { execFileSync } = require('node:child_process');
 
 const HUB = 'https://bartek.lol';
-const REACTOR = 'https://shitpost.bartek.lol';
+const HUB_PROOF = 'e5c82dc398a4a68a5dc77951901293a9.txt';
+const REACTOR = HUB + '/shitpost';
 const FEEDSEEK = 'https://trvny.github.io/feedseek/';
 // Public ownership proof files, not authentication secrets.
 const SITES = {
-  hub: { root: HUB + '/', proof: 'e5c82dc398a4a68a5dc77951901293a9.txt' },
-  reactor: { root: REACTOR + '/', proof: '3d7f6f7c227e7f3cd4010a286e1e6065.txt', pages: [REACTOR + '/', REACTOR + '/archive'] },
+  hub: { root: HUB + '/', proof: HUB_PROOF },
+  reactor: { root: REACTOR + '/', proof: HUB_PROOF, proofLocation: HUB + '/' + HUB_PROOF, pages: [REACTOR + '/', REACTOR + '/archive'] },
   feedseek: { root: FEEDSEEK, proof: '81245951337e900395962c61557b6ac6.txt', pages: [FEEDSEEK, FEEDSEEK + 'reader/'] },
 };
 
@@ -71,7 +72,7 @@ async function notify(name, urls, { fetchImpl = fetch, log = console.log, warn =
         method: 'POST', redirect: 'error',
         headers: { 'content-type': 'application/json; charset=utf-8' },
         body: JSON.stringify({ host: new URL(site.root).host, key: site.proof.slice(0, -4),
-          keyLocation: site.root + site.proof, urlList: batch }),
+          keyLocation: site.proofLocation ?? site.root + site.proof, urlList: batch }),
         signal: AbortSignal.timeout(10_000),
       });
       if (![200, 202].includes(result.status)) throw Error('HTTP ' + result.status);

@@ -102,7 +102,7 @@ test('owner-reviewed proposal publishes once through the normal post index', asy
   const claims = { run_id: '98123', run_attempt: '1' };
   const approved = await approveProposal(env, proposal, claims);
   assert.equal(approved.status, 200);
-  assert.equal((await approved.json()).url, 'https://shitpost.bartek.lol/posts/gh-98123-1');
+  assert.equal((await approved.json()).url, 'https://bartek.lol/shitpost/posts/gh-98123-1');
   assert.equal(await getProposal(env, created.id), null);
   const post = JSON.parse(FEED.store.get('posts/gh-98123-1.json').body);
   assert.equal(post.content.text, payload.text);
@@ -146,7 +146,7 @@ test('reject refuses an interrupted approval and a retry completes its original 
   FEED.put = originalPut;
   const retry = await approveProposal(env, await getProposal(env, created.id), { run_id: '902', run_attempt: '1' });
   assert.equal(retry.status, 200);
-  assert.equal((await retry.json()).url, 'https://shitpost.bartek.lol/posts/gh-900-1');
+  assert.equal((await retry.json()).url, 'https://bartek.lol/shitpost/posts/gh-900-1');
   assert.equal((await listProposals(env)).total, 0);
   assert.deepEqual(JSON.parse(FEED.store.get('submissions/pending-index.json').body), []);
 });

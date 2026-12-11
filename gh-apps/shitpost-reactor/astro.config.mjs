@@ -1,8 +1,9 @@
 import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import { HUB_ORIGIN } from './urls.mjs';
 
 export default defineConfig({
-  site: 'https://shitpost.bartek.lol',
+  site: HUB_ORIGIN,
   output: 'server',
   trailingSlash: 'never',
   session: false,

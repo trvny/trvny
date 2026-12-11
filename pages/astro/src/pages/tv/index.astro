@@ -243,8 +243,8 @@ function tvRow(c) {
     + '<span class="lead"></span>'
     + '<button type="button" class="cp" aria-label="KOPIUJ ' + name
     + '"><span aria-hidden="true">&#10515;</span> KOPIUJ</button>'
-    + '<a class="play" href="' + playUrl + '" aria-label="Open ' + name
-    + ' in Streambench">↗</a></div>';
+    + '<a class="play" href="' + playUrl + '" target="_blank" rel="noopener" aria-label="Open ' + name
+    + ' in Streambench in a new tab">↗</a></div>';
 }
 async function copy(text){
   try{ await navigator.clipboard.writeText(text); }

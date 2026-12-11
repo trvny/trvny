@@ -222,11 +222,11 @@ The service combines multiple sources for Kościelec in Chrzanów and includes t
 
 ### Reactor
 
-- Editorial satire and archive: https://shitpost.bartek.lol/
+- Editorial satire and archive: https://bartek.lol/shitpost/
 - LLM guide: https://shitpost.bartek.lol/llms.txt
 - Full guide: https://shitpost.bartek.lol/llms-full.txt
 - API catalog: https://shitpost.bartek.lol/.well-known/api-catalog
-- Sitemap: https://shitpost.bartek.lol/sitemap.xml
+- Sitemap: https://bartek.lol/shitpost/sitemap.xml
 
 ### Feedseek
 

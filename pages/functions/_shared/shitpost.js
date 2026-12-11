@@ -1,8 +1,9 @@
+import { ORIGIN } from "./page-seo.js";
 import { publicationLang } from "./publication-lang.js";
 
 const SHITPOST_ORIGIN = "https://shitpost.bartek.lol";
 const WORKER_ORIGIN = "https://shitpost-reactor.travny.workers.dev";
-export const REACTOR_HOME_URL = `${SHITPOST_ORIGIN}/`;
+export const REACTOR_HOME_PATH = "/shitpost/";
 export const SHITPOST_FEED_URL = `${WORKER_ORIGIN}/feed.json`;
 const SOURCE_ORIGINS = new Set([SHITPOST_ORIGIN, WORKER_ORIGIN, "https://shitpost.trfny.com"]);
 const UNDATED_UPDATED = "1970-01-01T00:00:00.000Z";
@@ -33,7 +34,7 @@ function normalizeShitpostItem(item) {
   if (!sourceUrl) return null;
   const sourceId = postUrl(item.id);
   const id = sourceId?.pathname === sourceUrl.pathname ? sourceId.href : sourceUrl.href;
-  const url = new URL(sourceUrl.pathname, SHITPOST_ORIGIN);
+  const path = REACTOR_HOME_PATH + sourceUrl.pathname.slice(1);
 
   const caption = String(item.summary || item.title || "").trim();
   if (!caption) return null;
@@ -58,7 +59,8 @@ function normalizeShitpostItem(item) {
   const lang = publicationLang(item.language);
   return {
     id,
-    url: url.toString(),
+    path,
+    url: ORIGIN + path,
     caption,
     title,
     excerpt,

@@ -53,7 +53,7 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
     assert.deepEqual(playLinks, [bench + "#tvpi=tvp1", bench + "#tvpi=tvp2"]);
     assert.equal(button.dataset.copy, origin + "/tv/playlist.m3u");
     if (origin.endsWith(".workers.dev")) assert.equal(getNode("tvPlaylistUrl").textContent, origin + "/tv/playlist.m3u");
-    assert.match(rows, /aria-label="Open TVP 1 HD in Streambench"/);
+    assert.match(rows, /target="_blank" rel="noopener" aria-label="Open TVP 1 HD in Streambench in a new tab"/);
   });
 }
 

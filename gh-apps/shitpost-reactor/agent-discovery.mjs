@@ -191,14 +191,16 @@ In compatible browsers, \`read_reactor_posts\` reads up to five published posts.
 ${full ? '\n## API details\n\n' + AGENT_SKILL + '\nRead published posts via GET /feed.json. JSON Feed 1.1 contains stable IDs, canonical URLs and publication dates. Archive navigation uses an opaque cursor; follow the published links rather than guessing cursors. Private drafts and publisher operations are not public discovery resources.\n' : ''}`;
 }
 
-export function collectionStructuredData(url, name, description, language) {
-  const site = { '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/', name: 'Reactor', description };
+export function collectionStructuredData(url, name, description, language, siteUrl) {
+  const home = siteUrl + '/';
+  const archive = siteUrl + '/archive';
+  const site = { '@type': 'WebSite', '@id': home + '#website', url: home, name: 'Reactor', description };
   const page = { '@type': 'CollectionPage', '@id': url + '#webpage', url, name, description, inLanguage: language, isPartOf: { '@id': site['@id'] } };
   const graph = [site, page];
-  if (new URL(url).pathname === '/archive') {
+  if (new URL(url).pathname === new URL(archive).pathname) {
     graph.push({ '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Reactor', item: origin + '/' },
-      { '@type': 'ListItem', position: 2, name: 'Full archive', item: origin + '/archive' },
+      { '@type': 'ListItem', position: 1, name: 'Reactor', item: home },
+      { '@type': 'ListItem', position: 2, name: 'Full archive', item: archive },
     ] });
   }
   return '<script type="application/ld+json">' + JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c') + '</script>';

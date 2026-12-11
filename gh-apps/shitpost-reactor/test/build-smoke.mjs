@@ -53,6 +53,11 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
       assert.ok(html.includes('href="/shitpost/archive"'));
       assert.ok(html.includes('href="/shitpost/atom.xml"'));
       assert.ok(html.includes('src="/shitpost/webmcp.js"'));
+      if (path === '/archive') {
+        assert.ok(html.includes('"@type":"BreadcrumbList"'));
+        assert.ok(html.includes('"@id":"' + reader + '/#website"'));
+        assert.ok(html.includes('"item":"' + reader + '/archive"'));
+      }
       if (path !== '/posts/' + id) assert.ok(html.includes('href="/shitpost/posts/' + id + '"'));
     }
     const readerFeed = await (await worker.fetch(reader + '/feed.json')).json();

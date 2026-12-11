@@ -273,7 +273,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     <section class="panel tv" aria-labelledby="tvHomeHeading">
       <a class="phead" id="tvHomeHeading" href="/tv/"><span class="blk">P101</span> TVP ✕ IPTV <span class="en">KANAŁY ›</span></a>
       <p class="tv-intro" id="tvHomeIntro">Kanały TVP · playlisty M3U</p>
-      <ul class="tv-links" id="tvHomeChannels" hidden></ul>
+      <ul class="tv-links" id="tvHomeChannels" aria-label="Playlisty kanałów M3U" hidden></ul>
     </section>
     </div>
     <div class="rail-controls" id="featureDots">
@@ -331,15 +331,14 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     if (!response.ok) return;
     const { channels } = await response.json();
     if (!list.isConnected || !Array.isArray(channels) || !channels.length) return;
-    const player = location.hostname === "bartek.travny.workers.dev"
-      ? "https://streambench.travny.workers.dev/" : "https://streambench.bartek.lol/";
     for (const { slug, name } of channels) {
       const row = document.createElement("li");
       const link = document.createElement("a");
       const icon = document.createElement("small");
-      link.href = player + "#tvpi=" + encodeURIComponent(slug);
+      link.href = "/tv/" + encodeURIComponent(slug) + ".m3u";
+      link.title = "Playlista M3U · " + name;
       icon.setAttribute("aria-hidden", "true");
-      icon.textContent = "▶ ";
+      icon.textContent = "↓ ";
       link.append(icon, name);
       row.append(link);
       list.append(row);

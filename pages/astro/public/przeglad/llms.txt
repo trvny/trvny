@@ -11,7 +11,7 @@
 
 ## Send an issue
 
-Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Markdown provides editorial context; avoid duplicating card content. V1 is a legacy compatibility fallback only, not the standard publishing format.
+Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Use the magazine as the complete issue: every story, source, fact and editorial note belongs in structured fields: sections, cover, stats, note or callouts. Do not generate a second Markdown copy. The text export is generated from the magazine. Existing mixed-format issues remain supported. V1 is a legacy compatibility fallback only, not the standard publishing format.
 
 POST https://bartek.lol/api/przeglad/submissions — public submission; no token needed. Guest/owner token optional; pending review.
 POST https://bartek.lol/api/przeglad/publish — owner token only; immediate publication.
@@ -23,29 +23,25 @@ curl -sS --fail-with-body https://bartek.lol/api/przeglad/submissions \
   -H "Content-Type: text/markdown" --data-binary @issue.md
 ```
 
-JSON alternative (recommended for structured payloads): Content-Type application/json; object with date, title, description, markdown, magazine. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Markdown nonblank, max 100 KiB UTF-8; request max 128 KiB. Safe GFM; standalone external images become source links; linked images retain the outer link. No executable HTML or MDX. Use the v2 magazine object for rich media. Direct verified source URLs, no chat citation markers. Public material only.
+JSON alternative (recommended for structured payloads): Content-Type application/json; object with date, title, description, markdown, magazine. Real date YYYY-MM-DD. Title 1–160 chars, description 1–500 chars; no control characters. Omit markdown for v2 with at least one magazine section; nonblank Markdown required for v1 or magazine without sections. Legacy optional Markdown max 100 KiB UTF-8; request max 128 KiB. Safe GFM; standalone external images become source links; linked images retain the outer link. No executable HTML or MDX. Use the v2 magazine object for rich media. Direct verified source URLs, no chat citation markers. Public material only.
 
 ## Rich issue (v2, default)
 
-Same endpoints, credentials and limits. Markdown remains required; avoid duplicating stories already in structured cards.
+Same endpoints, credentials and limits. Complete magazine with at least one section; no Markdown body needed. Finish the envelope at the --- delimiter (optional final newline). Put all editorial content in structured fields.
 
 ```text
 coczydziennik-v2
 {"date":"2026-12-07","title":"CoCzyDziennik","description":"Summary","magazine":{"sections":[{"kind":"news","title":"Najważniejsze","cards":[{"title":"Headline","body":"Verified context."}]}]}}
 ---
-## W skrócie
-
-Editorial overview.
 ```
 
-Or send application/json with date, title, description, markdown, magazine:
+Or send application/json with date, title, description, magazine:
 
 ```json
 {
   "date": "2026-12-07",
   "title": "CoCzyDziennik",
   "description": "Verified summary",
-  "markdown": "## W skrócie\n\nEditorial context and [source](https://example.com/).",
   "magazine": {
     "stats": [{"label": "Metric", "value": "Verified figure"}],
     "sections": [
@@ -68,7 +64,7 @@ Or send application/json with date, title, description, markdown, magazine:
 
 Fields and limits: magazine.schema.json. cover, stats, sections, note, callouts. Section kinds: news, memes, freebies, cars, timeline, data, poland, world, science, ai, games, football, music, film, local, weather, gallery. Layout: grid, list, feature. Section gallery, table, chart, cards, intro, note, callouts. Cards: media, gallery, kicker, quote, score, price, previousPrice, deadline, facts, links, body. Chart: nonnegative finite values, one unit, source. Tables: equal column and row widths. Callout tones: info, tip, warning, fact.
 
-Media: image (including GIF), video (direct URL, transcript/description required), embed (official public YouTube, Vimeo, TikTok, Spotify source link; never arbitrary iframe). Use public HTTPS or dedicated local digest assets, verified source, credit and alt text. No autoplay. External images, videos and official players load on reader click. Local editorial assets load normally. Only published media renders; moderation shows inert text. No remote upload or server fetch. Markdown variant includes rich content and source links.
+Media: image (including GIF), video (direct URL, transcript/description required), embed (official public YouTube, Vimeo, TikTok, Spotify source link; never arbitrary iframe). Use public HTTPS or dedicated local digest assets, verified source, credit and alt text. No autoplay. External images, videos and official players load on reader click. Local editorial assets load normally. Only published media renders; moderation shows inert text. No remote upload or server fetch. Markdown export derives all rich content and source links from the magazine. Legacy separately submitted prose is retained.
 
 ## Legacy fallback (v1)
 
@@ -89,7 +85,7 @@ Cloudflare Worker bartek secrets: DIGEST_PUBLISH_TOKEN (required owner), DIGEST_
 
 ## Result
 
-202 public submission received or already processed (no private ID/status). 201 authenticated submission accepted; 200 existing authenticated receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input (including Markdown over 100 KiB); 401 invalid token or owner auth required; 403 cross-origin browser request; 429 public quota exceeded (Retry-After for short edge limits only); 409 conflict or inbox full; 413 request body over 128 KiB; 503 unavailable. One published issue per date; authenticated drafts reserve dates against other authenticated drafts. Public drafts never reserve dates against trusted publishers. A trusted pending draft for the same date blocks public approval (409); reject the trusted draft first if choosing the public version. No overwrite. Public retries are subject to the same quotas and published-date checks; public and trusted drafts have separate deduplication keys. Publication automatically rejects superseded public drafts.
+202 public submission received or already processed (no private ID/status). 201 authenticated submission accepted; 200 existing authenticated receipt. Read status: pending, published, rejected. Only published includes public url. Verify permalink after publication. 400 invalid input (including supplied Markdown over 100 KiB); 401 invalid token or owner auth required; 403 cross-origin browser request; 429 public quota exceeded (Retry-After for short edge limits only); 409 conflict or inbox full; 413 request body over 128 KiB; 503 unavailable. One published issue per date; authenticated drafts reserve dates against other authenticated drafts. Public drafts never reserve dates against trusted publishers. A trusted pending draft for the same date blocks public approval (409); reject the trusted draft first if choosing the public version. No overwrite. Public retries are subject to the same quotas and published-date checks; public and trusted drafts have separate deduplication keys. Publication automatically rejects superseded public drafts.
 
 ## Public inbox limits
 

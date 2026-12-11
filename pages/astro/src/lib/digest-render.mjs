@@ -112,6 +112,24 @@ export function renderDigestMagazine(magazine, part) {
 // Machine-readable article fallback includes every editorial field, without player markup.
 const md = value => esc(value)
   .replace(/[\\[\]#*_~|!\x60]/gu, '\\$&').replace(/\r?\n/g, ' ');
+function encodeIndent(indent) {
+  return indent.replace(/ /g, '&#32;').replace(/\t/g, '&#9;');
+}
+
+function mdProse(value) {
+  const lines = String(value ?? '').replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+  const result = [];
+  for (const line of lines) {
+    if (!line.trim()) {
+      result.push('');
+      continue;
+    }
+    result.push(md(line).replace(/^([ \t]*)(\d{1,9})([.)])(?=\s|$)/u, '$1$2\\$3')
+      .replace(/^([ \t]*)([-+=])(?=\s|$|[-+=])/u, '$1\\$2')
+      .replace(/^(?: {4}| {0,3}\t)/u, encodeIndent));
+  }
+  return result.join('\n');
+}
 const mdLink = (url, label) => (isHttpsUrl(url) || isDigestMediaUrl(url))
   ? `[${md(label)}](<${esc(url.replaceAll('<', '%3C').replaceAll('>', '%3E'))}>)` : md(label);
 const mdList = (items, fn) => (items ?? []).map(fn);
@@ -119,9 +137,15 @@ const mdFacts = items => mdList(items, item => `- ${md(item.label)}: ${md(item.v
 const mdLinks = items => mdList(items, item => `- ${mdLink(item.url, item.label)}`);
 const mdMedia = item => item ? [
   `${mdLink(item.src, item.alt)} · ${mdLink(item.source, item.credit)}`,
-  ...(item.transcript ? [md(item.transcript)] : []),
+  ...(item.transcript ? [mdProse(item.transcript)] : []),
 ] : [];
-const mdCallouts = items => mdList(items, item => [`**${md(item.tone ?? "info")}: ${md(item.title)}**`, md(item.body), ...mdLinks(item.links)]).flat();
+function mdCallouts(items) {
+  const result = [];
+  for (const item of items ?? []) {
+    result.push(`**${md(item.tone ?? "info")}: ${md(item.title)}**`, mdProse(item.body), ...mdLinks(item.links));
+  }
+  return result;
+}
 
 function mdCard(card) {
   return [
@@ -129,7 +153,7 @@ function mdCard(card) {
     card.score ? md([card.score.home, card.score.result, card.score.away, card.score.detail].filter(Boolean).join(' · ')) : '',
     card.quote ? `> ${md(card.quote.text)} · ${md(card.quote.attribution)}` : '',
     md([card.price, card.previousPrice, card.deadline].filter(Boolean).join(' · ')),
-    ...mdFacts(card.facts), md(card.body), ...mdList(card.gallery, mdMedia).flat(), ...mdLinks(card.links),
+    ...mdFacts(card.facts), mdProse(card.body), ...mdList(card.gallery, mdMedia).flat(), ...mdLinks(card.links),
   ];
 }
 
@@ -141,12 +165,12 @@ function mdSection(section) {
   ] : [];
   const chart = section.chart ? [md(section.chart.title), ...mdList(section.chart.items, item =>
     `- ${md(item.label)}: ${item.value} ${md(section.chart.unit)}`), ...mdLinks(section.chart.source ? [section.chart.source] : [])] : [];
-  return [`## ${md(section.title)}`, `Topic: ${md(section.kind)}`, md(section.intro), ...mdList(section.gallery, mdMedia).flat(), ...table, ...chart,
-    ...mdList(section.cards, mdCard).flat(), ...mdCallouts(section.callouts), md(section.note)];
+  return [`## ${md(section.title)}`, `Topic: ${md(section.kind)}`, mdProse(section.intro), ...mdList(section.gallery, mdMedia).flat(), ...table, ...chart,
+    ...mdList(section.cards, mdCard).flat(), ...mdCallouts(section.callouts), mdProse(section.note)];
 }
 
 export function magazineToMarkdown(magazine) {
   if (!magazine) return '';
   return [...mdMedia(magazine.cover), ...mdFacts(magazine.stats), ...mdList(magazine.sections, mdSection).flat(),
-    ...mdCallouts(magazine.callouts), md(magazine.note)].filter(Boolean).join('\n\n');
+    ...mdCallouts(magazine.callouts), mdProse(magazine.note)].filter(Boolean).join('\n\n');
 }

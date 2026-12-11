@@ -61,8 +61,10 @@ export type PageInput = Pick<ReactorView, 'mode'> & {
   posts: PublishedPost[];
   siteUrl?: string;
 } & Partial<Omit<ReactorView, 'mode' | 'posts' | 'locale'>>;
-export type RenderView = (view: ReactorView) => Promise<Response>;
-export type RenderPage = (request: Request, view: ReactorView, env: ReactorEnv, ctx: ExecutionContext) => Promise<Response>;
+export interface ReactorRenderer {
+  view(view: ReactorView): Promise<Response>;
+  page(request: Request, view: ReactorView, env: ReactorEnv, ctx: ExecutionContext): Promise<Response>;
+}
 export type ResponseOptions = { cache?: string; status?: number; lastModified?: string };
 
 export type OidcClaims = Record<string, unknown> & {

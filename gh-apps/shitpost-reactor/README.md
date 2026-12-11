@@ -70,13 +70,19 @@ RSS, Atom and JSON Feed expose stable entry IDs, publication dates, categories a
 
 Archive index updates use conditional ETag writes with bounded retries. Concurrent publishers cannot replace a newer manifest with a stale snapshot; exhausted conflicts fail explicitly.
 
-`worker.ts` owns routing, storage, authentication and feeds. `src/worker.ts` delegates HTML to Astro SSR; `src/components/` owns the shared layout and post cards. Existing Worker and R2 only; no session KV or Images. `npm run check` tests the real components, builds Astro, type-checks the Worker, exercises the compiled Worker with local R2, then dry-runs Wrangler. Deploy the generated config, not the unbuilt source.
+TypeScript runtime: `worker.ts` owns routing, storage, authentication and
+feeds. `src/worker.ts` delegates HTML to Astro SSR. `src/components/` owns
+the layout and post cards. Existing Worker and R2. No session KV or Images.
+`npm run check`: tests, Astro build, strict type check, local Workerd smoke,
+Wrangler dry run. Deploy the generated config.
 
-`worker.ts` is intentionally read-mostly. `icons.mjs` is the single generated-icon implementation used for SVG, PNG, ICO, Apple touch, Windows tile and manifest surfaces. Publishing still only uses `POST /api/publish`, accepted with the pinned GitHub Actions OIDC identity on `main`. Anonymous `POST /api/submissions` writes bounded pending proposals into a separate R2 prefix. It **never publishes**, and the manually dispatched, owner-pinned workflow alone can approve or reject submissions. It stores the superseded draft privately in R2 when a revised draft is available, keeping the public archive unchanged. New publishes reject missing or unsupported output languages, while old archived entries remain readable. A repeated request from the same GitHub run/attempt is idempotent.
+`icons.mjs`: one generator for SVG, PNG, ICO, Apple touch and manifest icons.
+`POST /api/publish`: pinned GitHub Actions OIDC identity on `main`.
+`POST /api/submissions`: bounded private queue. Approval and rejection require
+a manual owner-pinned workflow dispatch. Superseded drafts stay in private R2.
+New entries require a supported language. Legacy archive entries remain
+readable. Same run and attempt: idempotent publication.
 
-Deploys only via Cloudflare Workers Builds on push to `main` (root `gh-apps/shitpost-reactor`, build `npm run check`, deploy `npm run deploy`). `npm run deploy` (`deploy.mjs`, on `../core/worker-deploy.mjs`) requires `WORKERS_CI_COMMIT_SHA`, deploys only while its commit is the newest `main` commit for the watch paths, stamps `DEPLOY_COMMIT`, verifies `/version` matches and `/archive` is newest-first, and on failure restores the previous deployment (only while its own version is still active) and fails the build. Runs under the shared D1 deploy lock (`../core/deploy-lock.mjs`). Builds watch paths: `gh-apps/shitpost-reactor/**`, `gh-apps/core/worker-deploy.mjs`, `gh-apps/core/deploy-lock.mjs`.
-
-`wrangler.jsonc` binds the R2 bucket and configures Workers Logs at **1%** (`head_sampling_rate: 0.01`), with invocation logs and traces disabled. `shitpost.bartek.lol` is canonical. The old custom domain is retired. Publish via the Worker origin or canonical domain; the fixed OIDC audience has no DNS dependency.
 
 ## Output
 

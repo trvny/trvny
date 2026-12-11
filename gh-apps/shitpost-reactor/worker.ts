@@ -1,7 +1,7 @@
 import { isObject } from './models.ts';
 import type {
   Draft, IndexEntry, IndexState, OidcClaims, PageInput, PublishedPost, ReactorEnv, StoredProposal,
-  ReactorView, RenderPage, RenderView, ResponseOptions,
+  ReactorRenderer, ReactorView, ResponseOptions,
 } from './models.ts';
 import { iconAsset, isIconPath } from './icons.mjs';
 import { WEBMCP_SCRIPT, HUB_WEBMCP_SCRIPT } from './webmcp.mjs';
@@ -213,7 +213,7 @@ export function validateRecord(input: unknown): Draft {
 const PUBLISH_LANGUAGES = new Set(OUTPUT_LANGUAGES.map(({ code }) => code));
 
 // Archived entries keep their original language; only new writes are restricted.
-export function validatePublishLanguage<T extends { language?: string }>(record: T): T {
+export function validatePublishLanguage<T extends { language?: string } | null | undefined>(record: T): T {
   if (!record?.language || !PUBLISH_LANGUAGES.has(record.language)) throw new Error('unsupported_publish_language');
   return record;
 }
@@ -330,7 +330,7 @@ async function readCompleteIndex(env: ReactorEnv, state: IndexState | null = nul
   return normalizeIndex(entries);
 }
 
-async function writeIndex(env: ReactorEnv, entries: IndexEntry[], etag: string | null) {
+function writeIndex(env: ReactorEnv, entries: IndexEntry[], etag: string | null) {
   const index = normalizeIndex(entries);
   return env.FEED.put('index.json', `${JSON.stringify(index)}\n`, {
     httpMetadata: { contentType: 'application/json; charset=utf-8' },
@@ -366,7 +366,7 @@ async function readPosts(env: ReactorEnv, limit = FEED_LIMIT) {
   return posts.filter(post => post !== null);
 }
 
-async function renderArchive(env: ReactorEnv, url: URL, renderPage: RenderView, siteUrl: string) {
+async function renderArchive(env: ReactorEnv, url: URL, renderPage: ReactorRenderer['view'], siteUrl: string) {
   const cursor = url.searchParams.get('cursor');
   if (cursor !== null && !/^gh-\d+-\d+$/u.test(cursor)) {
     return response('invalid cursor\n', 'text/plain; charset=utf-8', { status: 400, cache: 'no-store' });
@@ -558,24 +558,28 @@ function renderSitemap(entries: IndexEntry[], siteUrl: string) {
 }
 
 
+function sitemapResult(entries: IndexEntry[], siteUrl: string, ttl = 3600) {
+  return response(renderSitemap(entries, siteUrl), 'application/xml; charset=utf-8', {
+    cache: 'public, max-age=' + ttl,
+  });
+}
+
 async function sitemapResponse(env: ReactorEnv, ctx: ExecutionContext, siteUrl: string) {
-  const type = 'application/xml; charset=utf-8';
-  const complete = (entries: IndexEntry[]) => response(renderSitemap(entries, siteUrl), type, { cache: 'public, max-age=3600' });
   let state;
   try {
     state = await readIndexState(env);
-    if (state.complete) return complete(state.entries);
+    if (state.complete) return sitemapResult(state.entries, siteUrl);
 
     // Reuse a recovered legacy snapshot until the next publisher migrates the index.
     const cache = ctx ? (globalThis.caches as CacheStorage & { default?: Cache } | undefined)?.default : undefined;
     const key = new Request(siteUrl + '/sitemap.xml');
     const cached = await cache?.match(key).catch(() => undefined);
     if (cached) return cached;
-    const result = complete(await readCompleteIndex(env, state));
+    const result = sitemapResult(await readCompleteIndex(env, state), siteUrl);
     if (cache) ctx.waitUntil(cache.put(key, result.clone()).catch(() => {}));
     return result;
   } catch {
-    return response(renderSitemap(state?.entries ?? [], siteUrl), type, { cache: 'public, max-age=60' });
+    return sitemapResult(state?.entries ?? [], siteUrl, 60);
   }
 }
 
@@ -698,11 +702,11 @@ function pageView({
     basePath, mode, posts: posts.map(post => postView(post, basePath)), title: cleanXml(title), description: cleanXml(description),
     canonicalUrl, socialImage, language, locale, robots,
     olderHref: olderHref && basePath + olderHref, newerHref: newerHref && basePath + newerHref,
-    structuredData: structuredData || collectionStructuredData(canonicalUrl, title, description, language, siteUrl),
+    structuredData: structuredData ?? collectionStructuredData(canonicalUrl, title, description, language, siteUrl),
   };
 }
 
-async function renderHtml(renderPage: RenderView, view: ReactorView, options: ResponseOptions = {}) {
+async function renderHtml(renderPage: ReactorRenderer['view'], view: ReactorView, options: ResponseOptions = {}) {
   const rendered = await renderPage(view);
   if (!rendered.ok) return response(rendered.body, 'text/html; charset=utf-8', { status: rendered.status, cache: 'no-store' });
   return response(rendered.body, 'text/html; charset=utf-8', options);
@@ -956,7 +960,7 @@ async function reviewProposals(request: Request, env: ReactorEnv, url: URL) {
   return approveProposal(env, proposal, claims);
 }
 
-async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, renderPage: RenderView, siteUrl = SITE_URL) {
+async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, renderPage: ReactorRenderer['view'], siteUrl = SITE_URL) {
   const basePath = new URL(siteUrl).pathname.replace(/\/$/u, '');
   const found = await discoveryResponse(new Request(url.href));
   if (found) return found;
@@ -991,7 +995,7 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
     const summary = postSummary(post);
     return renderHtml(renderPage, pageView({
       mode: 'post', posts: [post], siteUrl, title: postTitle(post), canonicalUrl: publicPostUrl(post, siteUrl),
-      socialImage: postImageUrl(post) || `${siteUrl}/icon-512.png`, structuredData: postStructuredData(post, siteUrl),
+      socialImage: postImageUrl(post) ?? `${siteUrl}/icon-512.png`, structuredData: postStructuredData(post, siteUrl),
       description: shortTitle(summary), language: postLanguage(post) || 'pl',
     }), { lastModified: post.published_at });
   }
@@ -1017,7 +1021,7 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
   return renderHtml(renderPage, pageView({ mode: 'home', posts: posts.slice(0, 20), siteUrl }), { lastModified: latest });
 }
 
-export function createWorker(renderPage: RenderPage) {
+export function createWorker(renderPage: ReactorRenderer['page']) {
   return {
     async fetch(request: Request, env: ReactorEnv, ctx: ExecutionContext) {
       const url = new URL(request.url);

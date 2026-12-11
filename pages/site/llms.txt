@@ -51,6 +51,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - [ARD resource manifest](https://bartek.lol/.well-known/ard.json): machine-readable discovery of public TRAVNY capabilities; legacy [AI Catalog](https://bartek.lol/.well-known/ai-catalog.json) is an alias
 - [Full TRAVNY guide](https://bartek.lol/llms-full.txt)
 - [Sitemap](https://bartek.lol/sitemap.xml)
+- Service sitemaps: [Reactor](https://shitpost.bartek.lol/sitemap.xml) · [Feedseek](https://rss.bartek.lol/sitemap.xml) · [Weather](https://weather.bartek.lol/sitemap.xml) · [Streambench](https://streambench.bartek.lol/sitemap.xml) · [Code Bench](https://codebench.bartek.lol/sitemap.xml) · [Doc Bench](https://docbench.bartek.lol/sitemap.xml) · [.ai Wiki](https://ai.bartek.lol/sitemap.xml)
 - [Robots policy](https://bartek.lol/robots.txt)
 - [Web manifest](https://bartek.lol/site.webmanifest)
 - [Source](https://github.com/trvny/trvny/tree/main/pages)

@@ -7,8 +7,10 @@ test('Reactor exposes a read-only WebMCP tool with bounded public feed access', 
   const script = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/webmcp.js'), {});
   assert.equal(script.status, 200);
   assert.match(script.headers.get('content-type'), /javascript/);
-  const page = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/'), { FEED: { get: () => null } });
-  assert.match(await page.text(), /<script src="\/webmcp.js" defer><\/script>/);
+  const page = await worker.fetch(new Request('https://shitpost.bartek.lol/propose'), { FEED: { get: () => null } });
+  const html = await page.text();
+  assert.match(html, /<script src="\/webmcp.js" defer><\/script>/);
+  assert.match(html, /<meta name="robots" content="noindex,follow">/);
   const tools = [];
   const window = new EventTarget();
   const sandbox = { window, AbortController, console,

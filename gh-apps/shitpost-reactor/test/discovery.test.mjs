@@ -33,7 +33,7 @@ test('public feed title and icon metadata stay aligned', () => {
 });
 
 test('individual posts expose truthful BlogPosting schema and publication date', async () => {
-  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/posts/gh-123-1'), {
+  const response = await worker.fetch(new Request('https://bartek.lol/shitpost/posts/gh-123-1'), {
     FEED: {
       get: async (key) => key === `posts/${post.id}.json`
         ? { json: async () => post }
@@ -46,22 +46,24 @@ test('individual posts expose truthful BlogPosting schema and publication date',
   assert.ok(match, 'BlogPosting data must be inside the document head');
   const schema = JSON.parse(match[1]);
   assert.equal(schema['@type'], 'BlogPosting');
-  assert.equal(schema['@id'], 'https://shitpost.bartek.lol/posts/gh-123-1#post');
-  assert.equal(schema.mainEntityOfPage['@id'], 'https://shitpost.bartek.lol/posts/gh-123-1');
+  assert.equal(schema['@id'], 'https://bartek.lol/shitpost/posts/gh-123-1#post');
+  assert.equal(schema.mainEntityOfPage['@id'], 'https://bartek.lol/shitpost/posts/gh-123-1');
   assert.equal(schema.headline, 'deploy przeszedł. aplikacja nie.');
   assert.equal(schema.articleBody, post.content.text);
   assert.equal(schema.datePublished, post.published_at);
+  assert.equal(schema.inLanguage, 'pl');
+  assert.match(html, /<meta property="og:type" content="article">/);
   assert.deepEqual(schema.author, {
     '@type': 'Organization',
     name: 'Reactor',
-    url: 'https://shitpost.bartek.lol/',
+    url: 'https://bartek.lol/shitpost/',
   });
   assert.match(html, /<time datetime="2026-10-01T18:01:00.000Z">/);
 });
 
 test('sitemap includes canonical post URLs from one current archive index read', async () => {
   let reads = 0;
-  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
+  const response = await worker.fetch(new Request('https://bartek.lol/shitpost/sitemap.xml'), {
     FEED: {
       get: async (key) => {
         reads++;
@@ -82,16 +84,16 @@ test('sitemap includes canonical post URLs from one current archive index read',
   assert.equal(response.status, 200);
   const xml = await response.text();
   assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), [
-    'https://shitpost.bartek.lol/',
-    'https://shitpost.bartek.lol/archive',
-    'https://shitpost.bartek.lol/posts/gh-124-1',
-    'https://shitpost.bartek.lol/posts/gh-123-1',
+    'https://bartek.lol/shitpost/',
+    'https://bartek.lol/shitpost/archive',
+    'https://bartek.lol/shitpost/posts/gh-124-1',
+    'https://bartek.lol/shitpost/posts/gh-123-1',
   ]);
   assert.doesNotMatch(xml, /<lastmod>/);
 });
 
 test('sitemap recovers older post URLs from a legacy index', async () => {
-  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
+  const response = await worker.fetch(new Request('https://bartek.lol/shitpost/sitemap.xml'), {
     FEED: {
       get: async () => ({
         json: async () => [{ id: 'gh-124-1', published_at: '2026-12-11T12:00:00Z' }],
@@ -103,21 +105,21 @@ test('sitemap recovers older post URLs from a legacy index', async () => {
     },
   });
   const xml = await response.text();
-  assert.match(xml, /<loc>https:\/\/shitpost\.bartek\.lol\/posts\/gh-123-1<\/loc>/);
-  assert.match(xml, /<loc>https:\/\/shitpost\.bartek\.lol\/posts\/gh-124-1<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/bartek\.lol\/shitpost\/posts\/gh-123-1<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/bartek\.lol\/shitpost\/posts\/gh-124-1<\/loc>/);
 });
 
 test('sitemap keeps stable pages during an archive storage outage', async () => {
-  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/sitemap.xml'), {
+  const response = await worker.fetch(new Request('https://bartek.lol/shitpost/sitemap.xml'), {
     FEED: { get: async () => { throw new Error('R2 unavailable'); } },
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
-  assert.match(await response.text(), /<loc>https:\/\/shitpost\.bartek\.lol\/archive<\/loc>/);
+  assert.match(await response.text(), /<loc>https:\/\/bartek\.lol\/shitpost\/archive<\/loc>/);
 });
 
 test('homepage hides the description while retaining discovery metadata', async () => {
-  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/'), {
+  const response = await worker.fetch(new Request('https://bartek.lol/shitpost/'), {
     FEED: { get: () => null },
   });
   const html = await response.text();
@@ -136,14 +138,14 @@ test('homepage hides the description while retaining discovery metadata', async 
   assert.match(html, /<title>Reactor<\/title>/);
   assert.ok(hasVerification("msvalidate.01", "23A368B2C5F4DF3471A67EA6CB057149"), "Bing verification must be an active meta tag inside head");
   assert.ok(hasVerification("google-site-verification", "Qu5-7v2tWoKtUYUVlQXisaFkGGVEImYlmycKDUg0QBw"), "Google verification must be an active meta tag inside head");
-  assert.match(html, /rel="describedby" href="\/llms\.txt"/);
-  assert.match(html, /rel="manifest" href="\/site\.webmanifest"/);
+  assert.match(html, /rel="describedby" href="\/shitpost\/llms\.txt"/);
+  assert.match(html, /rel="manifest" href="\/shitpost\/site\.webmanifest"/);
   assert.match(html, /apple-touch-icon/);
   assert.match(html, /mask-icon/);
-  assert.match(body, /<header class="masthead"[^>]*>[\s\S]*?<h1><a href="\/">Reactor<\/a><\/h1>\s*<div class="feeds">/);
+  assert.match(body, /<header class="masthead"[^>]*>[\s\S]*?<h1><a href="\/shitpost\/">Reactor<\/a><\/h1>\s*<div class="feeds">/);
   const masthead = body.match(/<header class="masthead"[^>]*>([\s\S]*?)<\/header>/)?.[1];
   assert.ok(masthead);
-  assert.match(masthead, /<a href="\/archive">Full archive<\/a>/);
+  assert.match(masthead, /<a href="\/shitpost\/archive">Full archive<\/a>/);
   assert.doesNotMatch(body, /Automatycznie generowane polskie shitposty/);
 });
 
@@ -168,21 +170,21 @@ test('robots policy explicitly welcomes AI crawlers and everyone else', async ()
   assert.match(text, /User-agent: Google-Extended/);
   assert.match(text, /User-agent: Applebot-Extended/);
   assert.match(text, /User-agent: \*\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nAllow: \//);
-  assert.match(text, /Sitemap: https:\/\/shitpost\.bartek\.lol\/sitemap\.xml/);
+  assert.match(text, /Sitemap: https:\/\/bartek\.lol\/shitpost\/sitemap\.xml/);
 });
 
 test('llms.txt exposes canonical feeds and discovery routes', async () => {
-  const response = await worker.fetch(new Request('https://shitpost-reactor.travny.workers.dev/llms.txt'), {});
+  const response = await worker.fetch(new Request('https://bartek.lol/shitpost/llms.txt'), {});
   const text = await response.text();
 
   assert.match(text, /^# Reactor/m);
   assert.match(text, /RSS 2\.0/);
   assert.match(text, /Atom 1\.0/);
   assert.match(text, /JSON Feed 1\.1/);
-  assert.match(text, /^- \[RSS 2\.0\]\(https:\/\/shitpost\.bartek\.lol\/rss\.xml\)$/m);
-  assert.match(text, /^- \[Atom 1\.0\]\(https:\/\/shitpost\.bartek\.lol\/atom\.xml\)$/m);
-  assert.match(text, /^- \[JSON Feed 1\.1\]\(https:\/\/shitpost\.bartek\.lol\/feed\.json\)$/m);
-  assert.match(text, /^- \[Full archive\]\(https:\/\/shitpost\.bartek\.lol\/archive\)$/m);
+  assert.match(text, /^- \[RSS 2\.0\]\(https:\/\/bartek\.lol\/shitpost\/rss\.xml\)$/m);
+  assert.match(text, /^- \[Atom 1\.0\]\(https:\/\/bartek\.lol\/shitpost\/atom\.xml\)$/m);
+  assert.match(text, /^- \[JSON Feed 1\.1\]\(https:\/\/bartek\.lol\/shitpost\/feed\.json\)$/m);
+  assert.match(text, /^- \[Full archive\]\(https:\/\/bartek\.lol\/shitpost\/archive\)$/m);
   assert.match(text, /Existing Atom feed IDs and entry identifiers are preserved/);
   assert.match(text, /Robots policy/);
   assert.match(text, /site\.webmanifest/);
@@ -208,24 +210,24 @@ test('generated favicon formats have valid signatures', () => {
 
 test('collection pages expose site and archive schema', async () => {
   for (const path of ['/', '/archive']) {
-    const r = await worker.fetch(new Request('https://shitpost.bartek.lol' + path), { FEED: { get: async () => null, list: async () => ({ objects: [], truncated: false }) } });
+    const r = await worker.fetch(new Request('https://bartek.lol/shitpost' + path), { FEED: { get: async () => null, list: async () => ({ objects: [], truncated: false }) } });
     assert.equal(r.status, 200);
     const html = await r.text();
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
     assert.ok(schema['@graph'].some(x => x['@type'] === 'WebSite'));
-    assert.ok(schema['@graph'].some(x => x['@type'] === 'CollectionPage' && x.url === 'https://shitpost.bartek.lol' + path));
+    assert.ok(schema['@graph'].some(x => x['@type'] === 'CollectionPage' && x.url === 'https://bartek.lol/shitpost' + path));
     if (path === '/archive') {
       const breadcrumbs = schema['@graph'].find(x => x['@type'] === 'BreadcrumbList');
       assert.deepEqual(breadcrumbs?.itemListElement, [
-        { '@type': 'ListItem', position: 1, name: 'Reactor', item: 'https://shitpost.bartek.lol/' },
-        { '@type': 'ListItem', position: 2, name: 'Full archive', item: 'https://shitpost.bartek.lol/archive' },
+        { '@type': 'ListItem', position: 1, name: 'Reactor', item: 'https://bartek.lol/shitpost/' },
+        { '@type': 'ListItem', position: 2, name: 'Full archive', item: 'https://bartek.lol/shitpost/archive' },
       ]);
     }
   }
 });
 
 test('full LLM guide extends the same public discovery contract', async () => {
-  const origin = 'https://shitpost.bartek.lol';
+  const origin = 'https://bartek.lol/shitpost';
   const short = await (await worker.fetch(new Request(origin + '/llms.txt'), {})).text();
   const fullResponse = await worker.fetch(new Request(origin + '/llms-full.txt'), {});
   assert.equal(fullResponse.status, 200);

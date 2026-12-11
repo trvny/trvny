@@ -43,7 +43,7 @@ export type PostView = {
   published: string;
 };
 export type ReactorView = {
-  mode: 'home' | 'archive' | 'post';
+  mode: 'home' | 'archive' | 'post' | 'propose';
   basePath: string;
   posts: PostView[];
   title: string;

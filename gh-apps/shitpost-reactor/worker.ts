@@ -15,6 +15,8 @@ import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from
 import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
 
+const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN, LEGACY_ORIGIN].map(origin => new URL(origin).hostname));
+const RELOCATED_PATHS = new Set(['/', '/archive', '/sitemap.xml', '/llms.txt', '/llms-full.txt']);
 const POST_PATH = /^\/posts\/(gh-\d+-\d+)$/u;
 const READER_PATHS = new Set([
   '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
@@ -446,7 +448,7 @@ function feedContentHtml(post: Draft) {
   return `<p>${escapeHtml(postSummary(post)).replaceAll('\n', '<br>')}</p>`;
 }
 
-function publicPostUrl(post: Pick<PublishedPost, 'id'>, siteUrl = SITE_URL) {
+function publicPostUrl(post: Pick<PublishedPost, 'id'>, siteUrl = READER_URL) {
   return `${siteUrl}/posts/${post.id}`;
 }
 
@@ -456,7 +458,7 @@ export function renderRss(posts: PublishedPost[], siteUrl = SITE_URL) {
     const summary = postSummary(post);
     return `    <item>
       <title>${escapeXml(postTitle(post))}</title>
-      <link>${escapeXml(publicPostUrl(post, siteUrl))}</link>
+      <link>${escapeXml(publicPostUrl(post))}</link>
       <guid isPermaLink="${post.url === publicPostUrl(post)}">${escapeXml(post.url)}</guid>
       <pubDate>${escapeXml(new Date(post.published_at).toUTCString())}</pubDate>
       <category>${escapeXml(postKind(post))}</category>
@@ -468,7 +470,7 @@ export function renderRss(posts: PublishedPost[], siteUrl = SITE_URL) {
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>${escapeXml(FEED_TITLE)}</title>
-    <link>${escapeXml(`${siteUrl}/`)}</link>
+    <link>${escapeXml(`${READER_URL}/`)}</link>
     <description>${escapeXml(FEED_DESCRIPTION)}</description>
     <lastBuildDate>${escapeXml(new Date(latest).toUTCString())}</lastBuildDate>
     <generator>TRAVNY</generator>
@@ -476,7 +478,7 @@ export function renderRss(posts: PublishedPost[], siteUrl = SITE_URL) {
     <image>
       <url>${escapeXml(`${siteUrl}/favicon-96x96.png`)}</url>
       <title>${escapeXml(FEED_TITLE)}</title>
-      <link>${escapeXml(`${siteUrl}/`)}</link>
+      <link>${escapeXml(`${READER_URL}/`)}</link>
       <width>96</width>
       <height>96</height>
     </image>
@@ -495,7 +497,7 @@ export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
     return `  <entry${postLanguage(post) ? ` xml:lang="${postLanguage(post)}"` : ''}>
     <title>${escapeXml(postTitle(post))}</title>
     <id>${escapeXml(post.url)}</id>
-    <link href="${escapeXml(publicPostUrl(post, siteUrl))}" rel="alternate" type="text/html" />
+    <link href="${escapeXml(publicPostUrl(post))}" rel="alternate" type="text/html" />
     <published>${escapeXml(post.published_at)}</published>
     <updated>${escapeXml(post.published_at)}</updated>
     <category term="${escapeXml(postKind(post))}" />
@@ -508,7 +510,7 @@ export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
   <title>${escapeXml(FEED_TITLE)}</title>
   <subtitle>${escapeXml(FEED_DESCRIPTION)}</subtitle>
   <id>${escapeXml(`${LEGACY_ORIGIN}/`)}</id>
-  <link href="${escapeXml(`${siteUrl}/`)}" rel="alternate" type="text/html" />
+  <link href="${escapeXml(`${READER_URL}/`)}" rel="alternate" type="text/html" />
   <link href="${escapeXml(`${siteUrl}/atom.xml`)}" rel="self" type="application/atom+xml" />
   <updated>${escapeXml(latest)}</updated>
   <generator uri="https://github.com/trvny/trvny">TRAVNY</generator>
@@ -524,7 +526,7 @@ export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
   return `${JSON.stringify({
     version: 'https://jsonfeed.org/version/1.1',
     title: FEED_TITLE,
-    home_page_url: `${siteUrl}/`,
+    home_page_url: `${READER_URL}/`,
     feed_url: `${siteUrl}/feed.json`,
     description: FEED_DESCRIPTION,
     language: 'mul',
@@ -535,7 +537,7 @@ export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
       const image = postImageUrl(post);
       return {
         id: post.url,
-        url: publicPostUrl(post, siteUrl),
+        url: publicPostUrl(post),
         title: postTitle(post),
         ...(postLanguage(post) ? { language: postLanguage(post) } : {}),
         content_html: feedContentHtml(post),
@@ -628,7 +630,7 @@ User-agent: *
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 Allow: /
 
-Sitemap: ${SITE_URL}/sitemap.xml
+Sitemap: ${READER_URL}/sitemap.xml
 `;
 }
 
@@ -986,6 +988,13 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
     return response(renderBrowserConfig(basePath), 'application/xml; charset=utf-8', { cache: 'public, max-age=86400' });
   }
 
+  if (url.pathname === '/propose') {
+    return renderHtml(renderPage, pageView({
+      mode: 'propose', posts: [], title: 'Propose a Reactor post',
+      description: 'Submit a text-only satire draft for private editorial review.',
+      language: 'en', robots: 'noindex,follow', canonicalUrl: SITE_URL + '/propose', structuredData: '',
+    }));
+  }
   if (url.pathname === '/archive') return renderArchive(env, url, renderPage, siteUrl);
 
   const match = url.pathname.match(POST_PATH);
@@ -1047,14 +1056,17 @@ export function createWorker(renderPage: ReactorRenderer['page']) {
       }
       const discovery = await discoveryResponse(request);
       if (discovery) return discovery;
-      if ((request.method === 'GET' || request.method === 'HEAD') && url.hostname === new URL(LEGACY_ORIGIN).hostname) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return response('method not allowed\n', 'text/plain; charset=utf-8', { status: 405, cache: 'no-store' });
+      }
+      if (REACTOR_HOSTS.has(url.hostname) && (RELOCATED_PATHS.has(url.pathname) || POST_PATH.test(url.pathname))) {
+        return Response.redirect(READER_URL + url.pathname + url.search, 301);
+      }
+      if (url.hostname === new URL(LEGACY_ORIGIN).hostname) {
         const destination = new URL(SITE_URL);
         destination.pathname = url.pathname;
         destination.search = url.search;
         return Response.redirect(destination.href, 301);
-      }
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        return response('method not allowed\n', 'text/plain; charset=utf-8', { status: 405, cache: 'no-store' });
       }
       const result = await handleGet(url, env, ctx, view => renderPage(request, view, env, ctx));
       if (request.method === 'HEAD') return new Response(null, { status: result.status, headers: result.headers });

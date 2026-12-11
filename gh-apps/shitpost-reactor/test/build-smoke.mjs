@@ -28,8 +28,9 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
     await FEED.put('index.json', JSON.stringify([{ id, published_at }]), {
       customMetadata: { archive_index_version: '2' },
     });
+    const reader = HUB_ORIGIN + HUB_REACTOR_PATH;
     for (const path of ['/', '/archive', `/posts/${id}`]) {
-      const response = await worker.fetch(`${PUBLIC_ORIGIN}${path}`);
+      const response = await worker.fetch(reader + path);
       assert.equal(response.status, 200);
       assert.match(response.headers.get('content-type'), /text\/html/);
       const html = await response.text();
@@ -39,11 +40,10 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
       const body = html.slice(html.indexOf('<body'));
       assert.ok(!body.includes('<script>alert(1)</script>'));
       assert.match(body, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
-      const head = await worker.fetch(`${PUBLIC_ORIGIN}${path}`, { method: 'HEAD' });
+      const head = await worker.fetch(reader + path, { method: 'HEAD' });
       assert.equal(head.status, 200);
       assert.equal(await head.text(), '');
     }
-    const reader = HUB_ORIGIN + HUB_REACTOR_PATH;
     for (const [path, canonical] of [['/', '/'], ['/archive', '/archive'], ['/posts/' + id, '/posts/' + id]]) {
       const result = await worker.fetch(reader + path);
       assert.equal(result.status, 200);
@@ -52,6 +52,7 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
       assert.ok(html.includes('<link rel="canonical" href="' + reader + canonical + '">'));
       assert.ok(html.includes('href="/shitpost/archive"'));
       assert.ok(html.includes('href="/shitpost/atom.xml"'));
+      assert.ok(html.includes('href="/shitpost/llms.txt"'));
       assert.ok(html.includes('src="/shitpost/webmcp.js"'));
       if (path === '/archive') {
         assert.ok(html.includes('"@type":"BreadcrumbList"'));
@@ -76,10 +77,16 @@ test('compiled Reactor preserves routing, bindings and server-rendered pages', a
 
     const feed = await worker.fetch(`${PUBLIC_ORIGIN}/feed.json`);
     assert.equal(feed.status, 200);
-    assert.equal((await feed.json()).items[0].id, post.url);
+    const compatible = await feed.json();
+    assert.equal(compatible.items[0].id, post.url);
+    assert.equal(compatible.items[0].url, reader + '/posts/' + id);
+    assert.equal(compatible.feed_url, PUBLIC_ORIGIN + '/feed.json');
+    const proposal = await worker.fetch(PUBLIC_ORIGIN + '/propose');
+    assert.equal(proposal.status, 200);
+    assert.match(await proposal.text(), /name="robots" content="noindex,follow"/);
     const redirect = await worker.fetch(`${LEGACY_ORIGIN}/archive?x=1`, { redirect: 'manual' });
-    assert.equal(redirect.headers.get('location'), `${PUBLIC_ORIGIN}/archive?x=1`);
-    assert.equal((await worker.fetch(`${PUBLIC_ORIGIN}/posts/gh-999-1`)).status, 404);
+    assert.equal(redirect.headers.get('location'), reader + '/archive?x=1');
+    assert.equal((await worker.fetch(reader + '/posts/gh-999-1')).status, 404);
     assert.equal((await worker.fetch(`${PUBLIC_ORIGIN}/api/publish`, { method: 'POST' })).status, 401);
   } finally {
     await server.close();

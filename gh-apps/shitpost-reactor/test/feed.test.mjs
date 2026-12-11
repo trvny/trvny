@@ -72,7 +72,7 @@ test('multilingual entries retain language and generated headlines without chang
   assert.equal(feed.items[0].id, textPost.url);
   assert.match(renderAtom([post]), /<entry xml:lang="ja">/);
   const html = await (await worker.fetch(
-    new Request('https://shitpost-reactor.travny.workers.dev/posts/gh-123-1'),
+    new Request('https://bartek.lol/shitpost/posts/gh-123-1'),
     { FEED: { get: () => ({ json: () => post }) } },
   )).text();
   assert.match(html, /<html lang="ja">/);
@@ -193,7 +193,7 @@ test('public presentation follows sourced topics and keeps stable entry IDs', as
   assert.match(renderRss([topical]), /<title>AI policy and yesterday&apos;s meeting<\/title>/);
   assert.match(renderAtom([topical]), /<author><name>TRAVNY<\/name><\/author>/);
   const html = await (await worker.fetch(
-    new Request('https://shitpost-reactor.travny.workers.dev/posts/gh-123-1'),
+    new Request('https://bartek.lol/shitpost/posts/gh-123-1'),
     { FEED: { get: () => ({ json: () => topical }) } },
   )).text();
   assert.match(html, /<h2>AI policy and yesterday&#39;s meeting<\/h2>/);
@@ -202,8 +202,8 @@ test('public presentation follows sourced topics and keeps stable entry IDs', as
   assert.match(html, /<div class="entry-body">/);
   assert.match(html, /<main class="reading">/);
   assert.match(html, /href="https:\/\/bartek\.lol\/">Back to TRAVNY<\/a>/);
-  assert.match(html, /href="\/archive">Full archive<\/a>/);
-  assert.match(html, /href="\/">Reactor home<\/a>/);
+  assert.match(html, /href="\/shitpost\/archive">Full archive<\/a>/);
+  assert.match(html, /href="\/shitpost\/">Reactor home<\/a>/);
   assert.match(html, /href="https:\/\/bartek\.lol\/assets\/tokens\.css"/);
   assert.match(html, /property="og:title" content="AI policy and yesterday(?:&#39;|')s meeting"/);
 });

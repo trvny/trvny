@@ -2,7 +2,7 @@
 // fence, live /version + /archive probe, safe rollback) via ../core/worker-deploy.mjs.
 import { access } from 'node:fs/promises';
 import { guardedDeploy, poll } from '../core/worker-deploy.mjs';
-import { PUBLIC_ORIGIN } from './urls.mjs';
+import { PUBLIC_ORIGIN, READER_URL } from './urls.mjs';
 
 const sha = process.env.WORKERS_CI_COMMIT_SHA ?? '';
 if (!/^[0-9a-f]{40}$/.test(sha)) {
@@ -13,8 +13,8 @@ if (!/^[0-9a-f]{40}$/.test(sha)) {
 await access(new URL('./.wrangler/deploy/config.json', import.meta.url));
 await access(new URL('./dist/server/entry.mjs', import.meta.url));
 
-async function text(path) {
-  const response = await fetch(`${PUBLIC_ORIGIN}${path}?deploy-check=${sha}`, { signal: AbortSignal.timeout(15_000) });
+async function text(path, origin = PUBLIC_ORIGIN) {
+  const response = await fetch(`${origin}${path}?deploy-check=${sha}`, { signal: AbortSignal.timeout(15_000) });
   return response.ok ? await response.text() : null;
 }
 
@@ -31,6 +31,6 @@ process.exit(
     ],
     deployArgs: ['--var', `DEPLOY_COMMIT:${sha}`],
     verify: () =>
-      poll(async () => (await text('/version'))?.trim() === sha && Boolean((await text('/archive'))?.includes('Newest first'))),
+      poll(async () => (await text('/version'))?.trim() === sha && Boolean((await text('/archive', READER_URL))?.includes('Newest first'))),
   }),
 );

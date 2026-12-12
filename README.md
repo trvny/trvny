@@ -86,19 +86,19 @@
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝IBM 5120 from 1980 was the heaviest desktop computer ever made. It weighed about 105 pounds, not including the 130 pounds external floppy drive.❞</i>
+<i>❝4004 was the name given to the first microprocessor by Intel.❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
 ## 📰 Recently on the air
 
 <!--README_FEED:START-->
-- [15 lat Akademii Unii Kosztowy. Zdjęcia z jubileuszowej gali - itvm.pl](https://news.google.com/atom/articles/CBMimgFBVV95cUxPeDU3ZXZHZDliTjg3bExqM0dWTDlqZFJpM1pITjVlWlpsMUtVSEJFMUcyVXJIRWZvUlg5RE9YWVU1LXdWckdjak1zemNnS2RKN3NFUkZ4OW80UUFvTTBMdG8wTU54UHdUWjJqQThXNjU4NHRGRzRtMkdhbzhNT3lPREdkV1F1OERfZWFacnNqTHlfQjFDVFBYY3Fn?oc=5)
-- [Google z ważnym komunikatem: szybko zrestartuj przeglądarkę](https://antyweb.pl/google-z-waznym-komunikatem-szybko-zrestartuj-przegladarke)
-- [Tego o koniach nie wiedzieliśmy. To dlatego są niestrudzonymi biegaczami](https://antyweb.pl/tego-o-koniach-nie-wiedzielismy-to-dlatego-sa-niestrudzonymi-biegaczami)
-- [Ładowanie telefonu w trybie samolotowym: ile to przyspiesza proces i o czym trzeba pamiętać](https://antyweb.pl/ladowanie-telefonu-w-trybie-samolotowym-ile-to-przyspiesza-proces-i-o-czym-trzeba-pamietac)
-- [Zgubiłeś wyciszony telefon? Jest sposób, żeby mimo wszystko zadzwonił](https://antyweb.pl/jak-znalezc-wyciszony-telefon-android-iphone)
-- [Koncert – Wśród kolęd i zimowych melodii – POK Sosnowiec - Nazaglebiu.pl](https://news.google.com/atom/articles/CBMilAFBVV95cUxNcXcyU3Z0X1hyN0gyR2c5Q3R0c1FreVhidTZ0cERobGlQc1VreV9BSXJmUkE2NWQzXzVSTFV3bFVRdGRqcVNMT3NYOE5DUlBaZW83bHI1UmJnRE1oSXBPLU8xM0VSWFlvM2JPaGRaTFp6VmFNWm1ER2V5LXh2cGROMTdMYWxTQ2s0bXRERWo4UGtEOTVX?oc=5)
+- [10 tys. ton bioodpadów rocznie zamienią w energię. Duża inwestycja w Libiążu - Radio Kraków](https://news.google.com/atom/articles/CBMiwgFBVV95cUxQZHVFWlpHUHk2bzhkTWswdHVzb1FfeDlCSmhTMG9Oak00bHZCTm5PcERGZ00ySWMyYkMtS2JpbzV6aGRkR1pnb1o3V3lBVl9ydVF6TGxYODBPdzRyMzkwX3RWWTdIMVNhRW1yaFc3dWlRWi1fVWt2SEZtTVNjSXFsMGlhRzBWYXlRb21Ea3pXMzl5YnN0NVJYa2U3RklWeFQtOU9jX25LZlVBQ0dqdVkydDlNVzJ6T0paMzN2R2ZRektFZw?oc=5)
+- [Ta technologia jest 100 razy szybsza od Wi-Fi, ale ma potężną wadę](https://antyweb.pl/ta-technologia-jest-100-razy-szybsza-od-wi-fi-ale-ma-potezna-wade)
+- [W wieku 103 lat zmarła Anna Czernicka, która pomagała więźniom Auschwitz - TVP Kraków](https://news.google.com/atom/articles/CBMingFBVV95cUxPOXhkTE80RWNNdjFBWmwxSmlTVUlubFFfU2IxUlhrbnF2dnozQVBnU1A2dHUyUzBZZW4tQ3ROQnpTX09ObThrUTh3YnZWZlZPeVhZb3dZVGxRWGI1UFlfY095VkpocnYxOUZjbWpJLVNjbUhFLVFmN0s2d3NXQ3NtQjQ1RDRkeEV2Vi1MbnM4YTJDYzd5UFluSDZTUXVZdw?oc=5)
+- [Ta umowa to przełom w informatyce kwantowej. Google błyszczy na podium](https://antyweb.pl/mit-google-komputer-kwantowy)
+- [Co nowego na przebudowie drogi krajowej numer 94 w Olkuszu? Tak postępują prace - Gazeta Krakowska](https://news.google.com/atom/articles/CBMivwFBVV95cUxOY1Bqd0pjRHRXSU9GZExwSExXczBCcmJNX2YyVlFoRUxRSjl1RDNyVWlGS2tLQ05fZGdpNTU1RE96d09rT1h5RE5EQ1dmVnJHVi0xNEJuQWFTQ3FLeVNHM1FwNEVIeGdQaDBsOWdGblh2VnItZEdVTDFza05XcFdkVUhsN2d3S216V29lT2cxdHRJVHc0YWhwVmNPaXk4a3RYOWF3am1sYXNlSy1BakotSTRueGpqWWJyLXg0OU5oQQ?oc=5)
+- [Powiatowa „Szóstka” po termomodernizacji - Starostwo Powiatowe w Oświęcimiu](https://news.google.com/atom/articles/CBMingFBVV95cUxOZjNCWW01alMtbjJEdWFWM0RTTW5KQkxnTFl3THgxYU4zSWo2VnZEVWY1SC1pazFzR1FNQWJOcDhya3RLQ1VxRDRoU29yelBuZ1VDRjlTY2t4UFBRX2t5Y3BDVWxEQWtqSm1yUmVEZ0pUYzFBeFdsTHNMSXY2UlRNcUxFa3JSRFFKVV9IMGpMaGdHR0ZQZlkteEJyeXVZQQ?oc=5)
 <!--README_FEED:END-->
 
 <div align="center">

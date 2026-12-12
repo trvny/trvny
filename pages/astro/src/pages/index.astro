@@ -213,6 +213,25 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     font-size:19px; color:var(--dim); letter-spacing:.05em}
   footer .pg{color:var(--y)} footer a{color:var(--c); text-decoration:none}
   footer a:hover{text-decoration:underline}
+  @media (min-width:1050px){
+    .grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+    .feedlist.is-slideshow a{min-height:64px}
+    .feedlist.is-slideshow .ttl{-webkit-line-clamp:2}
+    .feed-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
+    .feed-footer .feed-controls{margin:0}
+    .feed-footer .pgo{margin-top:0}
+    .grid>.radio .radio-tuning{display:flex;align-items:center;gap:8px;margin-top:12px}
+    .grid>.radio .radio-station{flex:1;min-width:0;padding:0;border:0;gap:8px}
+    .grid>.radio .radio-station select{width:100%;max-width:none;min-width:0;min-height:36px;padding:4px 8px}
+    .grid>.radio .radio-station-nav{gap:4px;margin:0}
+    .grid>.radio .radio-station-nav button{width:36px;height:36px}
+    .grid>.radio .radio-position{display:none}
+    .grid>.radio .radio-now{grid-template-columns:80px minmax(0,1fr);gap:12px;padding:12px 0}
+    .grid>.radio .radio-art{width:80px}
+    .grid>.radio .radio-controls{padding:8px 10px}
+    .grid>.radio .radio-play{width:40px;height:40px}
+    .grid>.radio .radio-footer{padding-top:10px}
+  }
   @media (min-width:1200px){
     .crt{max-width:1320px}
     .fastext{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -291,14 +310,16 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
         <span class="blk">P300</span> FEEDY <span class="en">NAJNOWSZE ›</span>
       </a>
       <ul class="feedlist" id="feedlist"><li class="fdload">Najnowsze wpisy z Reuters, TVP, OpenAI i innych źródeł.</li></ul>
-      <div class="feed-controls" id="feedControls" role="group" aria-label="Przewijanie artykułów" hidden>
-        <span class="feed-position" id="feedPosition" aria-hidden="true"></span>
-        <span class="feed-announcement" id="feedAnnouncement" role="status" aria-atomic="true"></span>
-        <button type="button" data-feed-prev aria-label="Poprzedni artykuł">‹</button>
-        <button type="button" data-feed-toggle aria-label="Wstrzymaj automatyczne przewijanie">Ⅱ</button>
-        <button type="button" data-feed-next aria-label="Następny artykuł">›</button>
+      <div class="feed-footer">
+        <div class="feed-controls" id="feedControls" role="group" aria-label="Przewijanie artykułów" hidden>
+          <span class="feed-position" id="feedPosition" aria-hidden="true"></span>
+          <span class="feed-announcement" id="feedAnnouncement" role="status" aria-atomic="true"></span>
+          <button type="button" data-feed-prev aria-label="Poprzedni artykuł">‹</button>
+          <button type="button" data-feed-toggle aria-label="Wstrzymaj automatyczne przewijanie">Ⅱ</button>
+          <button type="button" data-feed-next aria-label="Następny artykuł">›</button>
+        </div>
+        <a class="pgo" href="https://rss.bartek.lol/reader/">▶ OTWÓRZ CZYTNIK</a>
       </div>
-      <a class="pgo" href="https://rss.bartek.lol/reader/">▶ OTWÓRZ CZYTNIK</a>
     </section>
     <RadioPanel />
   </div>
@@ -498,28 +519,37 @@ function rank(x){return Math.min(x.ts,NOW);}
   const controls=document.getElementById("feedControls");
   const position=document.getElementById("feedPosition");
   const announcement=document.getElementById("feedAnnouncement");
+  const previous=controls.querySelector("[data-feed-prev]");
+  const nextButton=controls.querySelector("[data-feed-next]");
   const toggle=controls.querySelector("[data-feed-toggle]");
+  const desktop=window.matchMedia("(min-width: 1050px)");
   const panel=el.closest(".panel.fd");
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
   const hover=window.matchMedia("(hover: hover)");
   const lifecycle=new AbortController();
   const {signal}=lifecycle;
   let active=0,paused=false,timer;
+  const pageSize=()=>desktop.matches?3:1;
   function show(i,announce=false){
-    active=(i+slides.length)%slides.length;
-    slides.forEach((slide,n)=>{slide.hidden=n!==active;});
-    position.textContent=(active+1)+" / "+slides.length;
+    if(!slides.length)return;
+    const size=pageSize();
+    active=Math.floor(i/size)*size;
+    const end=Math.min(active+size,slides.length);
+    slides.forEach((slide,n)=>{slide.hidden=n<active||n>=end;});
+    const range=end===active+1?String(end):(active+1)+"–"+end;
+    position.textContent=range+" / "+slides.length;
+    controls.hidden=slides.length<=size;
     if(announce)announcement.textContent=position.textContent+" · "+all[active].src+" · "+all[active].title;
   }
   function canRotate(){
-    return slides.length>1&&panel.isConnected&&!paused&&!motion.matches&&!document.hidden
+    return slides.length>pageSize()&&panel.isConnected&&!paused&&!motion.matches&&!document.hidden
       &&!panel.matches(":focus-within")&&!(hover.matches&&panel.matches(":hover"));
   }
   function schedule(){
     clearTimeout(timer);
     if(!canRotate())return;
     timer=setTimeout(()=>{
-      if(canRotate())show(active+1);
+      if(canRotate())advance(1);
       schedule();
     },10000);
   }
@@ -528,9 +558,20 @@ function rank(x){return Math.min(x.ts,NOW);}
     toggle.textContent=paused||motion.matches?"▶":"Ⅱ";
     toggle.setAttribute("aria-label",motion.matches?"Automatyczne przewijanie wyłączone (ograniczony ruch)":paused?"Wznów automatyczne przewijanie":"Wstrzymaj automatyczne przewijanie");
   }
-  function move(step){show(active+step,true);schedule();}
-  controls.querySelector("[data-feed-prev]").addEventListener("click",()=>move(-1),{signal});
-  controls.querySelector("[data-feed-next]").addEventListener("click",()=>move(1),{signal});
+  function updatePageSize(){
+    previous.setAttribute("aria-label",desktop.matches?"Poprzednie artykuły":"Poprzedni artykuł");
+    nextButton.setAttribute("aria-label",desktop.matches?"Następne artykuły":"Następny artykuł");
+    show(active);
+    schedule();
+  }
+  function advance(step,announce=false){
+    const target=active+step*pageSize();
+    show(target<0?slides.length-1:target>=slides.length?0:target,announce);
+  }
+  function move(step){advance(step,true);schedule();}
+  previous.addEventListener("click",()=>move(-1),{signal});
+  nextButton.addEventListener("click",()=>move(1),{signal});
+  desktop.addEventListener("change",updatePageSize,{signal});
   toggle.addEventListener("click",()=>{paused=!paused;updateToggle();schedule();},{signal});
   motion.addEventListener("change",()=>{updateToggle();schedule();},{signal});
   hover.addEventListener("change",schedule,{signal});
@@ -544,6 +585,7 @@ function rank(x){return Math.min(x.ts,NOW);}
   },{once:true,signal});
   el.classList.add("is-slideshow");
   updateToggle();
+  updatePageSize();
   function addSlide(items){
     if(signal.aborted||!panel.isConnected)return;
     const x=items.filter(item=>!seen.has(item.href)).sort((a,b)=>rank(b)-rank(a))[0];
@@ -557,8 +599,7 @@ function rank(x){return Math.min(x.ts,NOW);}
     else el.insertBefore(li,slides[at]||null);
     all.splice(at,0,x);slides.splice(at,0,li);
     show(current?slides.indexOf(current):0);
-    controls.hidden=slides.length<2;
-    if(slides.length===2)schedule();
+    if(slides.length===pageSize()+1)schedule();
   }
   // Bounded parallelism; first available headline renders immediately.
   let next=0;

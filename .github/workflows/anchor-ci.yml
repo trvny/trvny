@@ -31,9 +31,6 @@ on: # yamllint disable-line rule:truthy
         required: false
         type: boolean
         default: false
-  schedule:
-    - cron: "37 1 * * 2,4,6"
-      timezone: "Europe/Warsaw"
 
 permissions:
   contents: read
@@ -41,12 +38,12 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: anchor-ci-${{ github.ref }}-${{ github.event.schedule == '37 1 * * 2,4,6' || (github.event_name == 'workflow_dispatch' && (inputs.operation == 'publish' || inputs.verify_only || inputs.issue_date != '')) }}
+  group: anchor-ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && (inputs.operation == 'publish' || inputs.verify_only || inputs.issue_date != '') }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
-    if: github.event.schedule != '37 1 * * 2,4,6' && (github.event_name != 'workflow_dispatch' || (inputs.operation != 'publish' && !inputs.verify_only && inputs.issue_date == ''))
+    if: github.event_name != 'workflow_dispatch' || (inputs.operation != 'publish' && !inputs.verify_only && inputs.issue_date == '')
     runs-on: ubuntu-slim
     timeout-minutes: 15
     steps:
@@ -82,8 +79,8 @@ jobs:
   publish:
     if: >-
       github.repository == 'trvny/trvny' && github.ref == 'refs/heads/main' &&
-      (github.event.schedule == '37 1 * * 2,4,6' ||
-      (github.event_name == 'workflow_dispatch' && (inputs.operation == 'publish' || inputs.verify_only || inputs.issue_date != '')))
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.operation == 'publish' || inputs.verify_only || inputs.issue_date != '')
     permissions:
       contents: read
       actions: read

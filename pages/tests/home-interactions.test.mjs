@@ -53,6 +53,8 @@ test("home inline script remains executable and parseable", () => {
   assert.doesNotMatch(home, /\/tv\/api\/status/);
   assert.doesNotMatch(home, /id="tv(?:chips|big|count)"/);
   assert.match(home, /id="tvHomeHeading" href="\/tv\/"/);
+  assert.match(home, /play.href = player \+ "#tvpi=" \+ channel/);
+  assert.match(home, /row.append\(link, play\)/);
 });
 
 for (const fails of [false, true]) {

@@ -146,6 +146,13 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   .tv-links a{display:block;color:var(--w);padding:4px 0;text-decoration:none}
   .tv-links a:hover,.tv-links a:focus-visible{color:var(--c);text-decoration:underline}
   .tv-links small{color:var(--c);font-size:inherit;margin-right:.4ch}
+  .tv-links li{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+  .tv-links .tv-play{display:grid;place-items:center;flex:none;min-width:32px;min-height:32px;border:1px solid var(--faint);
+    padding:0;background:#111a25;color:var(--c);text-decoration:none}
+  .tv-links .tv-play:hover,.tv-links .tv-play:focus-visible{border-color:var(--c);color:var(--w);text-decoration:none}
+  @media (min-width:1200px){.tv-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width:640px){.tv-links .tv-play{min-width:36px;min-height:36px}}
+
   .wxrow{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
   .wxtemp{font-family:"Silkscreen"; font-size:40px; color:var(--y); text-shadow:0 0 12px}
   .wxcond{font-size:24px; color:var(--w); letter-spacing:.04em}
@@ -275,7 +282,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     <section class="panel tv" aria-labelledby="tvHomeHeading">
       <a class="phead" id="tvHomeHeading" href="/tv/"><span class="blk">P101</span> TVP ✕ IPTV <span class="en">KANAŁY ›</span></a>
       <p class="tv-intro" id="tvHomeIntro">Kanały TVP · playlisty M3U</p>
-      <ul class="tv-links" id="tvHomeChannels" aria-label="Playlisty kanałów M3U" hidden></ul>
+      <ul class="tv-links" id="tvHomeChannels" aria-label="Kanały TVP" hidden></ul>
     </section>
     </div>
     <div class="rail-controls" id="featureDots">
@@ -324,6 +331,8 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 (async () => {
   const list = document.getElementById("tvHomeChannels");
   const intro = document.getElementById("tvHomeIntro");
+  const freeHub = location.origin === "https://bartek.travny.workers.dev";
+  const player = freeHub ? "https://streambench.travny.workers.dev/" : "https://streambench.bartek.lol/";
   const controller = new AbortController();
   const cancel = () => controller.abort();
   const timeout = setTimeout(cancel, 6000);
@@ -337,12 +346,19 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
       const row = document.createElement("li");
       const link = document.createElement("a");
       const icon = document.createElement("small");
-      link.href = "/tv/" + encodeURIComponent(slug) + ".m3u";
+      const play = document.createElement("a");
+      const channel = encodeURIComponent(slug);
+      link.href = "/tv/" + channel + ".m3u";
       link.title = "Playlista M3U · " + name;
       icon.setAttribute("aria-hidden", "true");
       icon.textContent = "↓ ";
       link.append(icon, name);
-      row.append(link);
+      play.className = "tv-play";
+      play.href = player + "#tvpi=" + channel;
+      play.setAttribute("aria-label", "Odtwórz " + name + " w Streambench");
+      play.title = play.getAttribute("aria-label");
+      play.textContent = "▶";
+      row.append(link, play);
       list.append(row);
     }
     intro.hidden = true;

@@ -1,5 +1,5 @@
 // Fixed-origin TVPI adapter. Stream bytes and signed HLS stay on TVPI.
-export const TVPI_ORIGIN = "https://tvpi.travny.workers.dev";
+export const TVPI_ORIGIN = "https://tvpi.bartek.lol";
 export const HUB_TV_ORIGIN = "https://bartek.lol/tv";
 const FREE_TV_ORIGIN = "https://bartek.travny.workers.dev/tv";
 

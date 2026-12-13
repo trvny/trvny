@@ -4,13 +4,13 @@ Shared MCP transport: [gh-apps/core/anchor-transport.ts](../../gh-apps/core/anch
 
 Bot client: `client.ts`. Server/CI only. `ANCHOR_BOT_KEY` from secret manager; 15-minute token, in-memory refresh before calls. Direct bot tools/call per Anchor bot docs. OAuth session setup remains in Gremlin. HTTP 401 invalidates the cached token; no mutation retries. Share only required files/folders with bot.
 
-Read-only smoke: `node mcp/anchor/smoke.ts`. Verifies access to existing CodeRabbit anthology. [CI](../../.github/workflows/anchor-ci.yml) runs mocked tests on PRs; bot smoke on default-branch push or manual dispatch. No secrets in PR jobs. Smoke runs only in trvny/trvny; missing key is a configuration failure.
+Read-only smoke: `node mcp/anchor/smoke.ts`. Verifies access to existing CodeRabbit anthology. [CI](../../.github/workflows/anchor-ci.yml) runs mocked tests on PRs; bot smoke on the collector schedule, matching default-branch pushes, or manual CI dispatch. No secrets in PR jobs. Smoke runs only in trvny/trvny; missing key is a configuration failure.
 
 [Anchor bot docs](https://anchor.cc/bot-users).
 
 ## Rabbit Collector
 
-`collect-rabbit.ts`: daily 04:17 UTC, main pushes affecting Anchor, or manual
+`collect-rabbit.ts`: Tue/Fri at 04:17 UTC, main pushes affecting Anchor, or manual
 dispatch. Scans paginated public PR comments in `trvny/*` and `travnie/*`;
 GitHub Actions token, no PAT. Two-day overlap from archive update; original
 footer text, URL and normalized-text dedupe. Existing anthology only. Bot needs
@@ -21,8 +21,8 @@ additions. No LLM. Archive cap: 2 MB; split/migrate deliberately before limit.
 ## CoCzyDziennik publisher
 
 `publish-digest.ts`: [Anchor CI workflow](../../.github/workflows/anchor-ci.yml),
-Tue/Thu/Sat 01:37 Europe/Warsaw. Upstream: external Mistral scheduled task
-Mon/Wed/Fri 21:37, not a repo workflow. Manual dispatch: select `operation: publish` (also implied by `issue_date` or `verify_only`), optional issue date;
+manual only. Select `operation: publish` (also implied by `issue_date` or
+`verify_only`), optional issue date;
 default previous Warsaw day relative to original run creation, including reruns.
 `verify_only`: read access + envelope checks, not full magazine schema or API validation.
 Checks an explicit issue date if supplied; otherwise checks the current handoff.

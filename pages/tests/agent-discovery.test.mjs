@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { pageShellHead } from "../functions/_shared/page-shell.js";
 import { buildApiCatalog } from "../scripts/build-api-catalog.mjs";
 import { staticHeaders } from "../scripts/build-static-shell.mjs";
+import { catalogue } from "../functions/badge/[[path]].js";
 import { onRequest } from "../functions/_middleware.js";
 
 test("ARD manifest advertises real, well-formed public capability URLs", async () => {
@@ -86,8 +87,11 @@ test("RFC 9727 catalog projects public ARD APIs and delegates service catalogs",
   assert.ok(pageShellHead("/", "home").includes('rel="api-catalog"'));
 });
 
+async function file(name) {
+  return JSON.parse(await readFile(new URL(name, import.meta.url), "utf8"));
+}
+
 test("remote cards and API descriptions point at service owners", async () => {
-  const file = async name => JSON.parse(await readFile(new URL(name, import.meta.url), "utf8"));
   const ard = await file("../site/.well-known/ard.json");
   const hub = await file("../site/openapi.json");
   const { linkset } = buildApiCatalog(ard, await file("../astro/public/przeglad/openapi.json"));
@@ -100,6 +104,10 @@ test("remote cards and API descriptions point at service owners", async () => {
     if (spec.href === "https://bartek.lol/openapi.json") assert.ok(hub.paths[target.pathname]?.get);
   }
   assert.equal(hub.openapi, "3.1.0");
+  assert.deepEqual(hub.security, [{}]);
+  const { properties } = hub.paths["/badge/index.json"].get.responses[200].content["application/json"].schema;
+  const badges = catalogue();
+  for (const key of ["badges", "palette"]) assert.ok(badges[key].length <= properties[key].maxItems);
   assert.ok(hub.paths["/tv/api/status"].get);
   assert.ok(Object.keys(hub.paths).every(path => !/admin|__hub|inbox/.test(path)));
 });

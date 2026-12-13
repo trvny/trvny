@@ -7,6 +7,7 @@
   },
   "servers": [{ "url": "https://bartek.lol" }],
   "externalDocs": { "url": "https://bartek.lol/.well-known/api-catalog" },
+  "security": [{}],
   "paths": {
     "/api/radio-station": {
       "get": {
@@ -44,8 +45,8 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "badges": { "type": "array", "items": { "type": "object", "properties": { "path": { "type": "string" }, "label": { "type": "string" } } } },
-                    "palette": { "type": "array", "items": { "type": "string" } }
+                    "badges": { "type": "array", "maxItems": 256, "items": { "type": "object", "properties": { "path": { "type": "string" }, "label": { "type": "string" } } } },
+                    "palette": { "type": "array", "maxItems": 64, "items": { "type": "string" } }
                   }
                 }
               }
@@ -60,8 +61,8 @@
         "summary": "Render a single-segment badge from the catalogue",
         "parameters": [
           { "in": "path", "name": "slug", "required": true, "schema": { "type": "string" } },
-          { "in": "query", "name": "label", "schema": { "type": "string" } },
-          { "in": "query", "name": "value", "schema": { "type": "string" } },
+          { "in": "query", "name": "label", "schema": { "type": "string", "maxLength": 40 } },
+          { "in": "query", "name": "value", "schema": { "type": "string", "maxLength": 40 } },
           { "in": "query", "name": "color", "schema": { "type": "string" } }
         ],
         "responses": {

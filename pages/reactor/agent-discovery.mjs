@@ -166,7 +166,7 @@ Canonical site: ${READER_URL}/
 
 ## Content
 
-- GitHub Actions generates drafts in trvny/trvny. Craft notes: gh-apps/shitpost-reactor/style-reference.md.
+- GitHub Actions generates drafts in trvny/trvny. Craft notes: pages/reactor/style-reference.md.
 - Use the published title, summary, date, and language in the feed. Canonical permalinks use /shitpost/posts/gh-<run_id>-<run_attempt>.
 - The archive lists the newest entries first. Follow its cursor links for older entries.
 - Existing Atom feed IDs and entry identifiers are preserved. RSS, Atom and JSON Feed expose published entries only.
@@ -183,7 +183,7 @@ Canonical site: ${READER_URL}/
 - [Sitemap](${READER_URL}/sitemap.xml)
 - [Robots policy](${HUB_ORIGIN}/robots.txt)
 - [Web manifest](${READER_URL}/site.webmanifest)
-- [Source](https://github.com/trvny/trvny/tree/main/gh-apps/shitpost-reactor)
+- [Source](https://github.com/trvny/trvny/tree/main/pages/reactor)
 ${full ? '\n## API details\n\n' + skills(origin) + '\nRead finished entries via GET ' + READER_URL + '/feed.json. Use the item URL for citations and the stable ID for deduplication. The publication and moderation APIs require GitHub Actions identity. Archived posts keep their original language metadata.\n' : ''}`;
 }
 

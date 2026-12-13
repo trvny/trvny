@@ -31,6 +31,8 @@ on: # yamllint disable-line rule:truthy
         required: false
         type: boolean
         default: false
+  schedule:
+    - cron: "17 4 * * 2,5"
 
 permissions:
   contents: read

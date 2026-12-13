@@ -235,7 +235,7 @@
       "identifier": "urn:air:bartek.lol:catalog:reactor-api",
       "displayName": "Shitpost Reactor API catalog",
       "type": "application/linkset+json",
-      "url": "https://shitpost.bartek.lol/.well-known/api-catalog",
+      "url": "https://bartek.lol/shitpost/.well-known/api-catalog",
       "description": "Public satire feed and moderated draft submissions.",
       "capabilities": [
         "api-discovery"

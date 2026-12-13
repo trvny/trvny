@@ -79,7 +79,7 @@ export function openApi(origin = PUBLIC_ORIGIN) {
 export function ard(origin = PUBLIC_ORIGIN) {
   return {
     specVersion: '0.9',
-    host: { displayName: 'Reactor', identifier: 'shitpost.bartek.lol',
+    host: { displayName: 'Reactor', identifier: new URL(origin).hostname,
       documentationUrl: READER_URL + '/llms.txt' },
     entries: [
       {

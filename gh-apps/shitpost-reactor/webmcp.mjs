@@ -82,7 +82,7 @@ function webMcpScript(basePath, enableProposals) {
   try {
     Promise.resolve(context.registerTool(tool, { signal: lifecycle.signal }))
       .catch(error => console.warn("Reactor WebMCP registration failed", error));
-    if (${enableProposals}) {
+    if (${enableProposals} && (${JSON.stringify(basePath)} === '' || window.location?.pathname === ${JSON.stringify(basePath + '/propose')})) {
       Promise.resolve(context.registerTool(proposal, { signal: lifecycle.signal }))
         .catch(error => console.warn("Reactor proposal WebMCP registration failed", error));
     }

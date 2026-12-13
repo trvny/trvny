@@ -35,6 +35,9 @@ test('Hub serves Reactor directly from its existing R2 binding', async () => {
     assert.match(await (await worker.fetch(root + '/sitemap.xml')).text(), /<loc>https:\/\/bartek\.lol\/shitpost\/posts\/gh-123-1<\/loc>/u);
     assert.equal((await worker.fetch(root + '/api/publish', { method: 'POST' })).status, 401);
     assert.equal((await worker.fetch(root + '/api/submissions')).status, 401);
+    const suggestion = await worker.fetch(root + '/api/submissions', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://bartek.lol' }, body: JSON.stringify({ language: 'en', text: 'Smoke proposal' }) });
+    assert.equal(suggestion.status, 202);
+    assert.equal((await suggestion.json()).published, false);
     assert.equal((await worker.fetch(root + '/propose')).status, 200);
     const catalog = await worker.fetch(root + '/.well-known/api-catalog');
     assert.equal(catalog.status, 200);

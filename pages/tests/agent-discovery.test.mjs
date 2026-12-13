@@ -73,7 +73,7 @@ test("RFC 9727 catalog projects public ARD APIs and delegates service catalogs",
   assert.equal(root.anchor, "https://bartek.lol/.well-known/api-catalog");
   assert.deepEqual(root["api-catalog"].map(e => e.href), [
     "https://rss.bartek.lol/.well-known/api-catalog",
-    "https://shitpost.bartek.lol/.well-known/api-catalog",
+    "https://bartek.lol/shitpost/.well-known/api-catalog",
     "https://streambench.bartek.lol/.well-known/api-catalog",
   ]);
   assert.equal(new Set(root.item.map(e => e.href)).size, root.item.length);

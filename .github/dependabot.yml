@@ -1,7 +1,9 @@
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
       time: "21:37"
@@ -18,6 +20,7 @@ updates:
           - "*"
   - package-ecosystem: "npm"
     directories:
+      - "/.devcontainer/tools"
       - "/mcp/status-mcp"
       - "/gh-apps"
       - "/mcp/pet-dispatcher"

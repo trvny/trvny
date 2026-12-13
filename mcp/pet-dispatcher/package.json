@@ -35,8 +35,8 @@
     "control:check:built": "node --check scripts/deploy-control-plane.mjs && tsc -p tsconfig.control-plane.json && wrangler deploy --dry-run --config control-plane/wrangler.jsonc --outdir dist/control-plane"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.0",
-    "@google/genai": "3.7.0",
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@google/genai": "3.9.0",
     "@microsoft/mxc-sdk": "0.9.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "zod": "4.6.7"
@@ -54,7 +54,7 @@
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "wrangler": "4.171.0"
   },
   "overrides": {

@@ -53,9 +53,15 @@ Manual: `npm install && npx wrangler deploy` from this folder.
 
 Canonical `plugin/skills/trvny-service-health/SKILL.md` (Morning Check). Shared builder and adapter in `gh-apps/core/`. Authenticated `server/discover`, `skills/list`, `skills/get`, `resources/read`; legacy `status_skill` fallback. Native host support varies. `status` remains one operational call; default summary only, `detail: true` for diagnostics. No runtime source fetch.
 
+## Discovery
+
+Public metadata on [status.bartek.lol](https://status.bartek.lol/.well-known/ai-catalog.json).
+[MCP card](https://status.bartek.lol/mcp/server-card) and [OpenAPI](https://status.bartek.lol/openapi.json).
+Use `POST /mcp` with `Authorization: Bearer <token>`. No secrets in catalog URLs.
+
 ## Authentication
 
-The endpoint needs a shared secret before it will answer anything. Until the
+RPC requires a shared secret. Until the
 secret exists, every `POST` is rejected with `401` — deliberately, since the
 endpoint is reachable from the open internet and drives the other Workers
 through service bindings, so it fails closed rather than open.

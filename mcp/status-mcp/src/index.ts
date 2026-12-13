@@ -1,5 +1,6 @@
 /** One protected, read-only health sweep. Service bindings + published GitHub Pages data. */
 
+import { SERVER_INFO, discovery } from "./discovery.ts";
 import { ICON_BYTES } from "./icon.ts";
 import { withMcpApp, readDashboard } from "../../../gh-apps/core/mcp-app.ts";
 import { withMcpSkills, InvalidToolArgumentsError } from "../../../gh-apps/core/mcp-skills.ts";
@@ -15,17 +16,6 @@ const APP = {
 };
 const INSTRUCTIONS = "Read-only morning check: status without arguments. detail for diagnostics; deep for requested TVPI probes. Skill: trvny-service-health (fallback status_skill).";
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } };
-// Everything a client shows about this server comes from here, in the reply to
-// `initialize` — a connector list has nothing else to go on. Without `icons` it
-// falls back to a letter avatar; the favicon of this host is never consulted.
-// The URL is absolute and unauthenticated on purpose: see wrangler.jsonc.
-const SERVER_INFO = {
-  name: "status-mcp",
-  version: "1.0.0",
-  description: "One read-only health sweep of TRAVNY services.",
-  websiteUrl: "https://github.com/trvny/trvny/tree/main/mcp/status-mcp",
-  icons: [{ src: "https://status-mcp.travny.workers.dev/icon.png", mimeType: "image/png", sizes: ["512x512"] }],
-};
 const FETCH_TIMEOUT_MS = 9_000;
 
 /**
@@ -481,7 +471,7 @@ export default {
       return new Response(null, {
         headers: {
           "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+          "Access-Control-Allow-Methods": "POST, GET, HEAD, OPTIONS",
           // Authorization is not CORS-safelisted, so a cross-origin browser
           // client only sends the bearer token if the preflight advertises it.
           // Leaving it out would make the token requirement unsatisfiable from
@@ -491,12 +481,16 @@ export default {
         },
       });
     }
-    if (request.method === "GET") {
+    if (request.method === "GET" || request.method === "HEAD") {
+      const path = new URL(request.url).pathname;
+      const head = request.method === "HEAD";
+      const metadata = discovery(path, head);
+      if (metadata) return metadata;
       // The icon `serverInfo` advertises. It has to answer without a token:
       // a connector list fetches this URL anonymously, knowing nothing about
       // the gate. GET reaches no service binding, so serving it costs nothing.
-      if (new URL(request.url).pathname === "/icon.png") {
-        return new Response(ICON_BYTES, {
+      if (path === "/icon.png") {
+        return new Response(head ? null : ICON_BYTES, {
           headers: {
             "Content-Type": "image/png",
             "Cache-Control": "public, max-age=86400",
@@ -504,7 +498,9 @@ export default {
           },
         });
       }
-      return new Response("status-mcp server. POST JSON-RPC to this endpoint.\n", {
+      if (path === "/mcp") return new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS" } });
+      if (path !== "/") return new Response(null, { status: 404 });
+      return new Response(head ? null : "status-mcp server. POST JSON-RPC to this endpoint.\n", {
         headers: { "Content-Type": "text/plain", "Access-Control-Allow-Origin": "*" },
       });
     }

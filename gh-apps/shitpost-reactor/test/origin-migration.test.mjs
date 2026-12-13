@@ -148,6 +148,14 @@ test('signed legacy-audience publishing works on both hosts; retries preserve ol
   assert.equal(result.status, 201);
   assert.equal((await result.json()).url, `${reader}/posts/gh-999-1`);
   assert.equal(fresh.objects.get('posts/gh-999-1.json').url, 'https://shitpost-reactor.travny.workers.dev/posts/gh-999-1');
+  const mounted = bucket();
+  mounted.env.HUB_RUNTIME = true;
+  const mountedResponse = await publish(reader, await token(1003), mounted);
+  assert.equal(mountedResponse.status, 201);
+  assert.equal(mounted.objects.get('posts/gh-1003-1.json').url, `${reader}/posts/gh-1003-1`);
+  const mountedRetry = await publish(reader, await token(1003), mounted);
+  assert.equal(mountedRetry.status, 200);
+  assert.equal(mounted.postWrites, 1);
   const rejected = await publish(stable, await token(1000, stable), fresh);
   assert.equal(rejected.status, 401);
   assert.equal(fresh.postWrites, 1);

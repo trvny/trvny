@@ -867,7 +867,7 @@ async function publish(request: Request, env: ReactorEnv) {
   }
   await saveEditorial();
   const publishedAt = new Date().toISOString();
-  const post: PublishedPost = { ...source, id, published_at: publishedAt, url: `${WORKER_ORIGIN}/posts/${id}` };
+  const post: PublishedPost = { ...source, id, published_at: publishedAt, url: `${env.HUB_RUNTIME ? READER_URL : WORKER_ORIGIN}/posts/${id}` };
   await env.FEED.put(`posts/${id}.json`, `${JSON.stringify(post, null, 2)}\n`, {
     httpMetadata: { contentType: 'application/json; charset=utf-8' },
     customMetadata: { published_at: publishedAt, run_id: String(claims.run_id) },
@@ -912,7 +912,7 @@ export async function approveProposal(env: ReactorEnv, proposal: StoredProposal,
         kind: 'text', ...(proposal.title ? { title: proposal.title } : {}), text: proposal.text,
       },
       submission: { id, agent: proposal.agent || null },
-      id: postId, url: WORKER_ORIGIN + '/posts/' + postId,
+      id: postId, url: (env.HUB_RUNTIME ? READER_URL : WORKER_ORIGIN) + '/posts/' + postId,
     };
     validatePublishLanguage(post);
     const created = await env.FEED.put('posts/' + postId + '.json', JSON.stringify(post, null, 2) + '\n', {

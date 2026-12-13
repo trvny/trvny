@@ -1,9 +1,9 @@
 import { appendFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PUBLISH_AUDIENCE, READER_URL, WORKER_ORIGIN } from './urls.mjs';
+import { PUBLISH_AUDIENCE, READER_URL } from './urls.mjs';
 
-export const DEFAULT_PUBLISH_URL = `${WORKER_ORIGIN}/api/publish`;
+export const DEFAULT_PUBLISH_URL = `${READER_URL}/api/publish`;
 export const DEFAULT_AUDIENCE = PUBLISH_AUDIENCE;
 const MAX_ERROR_BODY = 2_000;
 

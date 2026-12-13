@@ -7,6 +7,8 @@ export interface ReadApp {
   title: string;
   description: string;
   readTools: string[];
+  writeTools?: string[];
+  modelLauncher?: boolean;
   html: string;
 }
 
@@ -15,7 +17,8 @@ const cache = { resultType: 'complete', ttlMs: 300_000, cacheScope: 'private' };
 
 export function withMcpApp(surface: McpSurface, app: ReadApp): McpSurface {
   const skills = surface.skills;
-  if (!skills || surface.hasTool(app.name) || app.readTools.some(name => !surface.hasTool(name))) {
+  const visible = new Set([...app.readTools, ...(app.writeTools ?? [])]);
+  if (!skills || surface.hasTool(app.name) || [...visible].some(name => !surface.hasTool(name))) {
     throw new Error('Invalid app surface');
   }
   const launcher = {
@@ -23,7 +26,7 @@ export function withMcpApp(surface: McpSurface, app: ReadApp): McpSurface {
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: {
-      ui: { resourceUri: app.uri, visibility: ['app'] },
+      ui: { resourceUri: app.uri, visibility: app.modelLauncher ? ['model', 'app'] : ['app'] },
       'openai/ui': { entrypoints: [{ type: 'global' }, { type: 'thread' }] },
     },
   };
@@ -33,7 +36,7 @@ export function withMcpApp(surface: McpSurface, app: ReadApp): McpSurface {
       if (typeof tool.name !== 'string') return tool;
       const meta = isObject(tool._meta) ? tool._meta : {};
       const ui = isObject(meta.ui) ? meta.ui : {};
-      return { ...tool, _meta: { ...meta, ui: { ...ui, visibility: app.readTools.includes(tool.name) ? ['model', 'app'] : ['model'] } } };
+      return { ...tool, _meta: { ...meta, ui: { ...ui, visibility: visible.has(tool.name) ? ['model', 'app'] : ['model'] } } };
     }), launcher],
     hasTool: name => name === app.name || surface.hasTool(name),
     async callTool(name, raw) {

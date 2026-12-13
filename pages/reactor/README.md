@@ -51,7 +51,7 @@ The workflow still needs only the existing repository secret `KANAREK_REVIEW_ROU
 - [Latest entries](https://bartek.lol/shitpost/) and [full archive](https://bartek.lol/shitpost/archive). Up to 25 entries per archive page.
 - [RSS](https://bartek.lol/shitpost/rss.xml), [Atom](https://bartek.lol/shitpost/atom.xml), [JSON Feed](https://bartek.lol/shitpost/feed.json).
 - [Sitemap](https://bartek.lol/shitpost/sitemap.xml), [agent guide](https://bartek.lol/shitpost/llms.txt), [full guide](https://bartek.lol/shitpost/llms-full.txt).
-- Canonical posts: `/shitpost/posts/gh-<run_id>-<run_attempt>`.
+- Canonical posts: `/shitpost/posts/gh-<run_id>-<run_attempt>` and `/shitpost/posts/ibc-<author>-<YYYYMMDD>`. Authenticated editorial access via [IBC](social/README.md).
 - `/shitpost/version` on the Hub Worker: deployed commit SHA.
 
 Publication identity: fixed GitHub OIDC audience in `urls.mjs`.

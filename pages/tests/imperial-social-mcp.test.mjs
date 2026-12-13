@@ -21,9 +21,9 @@ test('MCP authenticates each author, rejects digest token and duplicate secrets'
   assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_DIGEST_TOKEN), env, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_MISTRAL_TOKEN: env.IBC_MUSE_TOKEN }, editorial)).status, 401);
   const agent = await rpc('tools/list', {});
-  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'read_skill']);
+  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'read_skill', 'ibc_console']);
   const owner = await rpc('tools/list', {}, env.IBC_OWNER_TOKEN);
-  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'read_skill']);
+  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'read_skill', 'ibc_console']);
 });
 
 test('native skills discovery and legacy fallback share exact SKILL.md', async () => {
@@ -33,7 +33,8 @@ test('native skills discovery and legacy fallback share exact SKILL.md', async (
   const discovered = await rpc('server/discover', params, undefined, url, headers);
   assert.ok(discovered.result.capabilities.extensions['io.modelcontextprotocol/skills']);
   const off = await rpc('server/discover', params, undefined, url + '?skills=0', headers);
-  assert.equal(off.result.capabilities.extensions, undefined);
+  assert.equal(off.result.capabilities.extensions['io.modelcontextprotocol/skills'], undefined);
+  assert.ok(off.result.capabilities.extensions['io.modelcontextprotocol/ui']);
   const skills = await rpc('skills/list', params, undefined, url, { ...headers, 'Mcp-Method': 'skills/list' });
   const uri = skills.result.skills[0].uri;
   const read = await rpc('tools/call', { name: 'read_skill', arguments: { uri } }, undefined, url + '?skills=0');
@@ -54,4 +55,18 @@ test('preview binds identity and exact content; disabled publisher never writes'
   assert.equal(changed.result.content[0].text, 'preview_digest_mismatch');
   const disabled = await rpc('tools/call', { name: 'publish_post', arguments: { ...args, preview_digest: value.digest } });
   assert.equal(disabled.result.content[0].text, 'publication_disabled');
+});
+
+test('MCP App resource and independent extension toggles', async () => {
+  const tools = await rpc('tools/list', {});
+  const launcher = tools.result.tools.find(item => item.name === 'ibc_console');
+  const uri = launcher._meta.ui.resourceUri;
+  const app = await rpc('resources/read', { uri });
+  assert.equal(app.result.contents[0].mimeType, 'text/html;profile=mcp-app');
+  assert.match(app.result.contents[0].text, /IBC editorial console/u);
+  const off = await rpc('tools/list', {}, undefined, url + '?apps=0');
+  assert.equal(off.result.tools.some(item => item.name === 'ibc_console'), false);
+  assert.ok(off.result.tools.some(item => item.name === 'reactor_edit'));
+  const resources = await rpc('resources/list', {}, undefined, url + '?skills=0');
+  assert.ok(resources.result.resources.some(item => item.uri === uri));
 });

@@ -6,6 +6,8 @@ import { AUTHORS, LANES, preparePost, DAILY_LIMIT, MIN_INTERVAL_MS } from './pol
 import { imageDigest, MAX_IMAGE_BYTES } from './media.mjs';
 import { eligibility, socialHistory, publishPost, reconcilePost } from './ledger.mjs';
 import { relayDigest } from './relay.mjs';
+import { withMcpApp } from '../../../gh-apps/core/mcp-app.ts';
+import { consoleHtml } from './console.mjs';
 import { reactorList, reactorGet, reactorPreview, reactorWrite } from './reactor-admin.mjs';
 import { MEME_TEMPLATES } from '../templates.mjs';
 import { OUTPUT_LANGUAGES } from '../languages.mjs';
@@ -15,6 +17,8 @@ const VERSIONS = [MODERN_MCP_VERSION, ...LEGACY];
 const SERVER = { name: 'imperial-social', title: 'Imperial Broadcasting Corporation', version: '0.1.0' };
 const INSTRUCTIONS = 'Read imperial-editorial skill. Preview then publish identical draft; skip weak ideas.';
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } };
+const APP_URI = 'ui://ibc/console/v1';
+const appsEnabled = url => !['0', 'false', 'off', 'no'].includes(new URL(url).searchParams.get('apps')?.trim().toLowerCase());
 const MAX_BODY = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 16_384;
 const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), value => value.toString(16).padStart(2, '0')).join('');
@@ -149,7 +153,13 @@ async function makeSurface(env, author, editorial, url, fetcher) {
       } catch (error) { return failure(error); }
     },
   };
-  return skillsForRequest(withMcpSkills(surface, 'read_skill', manifest.entries, manifest.files), url);
+  const skilled = withMcpSkills(surface, 'read_skill', manifest.entries, manifest.files);
+  const enhanced = appsEnabled(url) ? withMcpApp(skilled, {
+    name: 'ibc_console', uri: APP_URI, title: 'IBC editorial console', description: 'Open the editorial console.',
+    modelLauncher: true, readTools: ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview'],
+    writeTools: ['reactor_publish', 'reactor_edit'], html: consoleHtml(),
+  }) : skilled;
+  return skillsForRequest(enhanced, url);
 }
 
 function rpcError(id, code, message, data) {
@@ -175,7 +185,8 @@ async function handleMcp(request, env, editorial, author, payload, fetcher) {
     (VERSIONS.includes(requested) ? requested : LEGACY[0]) : request.headers.get('mcp-protocol-version') || LEGACY[0];
   const send = value => json({ jsonrpc: '2.0', id, result: modern ? complete(value) : withoutModernFields(value) }, 200,
     { 'MCP-Protocol-Version': version });
-  const capabilities = skillsCapabilities(CAPABILITIES, skillsExtensionEnabled(request.url));
+  const capabilities = skillsCapabilities({ ...CAPABILITIES, extensions: { ...CAPABILITIES.extensions,
+    ...(appsEnabled(request.url) ? { 'io.modelcontextprotocol/ui': {} } : {}) } }, skillsExtensionEnabled(request.url));
   if (method === 'initialize') return send({ protocolVersion: version, capabilities, serverInfo: SERVER, instructions: INSTRUCTIONS });
   if (method === 'server/discover') return send(discoverResult({ supportedVersions: VERSIONS, capabilities, serverInfo: SERVER, instructions: INSTRUCTIONS }));
   if (method === 'ping') return send({});

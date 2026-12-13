@@ -5,12 +5,47 @@ export interface McpSurface {
   instructions: string;
   serializeBatchToolCalls?: boolean;
   skills?: { rpc(method: string, params: unknown): JsonObject | null };
+  /** False: the Skills extension is hidden (`?skills=0`); resources and the fallback tool stay. */
+  skillsExtension?: boolean;
   tools(): JsonObject[];
   hasTool(name: string): boolean;
   callTool(name: string, args: unknown): Promise<JsonObject>;
 }
 
 export class InvalidToolArgumentsError extends Error {}
+
+const SKILLS_OFF = new Set(['0', 'false', 'off', 'no']);
+export const SKILLS_EXTENSION = 'io.modelcontextprotocol/skills';
+
+/** `?skills=0|false|off|no` on the MCP URL turns the Skills extension off; absent or anything else keeps it on. */
+export function skillsExtensionEnabled(url: string): boolean {
+  const value = new URL(url).searchParams.get('skills');
+  return value === null || !SKILLS_OFF.has(value.trim().toLowerCase());
+}
+
+/** No extension capability, no `skills/list` / `skills/get`. Resources, MCP Apps and the fallback skill tool stay. */
+export function withoutSkillsExtension(surface: McpSurface): McpSurface {
+  const skills = surface.skills;
+  return {
+    ...surface,
+    skillsExtension: false,
+    ...(skills ? { skills: { rpc: (method: string, params: unknown) => method.startsWith('skills/') ? null : skills.rpc(method, params) } } : {}),
+  };
+}
+
+/** Applies the URL toggle to a surface. */
+export function skillsForRequest(surface: McpSurface, url: string): McpSurface {
+  return skillsExtensionEnabled(url) ? surface : withoutSkillsExtension(surface);
+}
+
+/** Capabilities object without the Skills extension when it is off. */
+export function skillsCapabilities<T extends { extensions?: Record<string, unknown> }>(capabilities: T, enabled: boolean): T {
+  if (enabled || !capabilities.extensions || !(SKILLS_EXTENSION in capabilities.extensions)) return capabilities;
+  const { [SKILLS_EXTENSION]: _off, ...extensions } = capabilities.extensions;
+  const out: T = { ...capabilities, extensions };
+  if (!Object.keys(extensions).length) delete out.extensions;
+  return out;
+}
 
 type SkillFile = { uri: string; mimeType: string } & ({ text: string; blob?: never } | { text?: never; blob: string });
 type SkillEntry = { uri: string; frontmatter: { name: string; description: string; [key: string]: unknown }; resources: { uri: string; digest: string; size: number }[] };

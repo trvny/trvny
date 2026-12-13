@@ -1,7 +1,13 @@
 import { ToolError, type GitHubEnv } from './github.ts';
 import { TOOLS, callTool } from './tools.ts';
 import { MCP_PATH, challenge, handleOAuth, validAccessToken } from './oauth.ts';
-import { InvalidToolArgumentsError, withMcpSkills } from '../../core/mcp-skills.ts';
+import {
+  InvalidToolArgumentsError,
+  skillsCapabilities,
+  skillsExtensionEnabled,
+  withMcpSkills,
+  withoutSkillsExtension,
+} from '../../core/mcp-skills.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
 import {
   MODERN_MCP_VERSION,
@@ -59,7 +65,7 @@ const SKILLS = withMcpSkills(
   entries,
   files,
 );
-
+const NO_SKILLS = withoutSkillsExtension(SKILLS);
 
 function iconUrl(appId: string, size: number): string {
   return `https://avatars.githubusercontent.com/in/${encodeURIComponent(appId)}?s=${size}&v=4`;
@@ -168,7 +174,13 @@ function envelope(modern: boolean, value: object): object {
   return modern ? complete(value) : value;
 }
 
-async function handleRpc(req: unknown, env: Env, origin: string, modern = false): Promise<object | null> {
+async function handleRpc(
+  req: unknown,
+  env: Env,
+  origin: string,
+  modern = false,
+  skillsOn = true,
+): Promise<object | null> {
   if (!isRpc(req)) return err(null, -32600, 'Invalid request');
   // Notifications (no id) never get a reply and never run tools.
   if (req.id === undefined) return null;
@@ -178,7 +190,7 @@ async function handleRpc(req: unknown, env: Env, origin: string, modern = false)
         req.id,
         discoverResult({
           supportedVersions: SUPPORTED_VERSIONS,
-          capabilities: CAPABILITIES,
+          capabilities: skillsCapabilities(CAPABILITIES, skillsOn),
           serverInfo: serverInfo(origin, env.CLAUDIUSZ_APP_ID),
           instructions: INSTRUCTIONS,
         }),
@@ -193,7 +205,7 @@ async function handleRpc(req: unknown, env: Env, origin: string, modern = false)
         req.id,
         {
           protocolVersion,
-          capabilities: CAPABILITIES,
+          capabilities: skillsCapabilities(CAPABILITIES, skillsOn),
           serverInfo: serverInfo(origin, env.CLAUDIUSZ_APP_ID),
           instructions: INSTRUCTIONS,
         },
@@ -255,7 +267,7 @@ async function handleRpc(req: unknown, env: Env, origin: string, modern = false)
       }
     }
     default: {
-      const skill = SKILLS.skills?.rpc(req.method, req.params);
+      const skill = (skillsOn ? SKILLS : NO_SKILLS).skills?.rpc(req.method, req.params);
       if (skill && req.id !== undefined) {
         if ('error' in skill) {
           const error = skill.error as { code: number; message: string };
@@ -296,6 +308,8 @@ export default {
 
     const url = new URL(request.url);
     const origin = url.origin;
+    // `?skills=0` hides the Skills extension; the `skill` fallback tool stays.
+    const skillsOn = skillsExtensionEnabled(request.url);
     if (url.pathname === MCP_PATH) {
       const allowed =
         authorized(request, env) || (await validAccessToken(request, env.CLAUDIUSZ_MCP_TOKEN, origin));
@@ -320,7 +334,7 @@ export default {
       if (payload.some((entry) => isModernRequest(request, entry, PROTOCOL_VERSIONS))) {
         return json(err(null, -32600, 'Batch not supported in modern MCP'), 400);
       }
-      const responses = (await Promise.all(payload.map((entry) => handleRpc(entry, env, origin)))).filter(
+      const responses = (await Promise.all(payload.map((entry) => handleRpc(entry, env, origin, false, skillsOn)))).filter(
         (entry): entry is object => entry !== null,
       );
       return responses.length ? json(responses) : new Response(null, { status: 202, headers: JSON_HEADERS });
@@ -339,7 +353,7 @@ export default {
         return json(body, status, versionHeader);
       }
     }
-    const response = await handleRpc(rpc, env, origin, modern);
+    const response = await handleRpc(rpc, env, origin, modern, skillsOn);
     if (!response) return new Response(null, { status: 202, headers: { ...JSON_HEADERS, ...versionHeader } });
     const notFound = modern && 'error' in response && (response.error as { code?: number }).code === -32601;
     return json(response, notFound ? 404 : 200, versionHeader);

@@ -162,6 +162,16 @@ function validateTimedToken(value, prefix, secret, expected) {
   return claims;
 }
 
+// The MCP endpoint, query options (e.g. `?skills=0`) allowed; tokens are always minted for the bare URL.
+function isMcpResource(resource, origin) {
+  try {
+    const url = new URL(resource);
+    return url.origin === origin && url.pathname === '/mcp' && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
 function tokenResponse(secret, clientId, resourceUrl) {
   const common = { sub: 'owner', aud: resourceUrl, scope: OAUTH_SCOPE, client_id: clientId };
   return oauthJson({
@@ -256,7 +266,7 @@ export function createManufactOAuthGateway({ secret }) {
     if (!clientId || !redirectUri || !challenge) return { error: 'invalid_request' };
     if (challengeMethod !== 'S256') return { error: 'invalid_request' };
     if (!validateScope(params.get('scope'))) return { error: 'invalid_scope' };
-    if (resource !== `${origin}/mcp`) return { error: 'invalid_target' };
+    if (!isMcpResource(resource, origin)) return { error: 'invalid_target' };
     const client = verifiedValue(clientId, 'claudiusz_client', configuredSecret);
     if (!client || !Array.isArray(client.redirect_uris) || !client.redirect_uris.includes(redirectUri)) {
       return { error: 'invalid_client' };
@@ -341,7 +351,7 @@ export function createManufactOAuthGateway({ secret }) {
       if (
         pending.clientId !== clientId ||
         pending.redirectUri !== redirectUri ||
-        pending.resource !== resource ||
+        !isMcpResource(resource, origin) ||
         verifier.length < 43 ||
         verifier.length > 128 ||
         !safeEqual(pkceChallenge(verifier), pending.challenge)

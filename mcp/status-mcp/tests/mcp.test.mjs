@@ -11,8 +11,8 @@ const uri = "skill://trvny-service-health/SKILL.md";
 const modern = "2026-07-28";
 const env = { STATUS_MCP_TOKEN: token };
 const ctx = { waitUntil() { /* No cache writes in discovery tests. */ } };
-async function rpc(method, params = {}, { version = modern, auth = token, headers = {}, id = 1 } = {}) {
-  const request = new Request("https://status.example/mcp", {
+async function rpc(method, params = {}, { version = modern, auth = token, headers = {}, id = 1, query = "" } = {}) {
+  const request = new Request(`https://status.example/mcp${query}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -203,4 +203,20 @@ test("public discovery never reflects credentials or grants access to the sweep"
   assert.equal((await get("/mcp", "POST")).status, 401);
   assert.equal((await get("/mcp")).status, 405);
   assert.equal((await get("/sitemap.xml")).status, 404);
+});
+
+test("?skills=0 hides the Skills extension; resources, app and skill tool stay", async () => {
+  const query = "?skills=0";
+  const discover = (await rpc("server/discover", {}, { query })).body.result;
+  assert.ok(!("extensions" in discover.capabilities));
+  assert.deepEqual(discover.capabilities.resources, {});
+  const init = (await rpc("initialize", { protocolVersion: "2025-11-25" }, { version: "2025-11-25", query })).body.result;
+  assert.ok(!("extensions" in init.capabilities));
+  assert.equal((await rpc("skills/list", {}, { query })).body.error.code, -32601);
+  assert.equal((await rpc("skills/get", { uri }, { query })).body.error.code, -32601);
+  assert.ok((await rpc("resources/read", { uri }, { query })).body.result.contents.length);
+  const tools = (await rpc("tools/list", {}, { query })).body.result.tools.map(tool => tool.name);
+  assert.ok(tools.includes("status_skill"));
+  const on = (await rpc("server/discover", {}, { query: "?skills=1" })).body.result;
+  assert.deepEqual(on.capabilities.extensions, { "io.modelcontextprotocol/skills": {} });
 });

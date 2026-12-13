@@ -111,3 +111,34 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
   assert.equal(operatorCalls, 1);
   assert.equal(feedseekCalls, 1);
 });
+
+test('?skills=0 hides the Skills extension; resources and gremlin_skill stay', async () => {
+  const fetcher: typeof fetch = async (input) => {
+    const url = new Request(input).url;
+    if (url === 'https://api.github.com/user') return Response.json({ login: 'trvny', id: 120686325 });
+    if (url === 'https://api.github.com/user/installations?per_page=100') {
+      return Response.json({ total_count: 1, installations: [{ id: 1, app_id: 4524407 }] });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const invoke = async (): Promise<Response> => Response.json({ ok: true });
+  async function call(query: string, method: string, params: object = {}, version = '2026-07-28') {
+    const response = await handleGremlinMcp(new Request(`${ORIGIN}/mcp${query}`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer mock-gremlin-token', 'content-type': 'application/json', 'mcp-protocol-version': version },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }), { FEEDSEEK_SERVICE: { fetch: fetcher } } as never, invoke, fetcher);
+    assert.ok(response);
+    return await response.json() as { result?: { capabilities?: Record<string, unknown>; tools?: { name: string }[]; contents?: unknown[] }; error?: { code: number } };
+  }
+  for (const method of ['initialize', 'server/discover']) {
+    const caps = (await call('?skills=0', method)).result?.capabilities ?? {};
+    assert.ok(!('extensions' in caps), method);
+    assert.deepEqual(caps.resources, {});
+  }
+  assert.equal((await call('?skills=0', 'skills/list')).error?.code, -32601);
+  assert.equal((await call('?skills=off', 'skills/get', { uri: 'skill://gremlin/SKILL.md' }, '2025-11-25')).error?.code, -32601);
+  assert.ok((await call('?skills=0', 'resources/read', { uri: 'skill://gremlin/SKILL.md' })).result?.contents?.length);
+  assert.ok((await call('?skills=0', 'tools/list')).result?.tools?.some(tool => tool.name === 'gremlin_skill'));
+  assert.deepEqual((await call('?skills=yes', 'server/discover')).result?.capabilities?.extensions, { 'io.modelcontextprotocol/skills': {} });
+});

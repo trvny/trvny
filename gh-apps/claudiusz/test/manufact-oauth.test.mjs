@@ -23,14 +23,14 @@ function challenge(verifier) {
   return createHash('sha256').update(verifier).digest('base64url');
 }
 
-async function authorize(gateway, clientId, verifier) {
+async function authorize(gateway, clientId, verifier, resource = `${ORIGIN}/mcp`) {
   const url = new URL(`${ORIGIN}/oauth/authorize`);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', REDIRECT);
   url.searchParams.set('scope', 'mcp');
   url.searchParams.set('state', 'state-123');
-  url.searchParams.set('resource', `${ORIGIN}/mcp`);
+  url.searchParams.set('resource', resource);
   url.searchParams.set('code_challenge', challenge(verifier));
   url.searchParams.set('code_challenge_method', 'S256');
 
@@ -154,4 +154,22 @@ test('normalizes quoted or whitespace-padded configured access codes', async () 
   }));
   assert.ok(direct instanceof Request);
   assert.equal(direct.headers.get('authorization'), `Bearer ${SECRET}`);
+});
+
+test('accepts the MCP URL with query options as the OAuth resource', async () => {
+  const gateway = createManufactOAuthGateway({ secret: SECRET });
+  const { client_id: clientId } = await register(gateway);
+  const verifier = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~';
+  const resource = `${ORIGIN}/mcp?skills=0`;
+  const code = await authorize(gateway, clientId, verifier, resource);
+  const tokens = await gateway(new Request(`${ORIGIN}/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, redirect_uri: REDIRECT, code, code_verifier: verifier, resource }),
+  }));
+  assert.equal(tokens.status, 200);
+  const { access_token: token } = await tokens.json();
+  const forwarded = await gateway(new Request(resource, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: '{}' }));
+  assert.ok(forwarded instanceof Request);
+  assert.equal(new URL(forwarded.url).searchParams.get('skills'), '0');
 });

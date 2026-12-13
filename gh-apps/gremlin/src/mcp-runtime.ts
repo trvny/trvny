@@ -15,7 +15,7 @@ import {
 import { operatorSurface, operatorToolNames } from './operator-mcp-surface.ts';
 import { entries, files } from '../.cache/mcp-skills.ts';
 import { withMcpApp, readDashboard } from '../../core/mcp-app.ts';
-import { withMcpSkills } from '../../core/mcp-skills.ts';
+import { skillsForRequest, withMcpSkills } from '../../core/mcp-skills.ts';
 
 const APP = {
   name: 'gremlin_dashboard_open', uri: 'ui://gremlin/dashboard/v1', title: 'Gremlin repository cockpit',
@@ -98,5 +98,6 @@ export function handleGremlinMcp(
     selectedSpecialistSurface(env, fetcher, GREMLIN_SPECIALIST_TOOL_NAMES),
     INSTRUCTIONS,
   );
-  return handleMcp(request, githubGateway(request, env, fetcher), withMcpApp(withMcpSkills(surface, SKILL_TOOL, entries, files), APP));
+  const served = skillsForRequest(withMcpApp(withMcpSkills(surface, SKILL_TOOL, entries, files), APP), request.url);
+  return handleMcp(request, githubGateway(request, env, fetcher), served);
 }

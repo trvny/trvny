@@ -3,7 +3,7 @@
 import { SERVER_INFO, discovery } from "./discovery.ts";
 import { ICON_BYTES } from "./icon.ts";
 import { withMcpApp, readDashboard } from "../../../gh-apps/core/mcp-app.ts";
-import { withMcpSkills, InvalidToolArgumentsError } from "../../../gh-apps/core/mcp-skills.ts";
+import { withMcpSkills, InvalidToolArgumentsError, skillsCapabilities, skillsExtensionEnabled, skillsForRequest } from "../../../gh-apps/core/mcp-skills.ts";
 import { isObject, boundedJson, type JsonObject } from "../../../gh-apps/core/http-response.ts";
 import { entries, files } from "../.cache/skills.ts";
 import { LATEST, LEGACY, SUPPORTED, inspectRpc, validRpc, type RpcRequest } from "./rpc-protocol.ts";
@@ -401,8 +401,8 @@ const TOOLS = [
 const ok = (id: RpcRequest["id"], result: unknown) => ({ jsonrpc: "2.0" as const, id, result });
 const err = (id: RpcRequest["id"] | null, code: number, message: string, data?: object) => ({ jsonrpc: "2.0" as const, id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });
 
-function surface(env: Env) {
-  return withMcpApp(withMcpSkills({
+function surface(env: Env, url: string) {
+  return skillsForRequest(withMcpApp(withMcpSkills({
     serverInfo: SERVER_INFO, instructions: INSTRUCTIONS,
     tools: () => [...TOOLS],
     hasTool: name => name === "status",
@@ -413,7 +413,7 @@ function surface(env: Env) {
       const { text, structured } = await runStatus(env, args.project, args.deep, args.detail);
       return { content: [{ type: "text", text }], structuredContent: structured, isError: false };
     },
-  }, "status_skill", entries, files), APP);
+  }, "status_skill", entries, files), APP), url);
 }
 
 function complete(result: JsonObject, modern: boolean) {
@@ -426,15 +426,16 @@ async function handleRpc(req: unknown, env: Env, request: Request): Promise<{ bo
   const wrap = (body: object | null, status = 200) => ({ body, status, version: ctx.version });
   if (ctx.error) return wrap(err(req.id, ctx.error.code, ctx.error.message, ctx.error.data), 400);
   if (req.id === undefined) return wrap(null, 202);
-  const mcp = surface(env);
+  const mcp = surface(env, request.url);
+  const capabilities = skillsCapabilities(CAPABILITIES, skillsExtensionEnabled(request.url));
   const result = (value: JsonObject) => wrap(ok(req.id, complete(value, ctx.modern)));
   switch (req.method) {
     case "server/discover":
-      return result({ supportedVersions: [...SUPPORTED], capabilities: CAPABILITIES,
+      return result({ supportedVersions: [...SUPPORTED], capabilities,
         _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO }, instructions: INSTRUCTIONS,
         ttlMs: 300_000, cacheScope: "private" });
     case "initialize":
-      return result({ protocolVersion: ctx.version, capabilities: CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
+      return result({ protocolVersion: ctx.version, capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
     case "ping":
       return result({});
     case "tools/list":

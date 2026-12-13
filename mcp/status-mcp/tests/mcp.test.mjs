@@ -180,3 +180,23 @@ test("dashboard is authenticated, app-only and does not probe on launch", async 
   } finally { globalThis.fetch = originalFetch; }
   assert.equal((await rpc("tools/call", {name:app.name, arguments:{extra:true}})).body.error.code, -32602);
 });
+
+test("public discovery never reflects credentials or grants access to the sweep", async () => {
+  const get = (path, method = "GET") => entry.fetch(new Request("https://status.example" + path, { method }), env, ctx);
+  const catalog = await (await get("/.well-known/ai-catalog.json")).json();
+  const path = new URL(catalog.entries[0].url).pathname;
+  const response = await get(path + "?token=private");
+  assert.match(response.headers.get("content-type"), /^application\/mcp-server-card\+json/);
+  const card = await response.json();
+  assert.ok(!JSON.stringify(card).includes("private"));
+  assert.deepEqual(card, await (await get("/.well-known/mcp/server-card.json")).json());
+  assert.equal(card.remotes[0].headers[0].isSecret, true);
+  assert.deepEqual(card.remotes[0].supportedProtocolVersions, (await rpc("server/discover")).body.result.supportedVersions);
+  assert.equal((await get(new URL(card.icons[0].src).pathname)).headers.get("content-type"), "image/png");
+  const api = await (await get("/openapi.json")).json();
+  assert.deepEqual(api.paths["/mcp"].post.security, [{ bearerAuth: [] }]);
+  assert.equal((await get(path, "HEAD")).body, null);
+  assert.equal((await get("/mcp", "POST")).status, 401);
+  assert.equal((await get("/mcp")).status, 405);
+  assert.equal((await get("/sitemap.xml")).status, 404);
+});

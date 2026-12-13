@@ -79,7 +79,7 @@ jobs:
       - name: Test generator and feed
         run: npm test
 
-      - name: Require compatible deployed Reactor Worker
+      - name: Require compatible deployed Hub Worker
         shell: bash
         run: |
           set -euo pipefail
@@ -87,24 +87,23 @@ jobs:
             gh-apps/shitpost-reactor
             gh-apps/package.json
             gh-apps/package-lock.json
-            gh-apps/core/worker-deploy.mjs
-            gh-apps/core/deploy-lock.mjs
+            pages
             ':(exclude,glob)gh-apps/shitpost-reactor/**/*.md'
           )
           expected="$(git -C ../.. log -1 --first-parent --format=%H -- "${worker_paths[@]}")"
           for attempt in {1..10}; do
-            deployed="$(curl --fail --silent --show-error --max-time 8 https://shitpost-reactor.travny.workers.dev/version || true)"
+            deployed="$(curl --fail --silent --show-error --max-time 8 https://bartek.lol/shitpost/version || true)"
             # Docs-only Builds stamp a newer commit without changing Worker code.
             if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] \
               && git -C ../.. merge-base --is-ancestor "$expected" "$deployed" 2>/dev/null \
               && [[ "$(git -C ../.. log -1 --first-parent --format=%H "$deployed" -- "${worker_paths[@]}")" == "$expected" ]]; then
-              echo "Reactor Worker compatible: deployed=$deployed source=$expected"
+              echo "Hub Worker compatible: deployed=$deployed source=$expected"
               exit 0
             fi
-            echo "Reactor Worker not compatible with $expected (deployed=${deployed:-unavailable}, attempt $attempt/10)"
+            echo "Hub Worker not compatible with $expected (deployed=${deployed:-unavailable}, attempt $attempt/10)"
             sleep 15
           done
-          echo "Reactor Worker deployment is stale or incompatible; refusing publish" >&2
+          echo "Hub Worker deployment is stale or incompatible; refusing publish" >&2
           exit 1
 
       - name: Generate draft

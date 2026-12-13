@@ -13,11 +13,10 @@ Small scheduled shitpost generator and public feed. GitHub Actions is the only c
 ## Hub reader
 
 Canonical reader: <https://bartek.lol/shitpost/>.
-Hub's `REACTOR_SERVICE` binding serves Astro pages and the R2 archive.
+Hub Worker `bartek` serves Reactor Astro pages and the R2 archive directly.
 Old reader, article, guide and sitemap links redirect to the Hub.
 Existing feed endpoints serve stable entry IDs and Hub permalinks.
-Publishing and moderation use the Reactor Worker; community draft suggestions
-use the [proposal page](https://shitpost.bartek.lol/propose) or submission API.
+Publishing, moderation and [agent proposals](https://bartek.lol/shitpost/propose) use the Hub routes. The old Worker remains only until the cutover is verified.
 Scheduled Node scripts use JavaScript.
 
 ## Flow
@@ -41,8 +40,8 @@ Scheduled Node scripts use JavaScript.
   Public feed remains final-only. Job cap: 90 minutes.
 4. `kanarek-companion` forwards the call through its same-account Service Binding to private `kanarek-review`, which owns the shared provider inventory, shitpost task policy, credentials and cooldowns. Workers AI is currently excluded because its account allocation is reserved for Botek.
 5. The chosen draft and available editorial versions are saved in `latest.json` plus a readable winner-only `latest.md`. If generation fails from router rate limits, exhausted models, transport errors or unusable model output, the emergency text path chooses one of Polish, English, Simplified Chinese or Russian deterministically from the run seed. It samples Bacon Ipsum for a meat motif without using a model for translation; if Bacon Ipsum itself fails, local meat choices still yield a post. Authentication/configuration errors never trigger fallback.
-6. `publish.mjs` requests a short-lived GitHub Actions OIDC token and POSTs the draft to `https://shitpost-reactor.travny.workers.dev/api/publish`. No extra publishing secret is stored in GitHub.
-7. The `shitpost-reactor` Worker verifies the GitHub OIDC signature and pins claims to `trvny/trvny`, this exact workflow and `refs/heads/main`, then stores the entry in the `shitpost-reactor` R2 bucket.
+6. `publish.mjs` requests a short-lived GitHub Actions OIDC token and POSTs the draft to `https://bartek.lol/shitpost/api/publish`. No extra publishing secret is stored in GitHub.
+7. The `bartek` Worker verifies the GitHub OIDC signature and pins claims to `trvny/trvny`, this exact workflow and `refs/heads/main`, then stores the entry in the `shitpost-reactor` R2 bucket.
 8. The same Worker serves the public archive and feeds. Cloudflare has **no cron trigger** for this project.
 
 The workflow still needs only the existing repository secret `KANAREK_REVIEW_ROUTER_TOKEN` for generation. It does **not** get OpenRouter, OrcaRouter, AIHubMix, Groq, Hugging Face or other provider keys.
@@ -53,7 +52,7 @@ The workflow still needs only the existing repository secret `KANAREK_REVIEW_ROU
 - [RSS](https://bartek.lol/shitpost/rss.xml), [Atom](https://bartek.lol/shitpost/atom.xml), [JSON Feed](https://bartek.lol/shitpost/feed.json).
 - [Sitemap](https://bartek.lol/shitpost/sitemap.xml), [agent guide](https://bartek.lol/shitpost/llms.txt), [full guide](https://bartek.lol/shitpost/llms-full.txt).
 - Canonical posts: `/shitpost/posts/gh-<run_id>-<run_attempt>`.
-- `/version` on the Reactor Worker: deployed commit SHA.
+- `/shitpost/version` on the Hub Worker: deployed commit SHA.
 
 Publication identity: fixed GitHub OIDC audience in `urls.mjs`.
 Stored entry URLs remain RSS GUIDs, Atom entry IDs and JSON Feed item IDs.
@@ -76,7 +75,7 @@ Wrangler dry run. Deploy the generated config.
 `POST /api/publish`: pinned GitHub Actions OIDC identity on `main`.
 `POST /api/submissions`: bounded private queue. Approval and rejection require
 a manual owner-pinned workflow dispatch. Superseded drafts stay in private R2.
-New entries require a supported language. Legacy archive entries remain
+New entries require a supported language. New Hub publications use canonical URLs as IDs; stored historical IDs never change. Legacy archive entries remain
 readable. Same run and attempt: idempotent publication.
 
 

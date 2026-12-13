@@ -1,5 +1,5 @@
 import { requestOidcToken } from './publish.mjs';
-import { WORKER_ORIGIN } from './urls.mjs';
+import { READER_URL } from './urls.mjs';
 
 const actions = new Set(['list', 'show', 'approve', 'reject']);
 const action = process.env.SHITPOST_REVIEW_ACTION;
@@ -12,8 +12,8 @@ const token = await requestOidcToken({
   requestUrl: process.env.ACTIONS_ID_TOKEN_REQUEST_URL,
   requestToken: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
 });
-const url = action === 'list' ? WORKER_ORIGIN + '/api/submissions'
-  : WORKER_ORIGIN + '/api/submissions/' + encodeURIComponent(id)
+const url = action === 'list' ? READER_URL + '/api/submissions'
+  : READER_URL + '/api/submissions/' + encodeURIComponent(id)
     + (action === 'approve' || action === 'reject' ? '/' + action : '');
 const response = await fetch(url, {
   method: action === 'approve' || action === 'reject' ? 'POST' : 'GET',

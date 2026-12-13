@@ -4,6 +4,9 @@
   "compatibility_date": "2026-11-16",
   "workers_dev": true,
   "preview_urls": false,
+  "vars": {
+    "BLUESKY_HANDLE": "bartek.lol"
+  },
   "d1_databases": [
     {
       "binding": "DIGEST_DB",

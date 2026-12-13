@@ -12,7 +12,7 @@ const VIEWS = {
 
 function readReactor(context, view) {
   const { limit, compare } = VIEWS[view];
-  return readShitposts(serviceFetch(context, 'REACTOR_SERVICE'), limit, compare);
+  return readShitposts(serviceFetch(context, 'REACTOR_LOCAL'), limit, compare);
 }
 
 export async function reactorDataResponse(context) {

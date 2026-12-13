@@ -7,7 +7,7 @@ const CACHE_TTL = 300;
 const CACHED_AT = "x-travny-cached-at";
 const SOURCES = {
   WEATHER_SERVICE: WEATHER_STATE_URL,
-  REACTOR_SERVICE: SHITPOST_FEED_URL,
+  REACTOR_LOCAL: SHITPOST_FEED_URL,
 };
 
 export function serviceFetch(context, name, fetchImpl = fetch) {
@@ -41,6 +41,7 @@ export function serviceFetch(context, name, fetchImpl = fetch) {
     } catch (error) {
       if (init.signal?.aborted) throw error;
       console.warn("hub_service_binding_unavailable", name, error instanceof Error ? error.name : "unknown");
+      if (name === "REACTOR_LOCAL") throw error;
       return fetchImpl(url, init);
     }
 

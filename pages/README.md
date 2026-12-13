@@ -98,7 +98,7 @@ Home publications and weather share one server-side HTML rewrite;
 both sources load in parallel. TVPI stays a static link; no home status probe.
 No public route for internal data. Local readers retained for upstream fallback.
 Reactor: private `/__hub/reactor?view=home|latest|feed`; one shared normalizer,
-fixed limits and ordering, stable IDs. `REACTOR_SERVICE` on the Worker.
+fixed limits and ordering, stable IDs. In-process Reactor runtime, existing R2 bucket.
 Bound reads share one deadline with local fallback. Atom rendering stays
 beside static assets; no duplicate indexes or public-origin asset fetches.
 GET/HEAD only; existing JSON and cache headers preserved.
@@ -119,8 +119,7 @@ Deployment and rollback: see [Workers Static Assets migration](#workers-static-a
 
 ### Upstream service bindings
 
-Production Worker bindings: `WEATHER_SERVICE` → `weather`,
-`REACTOR_SERVICE` → `shitpost-reactor` (production environment).
+Production Worker bindings: `WEATHER_SERVICE` → `weather`. Reactor uses the existing `shitpost-reactor` R2 bucket directly.
 GET only to fixed public JSON endpoints; 5m named edge cache for successful
 bound responses. Missing/throwing bindings retain public HTTP reads and
 original cache options. No retry for upstream HTTP errors or aborted reads.
@@ -136,7 +135,7 @@ Bulk Redirect retired. `travny.pages.dev` no longer serves the hub.
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
 `npm run deploy:worker`.
-Watch `pages/**`; main only, Node 24, previews disabled.
+Watch `pages/**`; main only, Node 24, previews disabled. During Reactor cutover, the build also compiles its existing Astro workspace. Remove the standalone deployment after live parity and publisher migration (#1702).
 Wrangler, Pagefind and ESLint versions: `package.json` + `package-lock.json`.
 Do not deploy the base config directly; the generated config adds assets and
 the compiled Pages router.

@@ -194,7 +194,11 @@ test("public discovery never reflects credentials or grants access to the sweep"
   assert.deepEqual(card.remotes[0].supportedProtocolVersions, (await rpc("server/discover")).body.result.supportedVersions);
   assert.equal((await get(new URL(card.icons[0].src).pathname)).headers.get("content-type"), "image/png");
   const api = await (await get("/openapi.json")).json();
-  assert.deepEqual(api.paths["/mcp"].post.security, [{ bearerAuth: [] }]);
+  assert.ok(card.description.length <= 100);
+  const post = api.paths["/mcp"].post;
+  assert.deepEqual(post.security, [{ bearerAuth: [] }]);
+  assert.equal(post.requestBody.content["application/json"].schema.oneOf[1].maxItems, 16);
+  assert.equal(post.responses[200].content["application/json"].schema.oneOf[1].type, "array");
   assert.equal((await get(path, "HEAD")).body, null);
   assert.equal((await get("/mcp", "POST")).status, 401);
   assert.equal((await get("/mcp")).status, 405);

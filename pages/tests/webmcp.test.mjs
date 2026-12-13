@@ -16,9 +16,9 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
   runInNewContext(source, {
     fetch: async (url, options) => {
       if (url === "/tv/api/channels") return Response.json({
-        version: 1, playlistUrl: origin + "/tv/playlist.m3u",
+        version: 1, playlistUrl: "https://tvpi.bartek.lol/playlist.m3u",
         channels: [{ number: "101", slug: "tvp1", name: "TVP 1 HD",
-          streamUrl: origin + "/tv/tvp1.m3u8" }],
+          streamUrl: "https://tvpi.bartek.lol/tvp1.m3u8" }],
       });
       if (url === "/teksty/githubowa-kraina/atlas.json") return Response.json({
         regions: [{ id: "workshop", name: "Workshop", description: "Tools", url: "https://github.com/travnie/twojstar",
@@ -52,8 +52,8 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
     { name: "Full guide", url: origin + "/llms-full.txt" },
     { name: "API catalog", url: origin + "/.well-known/api-catalog" },
     { name: "ARD manifest", url: origin + "/.well-known/ard.json" },
-    { name: "TVPI catalog", url: origin + "/tv/api/channels" },
-    { name: "TVPI playlist", url: origin + "/tv/playlist.m3u" },
+    { name: "TVPI catalog", url: "https://tvpi.bartek.lol/api/channels" },
+    { name: "TVPI playlist", url: "https://tvpi.bartek.lol/playlist.m3u" },
     { name: "TRAVNY Radio guide", url: origin + "/radio/index.md" },
     { name: "TRAVNY Radio now playing", url: origin + "/api/radio-station?station=travny" },
     { name: "Publications", url: origin + "/teksty/feed.xml" },
@@ -80,13 +80,13 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
   assert.equal(tvList.annotations.readOnlyHint, true);
   const tvResult = await tvList.execute();
   assert.equal(tvResult.ok, true);
-  assert.equal(tvResult.channels[0].streamUrl, origin + "/tv/tvp1.m3u8");
+  assert.equal(tvResult.channels[0].streamUrl, "https://tvpi.bartek.lol/tvp1.m3u8");
   assert.equal((await tvList.execute({ slug: "tvp1" })).ok, false);
   const tvTool = tools.get("get_travny_tv_stream").tool;
   assert.equal(tvTool.annotations.readOnlyHint, true);
   const individual = await tvTool.execute({ slug: "tvp1" });
   assert.equal(individual.name, "TVP 1 HD");
-  assert.equal(individual.playlistUrl, origin + "/tv/tvp1.m3u");
+  assert.equal(individual.playlistUrl, "https://tvpi.bartek.lol/tvp1.m3u");
   assert.equal((await tvTool.execute({ slug: "missing" })).ok, false);
   assert.equal((await tvTool.execute({ slug: "../push" })).ok, false);
   const nowTool = tools.get("get_travny_radio_now").tool;
@@ -100,7 +100,7 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
   assert.equal(track.streamUrl, origin === "https://bartek.lol" ? "https://radio.bartek.lol/radio.mp3" : "https://travny-radio.taild44c6c.ts.net/radio.mp3");
   assert.equal(track.playerUrl, origin + "/#radio");
   assert.equal(track.infoUrl, origin + "/radio/");
-  assert.equal(tvResult.playlistUrl, origin + "/tv/playlist.m3u");
+  assert.equal(tvResult.playlistUrl, "https://tvpi.bartek.lol/playlist.m3u");
   assert.equal(radioCalls.length, 1);
   assert.equal(radioCalls[0].url, "/api/radio-station?station=travny");
   assert.equal(radioCalls[0].options.cache, "no-store");

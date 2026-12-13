@@ -42,9 +42,9 @@ test("TV alias redirects to the canonical TVPI endpoint", async () => {
   assert.equal(post.status, 405);
 });
 
-test("TV metadata uses TVPI catalog and rewrites stable URLs to hub", async () => {
+test("TV metadata uses TVPI catalog and keeps canonical TVPI URLs", async () => {
   const data = await tvCatalog(context("/tv/api/channels"));
-  assert.equal(data.channels[0].streamUrl, "https://bartek.lol/tv/tvp1.m3u8");
+  assert.equal(data.channels[0].streamUrl, "https://tvpi.bartek.lol/tvp1.m3u8");
   const response = await onRequest(context("/tv/api/channels"));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).channels[0], data.channels[0]);
@@ -52,12 +52,12 @@ test("TV metadata uses TVPI catalog and rewrites stable URLs to hub", async () =
   assert.equal(await head.text(), "");
 });
 
-test("Hub playlist uses home-domain links and no short-lived tokens", async () => {
+test("Hub playlist uses canonical TVPI links and no short-lived tokens", async () => {
   const res = await onRequest(context("/tv/playlist.m3u"));
   assert.equal(res.headers.get("content-type"), "application/x-mpegurl; charset=utf-8");
   const body = await res.text();
   assert.match(body, /#EXTM3U/);
-  assert.match(body, /https:\/\/bartek\.lol\/tv\/tvp1\.m3u8/);
+  assert.match(body, /https:\/\/tvpi\.bartek\.lol\/tvp1\.m3u8/);
   assert.ok(!body.includes("tvpi.travny.workers.dev"));
   assert.equal((await onRequest(context("/tv/tvp1.m3u"))).status, 200);
   assert.equal((await onRequest(context("/tv/missing.m3u"))).status, 404);
@@ -138,16 +138,16 @@ test("only TV endpoints reach the private Worker", async () => {
 });
 
 
-test("free hub URL publishes independent TV links", async () => {
+test("free hub uses the same canonical TVPI URLs", async () => {
   const origin = "https://bartek.travny.workers.dev";
   const ctx = context("/tv/api/channels");
   ctx.request = new Request(origin + "/tv/api/channels");
   const res = await onRequest(ctx);
   assert.equal(res.status, 200);
   const data = await res.json();
-  assert.equal(data.playlistUrl, origin + "/tv/playlist.m3u");
-  assert.equal(data.channels[0].streamUrl, origin + "/tv/tvp1.m3u8");
+  assert.equal(data.playlistUrl, "https://tvpi.bartek.lol/playlist.m3u");
+  assert.equal(data.channels[0].streamUrl, "https://tvpi.bartek.lol/tvp1.m3u8");
   ctx.request = new Request(origin + "/tv/playlist.m3u");
   const playlist = await onRequest(ctx);
-  assert.ok((await playlist.text()).includes(origin + "/tv/tvp1.m3u8"));
+  assert.ok((await playlist.text()).includes("https://tvpi.bartek.lol/tvp1.m3u8"));
 });

@@ -178,8 +178,8 @@
     <div class="sech"><span class="blk">M3U</span> PEŁNA PLAYLISTA</div>
     <div class="feedbox">
       <span class="tag pri">GŁÓWNA</span>
-      <span class="u"><span class="ar">&gt;&nbsp;</span><span id="tvPlaylistUrl">https://bartek.lol/tv/playlist.m3u</span></span>
-      <button class="keybtn red" data-copy="https://bartek.lol/tv/playlist.m3u">KOPIUJ M3U</button>
+      <span class="u"><span class="ar">&gt;&nbsp;</span><span id="tvPlaylistUrl">https://tvpi.bartek.lol/playlist.m3u</span></span>
+      <button class="keybtn red" data-copy="https://tvpi.bartek.lol/playlist.m3u">KOPIUJ M3U</button>
     </div>
     <div class="feedbox alt" style="margin-top:8px">
       <span class="tag">ZAPAS</span>
@@ -198,14 +198,14 @@
     <p class="players">ODTWARZACZE — <b>VLC</b> · <b>MPC-HC</b> · <b>Kodi</b> (PVR IPTV Simple) · <b>TiviMate</b> · <b>Televizo</b> · <b>GSE</b></p>
   </div>
   <div class="fastext">
-    <button class="ft red" data-copy="https://bartek.lol/tv/playlist.m3u">KOPIUJ M3U<small>pełna playlista</small></button>
+    <button class="ft red" data-copy="https://tvpi.bartek.lol/playlist.m3u">KOPIUJ M3U<small>pełna playlista</small></button>
     <a class="ft green" href="https://raw.githubusercontent.com/trvny/tvpi/main/streams/playlist.m3u">ZAPAS<small>mirror GitHub</small></a>
     <a class="ft yellow" href="#rows">KANAŁY<small>wybierz jeden</small></a>
     <a class="ft cyan" href="/">← HUB<small>powrót</small></a>
   </div>
   <footer>
     <span><a href="/">‹&nbsp;TRAVNY&nbsp;HUB</a> · TELEGAZETA <span class="pg">P101/109</span></span>
-    <span><a href="/tv/playlist.m3u">tvpi.travny.workers.dev</a></span>
+    <span><a href="https://tvpi.bartek.lol/playlist.m3u">tvpi.bartek.lol</a></span>
   </footer>
 </div></div>
 <script is:inline data-astro-rerun>
@@ -221,14 +221,7 @@ const pad = n => String(n).padStart(2,"0");
   setTimeout(tick, 1000);
 })();
 const freeHub = globalThis.location?.origin === "https://bartek.travny.workers.dev";
-const TV_BASE = (freeHub ? "https://bartek.travny.workers.dev" : "https://bartek.lol") + "/tv";
-if (freeHub) {
-  const playlist = TV_BASE + "/playlist.m3u";
-  document.getElementById("tvPlaylistUrl").textContent = playlist;
-  for (const button of document.querySelectorAll('[data-copy="https://bartek.lol/tv/playlist.m3u"]')) {
-    button.dataset.copy = playlist;
-  }
-}
+const TV_BASE = "https://tvpi.bartek.lol";
 const m3u8 = slug => TV_BASE + "/" + slug + ".m3u8";
 function escapeTv(value) {
   return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")

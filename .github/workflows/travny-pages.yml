@@ -5,6 +5,9 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "pages/**"
+      - "gh-apps/shitpost-reactor/**"
+      - "gh-apps/package.json"
+      - "gh-apps/package-lock.json"
       - ".github/scripts/indexnow*.cjs"
       - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
@@ -12,6 +15,9 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "pages/**"
+      - "gh-apps/shitpost-reactor/**"
+      - "gh-apps/package.json"
+      - "gh-apps/package-lock.json"
       - ".github/scripts/indexnow*.cjs"
       - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
@@ -91,7 +97,7 @@ jobs:
             echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
           else
             changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
-            if grep -q '^pages/' <<<"$changed"; then
+            if grep -Eq '^(pages/|gh-apps/(shitpost-reactor/|package(-lock)?\.json$))' <<<"$changed"; then
               echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
             else
               echo "worker_deploy_expected=false" >> "$GITHUB_OUTPUT"

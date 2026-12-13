@@ -135,7 +135,8 @@ Bulk Redirect retired. `travny.pages.dev` no longer serves the hub.
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
 `npm run deploy:worker`.
-Watch `pages/**`; main only, Node 24, previews disabled. During Reactor cutover, the build also compiles its existing Astro workspace. Remove the standalone deployment after live parity and publisher migration (#1702).
+Watch `pages/**`, `gh-apps/shitpost-reactor/**`, `gh-apps/package.json`, and
+`gh-apps/package-lock.json`; main only, Node 24, previews disabled. During Reactor cutover, the build also compiles its existing Astro workspace. Remove the standalone deployment after live parity and publisher migration (#1702).
 Wrangler, Pagefind and ESLint versions: `package.json` + `package-lock.json`.
 Do not deploy the base config directly; the generated config adds assets and
 the compiled Pages router.

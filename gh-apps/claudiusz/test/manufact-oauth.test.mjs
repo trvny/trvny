@@ -173,3 +173,17 @@ test('accepts the MCP URL with query options as the OAuth resource', async () =>
   assert.ok(forwarded instanceof Request);
   assert.equal(new URL(forwarded.url).searchParams.get('skills'), '0');
 });
+
+test('binds the token exchange to the authorize-time resource', async () => {
+  const gateway = createManufactOAuthGateway({ secret: SECRET });
+  const { client_id: clientId } = await register(gateway);
+  const verifier = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~';
+  const code = await authorize(gateway, clientId, verifier, `${ORIGIN}/mcp?skills=0`);
+  const response = await gateway(new Request(`${ORIGIN}/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, redirect_uri: REDIRECT, code, code_verifier: verifier, resource: `${ORIGIN}/mcp` }),
+  }));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, 'invalid_grant');
+});

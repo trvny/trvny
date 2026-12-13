@@ -363,7 +363,8 @@ async function token(request: Request, origin: string, secret: string): Promise<
       !pending ||
       pending.clientId !== clientId ||
       pending.redirectUri !== (values.get('redirect_uri') ?? '') ||
-      !isMcpResource(values.get('resource') ?? resourceUrl, origin) ||
+      // Bound to the authorize-time resource (validated there; query options allowed). Omitted = that one.
+      pending.resource !== (values.get('resource') ?? pending.resource) ||
       verifier.length < 43 ||
       verifier.length > 128 ||
       (await pkceChallenge(verifier)) !== pending.challenge

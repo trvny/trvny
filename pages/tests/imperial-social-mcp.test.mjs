@@ -21,9 +21,9 @@ test('MCP authenticates each author, rejects digest token and duplicate secrets'
   assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_DIGEST_TOKEN), env, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_MISTRAL_TOKEN: env.IBC_MUSE_TOKEN }, editorial)).status, 401);
   const agent = await rpc('tools/list', {});
-  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'preview_post', 'publish_post', 'read_skill']);
+  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'read_skill']);
   const owner = await rpc('tools/list', {}, env.IBC_OWNER_TOKEN);
-  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reconcile_post', 'read_skill']);
+  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'read_skill']);
 });
 
 test('native skills discovery and legacy fallback share exact SKILL.md', async () => {

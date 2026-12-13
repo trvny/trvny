@@ -6,6 +6,9 @@ import { AUTHORS, LANES, preparePost, DAILY_LIMIT, MIN_INTERVAL_MS } from './pol
 import { imageDigest, MAX_IMAGE_BYTES } from './media.mjs';
 import { eligibility, socialHistory, publishPost, reconcilePost } from './ledger.mjs';
 import { relayDigest } from './relay.mjs';
+import { reactorList, reactorGet, reactorPreview, reactorWrite } from './reactor-admin.mjs';
+import { MEME_TEMPLATES } from '../templates.mjs';
+import { OUTPUT_LANGUAGES } from '../languages.mjs';
 
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const VERSIONS = [MODERN_MCP_VERSION, ...LEGACY];
@@ -30,7 +33,33 @@ function tool(name, description, inputSchema, readOnlyHint) {
   return { name, title: name.replaceAll('_', ' '), description, inputSchema,
     annotations: { readOnlyHint, destructiveHint: false, idempotentHint: readOnlyHint, openWorldHint: !readOnlyHint } };
 }
-const READ = [tool('editorial_status', 'Publication limits and recent posts.', empty, true)];
+const contentSchema = { oneOf: [
+  { type: 'object', additionalProperties: false, required: ['kind', 'text'], properties: {
+    kind: { const: 'text' }, title: { type: 'string', maxLength: 120 }, text: { type: 'string', maxLength: 2400 } } },
+  { type: 'object', additionalProperties: false, required: ['kind', 'template', 'top_text', 'bottom_text'], properties: {
+    kind: { const: 'meme' }, title: { type: 'string', maxLength: 120 },
+    template: { type: 'string', enum: MEME_TEMPLATES.map(item => item.id) },
+    top_text: { type: 'string', maxLength: 220 }, bottom_text: { type: 'string', maxLength: 220 },
+    font: { enum: ['impact', 'notosans', 'kalam', 'titilliumweb'] }, color: { enum: ['white,black', 'yellow,black', 'black,white'] },
+    layout: { enum: ['default', 'top'] } } },
+] };
+const hubSchema = { type: 'object', additionalProperties: false, required: ['content', 'language'], properties: {
+  content: contentSchema, language: { type: 'string', enum: OUTPUT_LANGUAGES.map(item => item.code) },
+  id: { type: 'string' }, revision: { type: 'string' },
+} };
+const READ = [
+  tool('editorial_status', 'Publication status and limits.', empty, true),
+  tool('reactor_list', 'Browse published Hub posts.', { type: 'object', additionalProperties: false, properties: {
+    limit: { type: 'integer', minimum: 1, maximum: 20 }, cursor: { type: 'string' } } }, true),
+  tool('reactor_get', 'Read post and edit revision.', { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string' } } }, true),
+  tool('reactor_preview', 'Preview Hub post or edit.', hubSchema, true),
+  { ...tool('reactor_publish', 'Publish previewed Hub post.', { ...hubSchema,
+    required: [...hubSchema.required, 'preview_digest'], properties: { content: contentSchema, language: hubSchema.properties.language, preview_digest: { type: 'string' } } }, false),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
+  { ...tool('reactor_edit', 'Replace previewed Hub post revision.', { ...hubSchema,
+    required: [...hubSchema.required, 'id', 'revision', 'preview_digest'], properties: { ...hubSchema.properties, preview_digest: { type: 'string' } } }, false),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } },
+];
 const WRITE = [tool('preview_post', 'Validate and sign draft.', schema, true),
   tool('publish_post', 'Publish the previewed draft publicly.', { ...schema,
     required: [...schema.required, 'preview_digest'], properties: { ...schema.properties, preview_digest: { type: 'string' } } }, false)];
@@ -94,7 +123,15 @@ async function makeSurface(env, author, editorial, url, fetcher) {
           if (input !== undefined && (!isObject(input) || Object.keys(input).length)) throw new Error('invalid_arguments');
           return result({ author, enabled: env.BLUESKY_PUBLISH_ENABLED === 'true',
             maxPer24h: DAILY_LIMIT, minimumIntervalMs: MIN_INTERVAL_MS,
+            hubPublishEnabled: env.IBC_HUB_PUBLISH_ENABLED === 'true', hubEditEnabled: env.IBC_HUB_EDIT_ENABLED === 'true',
             recent: await socialHistory(env.FEED, author === 'owner') });
+        }
+        if (name === 'reactor_list') return result(await reactorList(env, author, input));
+        if (name === 'reactor_get') return result(await reactorGet(env, author, input));
+        if (name === 'reactor_preview') return result(await reactorPreview(env, author, input, editorial));
+        if (name === 'reactor_publish' || name === 'reactor_edit') {
+          if (!isObject(input) || (name === 'reactor_edit') !== (input.id !== undefined)) throw new Error('invalid_arguments');
+          return result(await reactorWrite(env, author, input, editorial));
         }
         if (name === 'reconcile_post' && author === 'owner') {
           if (!isObject(input) || Object.keys(input).length !== 1 || typeof input.rkey !== 'string' ||

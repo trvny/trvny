@@ -3,6 +3,7 @@ import backend from './index.js';
 import { ORIGIN } from '../functions/_shared/page-seo.js';
 import { REACTOR_HOME_PATH } from '../functions/_shared/shitpost.js';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
+import { isOAuthRoute, handleOAuth } from '../reactor/social/oauth.mjs';
 import editorialSkill from './dist/ibc-skill.mjs';
 import { scheduleSocialRelay } from '../reactor/social/relay.mjs';
 
@@ -22,6 +23,7 @@ export function createSite(reactorFetch = runReactor) {
   return {
     async fetch(request, env, ctx) {
       const url = new URL(request.url);
+      if (url.origin === ORIGIN && isOAuthRoute(url.pathname)) return handleOAuth(request, env);
       if (url.origin === ORIGIN && (url.pathname === ROOT + '/mcp' || url.pathname === ROOT + '/social/digest')) {
         return handleSocialRequest(request, env, editorialSkill);
       }

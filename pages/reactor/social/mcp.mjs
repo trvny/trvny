@@ -1,4 +1,5 @@
-import { bearerAuthorized } from '../../../gh-apps/core/auth.ts';
+import { machineIdentity } from './identity.mjs';
+import { oauthIdentity, oauthChallenge } from './oauth.mjs';
 import { boundedText, isObject } from '../../../gh-apps/core/http-response.ts';
 import { complete, discoverResult, isModernRequest, modernRequestError, withoutModernFields, MODERN_MCP_VERSION } from '../../../gh-apps/core/mcp-modern.ts';
 import { withMcpSkills, skillsForRequest, skillsCapabilities, skillsExtensionEnabled, InvalidToolArgumentsError } from '../../../gh-apps/core/mcp-skills.ts';
@@ -70,15 +71,6 @@ const WRITE = [tool('preview_post', 'Validate and sign draft.', schema, true),
 const OWNER = [tool('reconcile_post', 'Resolve uncertain publication against Bluesky.', {
   type: 'object', required: ['rkey'], properties: { rkey: { type: 'string' } }, additionalProperties: false,
 }, false)];
-
-function identify(request, env) {
-  const identities = [...AUTHORS, 'owner', 'digest'];
-  const matches = identities.filter(id => {
-    const token = env['IBC_' + id.toUpperCase() + '_TOKEN'];
-    return typeof token === 'string' && token.length >= 32 && bearerAuthorized(request, token);
-  });
-  return matches.length === 1 ? matches[0] : null;
-}
 
 function draftArgs(input, publishing = false) {
   if (!isObject(input) || Object.keys(input).some(key => !Object.hasOwn(schema.properties, key) && !(publishing && key === 'preview_digest'))) throw new Error('invalid_draft');
@@ -209,9 +201,9 @@ export async function handleSocialRequest(request, env, editorial, fetcher = fet
   const digest = url.pathname === '/shitpost/social/digest';
   if (url.origin !== 'https://bartek.lol' ||
       (request.headers.has('origin') && request.headers.get('origin') !== url.origin)) return json({ error: 'forbidden' }, 403);
+  const author = machineIdentity(request, env) ?? (digest ? null : await oauthIdentity(request, env));
+  if (!author || (digest ? author !== 'digest' : author === 'digest')) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': digest ? 'Bearer' : oauthChallenge(env) });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' });
-  const author = identify(request, env);
-  if (!author || (digest ? author !== 'digest' : author === 'digest')) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': 'Bearer' });
   if (!env.FEED) return json({ error: 'storage_unavailable' }, 503);
   if (!/^application\/json(?:\s*;|$)/iu.test(request.headers.get('Content-Type') || '')) return json({ error: 'unsupported_media_type' }, 415);
   if (Number(request.headers.get('Content-Length') || 0) > MAX_BODY) return json({ error: 'request_too_large' }, 413);

@@ -286,6 +286,7 @@ Doc Bench edits text and structured documents and performs PDF maintenance local
 ## Discovery files
 
 - ARD resource manifest: https://bartek.lol/.well-known/ard.json
+- [Hub OpenAPI](https://bartek.lol/openapi.json) covers radio metadata, badges, weather and TV.
 - RFC 9727 API catalog: https://bartek.lol/.well-known/api-catalog (generated from ARD; nested service catalogs stay authoritative).
 - Legacy AI Catalog alias: https://bartek.lol/.well-known/ai-catalog.json
 - Sitemap: https://bartek.lol/sitemap.xml

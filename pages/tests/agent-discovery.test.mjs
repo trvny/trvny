@@ -43,6 +43,7 @@ test("Pages Functions returns real discovery content types, CORS and HEAD", asyn
   for (const [path, mediaType] of [
     ["/.well-known/api-catalog", 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'],
     ["/.well-known/ard.json", "application/ard+json"],
+    ["/openapi.json", "application/json"],
     ["/przeglad/openapi.json", "application/json"],
     ["/przeglad/magazine.schema.json", "application/schema+json"],
     ["/przeglad/llms.txt", "text/plain"],
@@ -75,6 +76,7 @@ test("RFC 9727 catalog projects public ARD APIs and delegates service catalogs",
     "https://rss.bartek.lol/.well-known/api-catalog",
     "https://bartek.lol/shitpost/.well-known/api-catalog",
     "https://streambench.bartek.lol/.well-known/api-catalog",
+    ...["weather", "tvpi", "feeds", "kanarek", "status", "spacemolt"].map(host => "https://" + host + ".bartek.lol/.well-known/api-catalog"),
   ]);
   assert.equal(new Set(root.item.map(e => e.href)).size, root.item.length);
   assert.ok(root.item.some(e => e.href === "https://bartek.lol/api/przeglad/submissions"));
@@ -82,4 +84,22 @@ test("RFC 9727 catalog projects public ARD APIs and delegates service catalogs",
   assert.equal(linkset.find(e => e.anchor.endsWith("/api/przeglad/submissions"))["service-desc"][0].href, "https://bartek.lol/przeglad/openapi.json");
   assert.ok(staticHeaders().includes('  Link: </.well-known/api-catalog>; rel="api-catalog"'));
   assert.ok(pageShellHead("/", "home").includes('rel="api-catalog"'));
+});
+
+test("remote cards and API descriptions point at service owners", async () => {
+  const file = async name => JSON.parse(await readFile(new URL(name, import.meta.url), "utf8"));
+  const ard = await file("../site/.well-known/ard.json");
+  const hub = await file("../site/openapi.json");
+  const { linkset } = buildApiCatalog(ard, await file("../astro/public/przeglad/openapi.json"));
+  const cards = ard.entries.filter(e => e.type === "application/mcp-server-card+json");
+  assert.deepEqual(cards.map(e => new URL(e.url).hostname), ["rss.bartek.lol", "status.bartek.lol", "spacemolt.bartek.lol"]);
+  for (const service of linkset.slice(1)) {
+    const target = new URL(service.anchor);
+    const spec = new URL(service["service-desc"][0].href);
+    assert.equal(spec.origin, target.origin);
+    if (spec.href === "https://bartek.lol/openapi.json") assert.ok(hub.paths[target.pathname]?.get);
+  }
+  assert.equal(hub.openapi, "3.1.0");
+  assert.ok(hub.paths["/tv/api/status"].get);
+  assert.ok(Object.keys(hub.paths).every(path => !/admin|__hub|inbox/.test(path)));
 });

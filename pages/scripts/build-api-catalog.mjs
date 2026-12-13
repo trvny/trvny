@@ -19,10 +19,11 @@ export function buildApiCatalog(ard, digestSpec) {
         throw new Error("Missing public digest submission operation");
       }
       const href = digest ? origin + submissionPath : entry.url;
+      const spec = digest ? entry.url : new URL("/openapi.json", href).href;
       item.push({ href, title: entry.displayName });
       descriptions.push({
         anchor: href,
-        ...(digest ? { "service-desc": [{ href: entry.url, type: entry.type }] } : {}),
+        "service-desc": [{ href: spec, type: "application/json" }],
         "service-doc": [{ href: digest ? origin + "/przeglad/llms.txt" : guide, type: "text/plain" }],
       });
     }

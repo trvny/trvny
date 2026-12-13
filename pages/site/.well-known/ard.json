@@ -24,6 +24,28 @@
       ]
     },
     {
+      "identifier": "urn:air:bartek.lol:mcp:status",
+      "displayName": "TRAVNY Service Health",
+      "type": "application/mcp-server-card+json",
+      "url": "https://status.bartek.lol/mcp/server-card",
+      "description": "Bearer-protected, read-only service health and publication checks.",
+      "representativeQueries": [
+        "Which services are healthy?",
+        "Check publication freshness"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:mcp:spacemolt",
+      "displayName": "Gremlin-5 · SpaceMolt",
+      "type": "application/mcp-server-card+json",
+      "url": "https://spacemolt.bartek.lol/mcp/server-card",
+      "description": "Bearer-protected game gateway. Commands can change game state.",
+      "representativeQueries": [
+        "Read the current game state",
+        "Check whether the ship is docked"
+      ]
+    },
+    {
       "identifier": "urn:air:bartek.lol:catalog:feedseek",
       "displayName": "Feedseek Model Feed catalog",
       "type": "application/json",
@@ -285,6 +307,72 @@
       "representativeQueries": [
         "List TV channels",
         "Find channel identifiers"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:weather-api",
+      "displayName": "Weather API catalog",
+      "type": "application/linkset+json",
+      "url": "https://weather.bartek.lol/.well-known/api-catalog",
+      "description": "Service documentation and OpenAPI for Weather.",
+      "representativeQueries": [
+        "Find the Weather OpenAPI document",
+        "Which HTTP endpoints does Weather provide?"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:tvpi-api",
+      "displayName": "TVPI API catalog",
+      "type": "application/linkset+json",
+      "url": "https://tvpi.bartek.lol/.well-known/api-catalog",
+      "description": "Service documentation and OpenAPI for TVPI.",
+      "representativeQueries": [
+        "Find the TVPI OpenAPI document",
+        "Which HTTP endpoints does TVPI provide?"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:feeds-api",
+      "displayName": "Feedseek Reader proxy API catalog",
+      "type": "application/linkset+json",
+      "url": "https://feeds.bartek.lol/.well-known/api-catalog",
+      "description": "Service documentation and OpenAPI for Feedseek Reader proxy.",
+      "representativeQueries": [
+        "Find the Feedseek Reader proxy OpenAPI document",
+        "Which HTTP endpoints does Feedseek Reader proxy provide?"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:kanarek-api",
+      "displayName": "Kanarek API catalog",
+      "type": "application/linkset+json",
+      "url": "https://kanarek.bartek.lol/.well-known/api-catalog",
+      "description": "Service documentation and OpenAPI for Kanarek.",
+      "representativeQueries": [
+        "Find the Kanarek OpenAPI document",
+        "Which HTTP endpoints does Kanarek provide?"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:status-api",
+      "displayName": "TRAVNY Service Health API catalog",
+      "type": "application/linkset+json",
+      "url": "https://status.bartek.lol/.well-known/api-catalog",
+      "description": "Service documentation and OpenAPI for TRAVNY Service Health.",
+      "representativeQueries": [
+        "Find the TRAVNY Service Health OpenAPI document",
+        "Which HTTP endpoints does TRAVNY Service Health provide?"
+      ]
+    },
+    {
+      "identifier": "urn:air:bartek.lol:catalog:spacemolt-api",
+      "displayName": "Gremlin-5 gateway API catalog",
+      "type": "application/linkset+json",
+      "url": "https://spacemolt.bartek.lol/.well-known/api-catalog",
+      "description": "Service documentation and OpenAPI for Gremlin-5 gateway.",
+      "representativeQueries": [
+        "Find the Gremlin-5 gateway OpenAPI document",
+        "Which HTTP endpoints does Gremlin-5 gateway provide?"
       ]
     }
   ]

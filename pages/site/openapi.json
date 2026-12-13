@@ -1,0 +1,149 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TRAVNY Hub",
+    "version": "1.0.0",
+    "description": "Public radio metadata, badges, weather and television listings. Follow the API catalog for submissions and independent services."
+  },
+  "servers": [{ "url": "https://bartek.lol" }],
+  "externalDocs": { "url": "https://bartek.lol/.well-known/api-catalog" },
+  "paths": {
+    "/api/radio-station": {
+      "get": {
+        "operationId": "getRadioStation",
+        "summary": "Get current track or programme metadata",
+        "parameters": [
+          { "in": "query", "name": "station", "required": true, "schema": { "type": "string", "enum": ["travny", "trojka", "czworka", "bbc1"] } }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Track" },
+          "400": { "description": "Missing or unknown station" },
+          "502": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/radio-now": {
+      "get": {
+        "operationId": "getRadioParadise",
+        "summary": "Get the current Radio Paradise track",
+        "responses": {
+          "200": { "$ref": "#/components/responses/Track" },
+          "502": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/badge/index.json": {
+      "get": {
+        "operationId": "listBadges",
+        "summary": "List badges, SVG paths and colour names",
+        "responses": {
+          "200": {
+            "description": "Public badge catalogue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "badges": { "type": "array", "items": { "type": "object", "properties": { "path": { "type": "string" }, "label": { "type": "string" } } } },
+                    "palette": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/badge/{slug}.svg": {
+      "get": {
+        "operationId": "getBadge",
+        "summary": "Render a single-segment badge from the catalogue",
+        "parameters": [
+          { "in": "path", "name": "slug", "required": true, "schema": { "type": "string" } },
+          { "in": "query", "name": "label", "schema": { "type": "string" } },
+          { "in": "query", "name": "value", "schema": { "type": "string" } },
+          { "in": "query", "name": "color", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Badge", "content": { "image/svg+xml": { "schema": { "type": "string" } } } },
+          "404": { "description": "Unknown badge" }
+        }
+      }
+    },
+    "/weather": {
+      "get": {
+        "operationId": "getLocalWeather",
+        "summary": "Read the local weather snapshot",
+        "externalDocs": { "url": "https://weather.bartek.lol/openapi.json" },
+        "responses": {
+          "200": { "description": "Weather state", "content": { "application/json": { "schema": { "type": "object" } } } },
+          "502": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/tv/api/channels": {
+      "get": {
+        "operationId": "listTvChannels",
+        "summary": "List channel slugs, logos and playback URLs",
+        "responses": { "200": { "$ref": "#/components/responses/Channels" }, "503": { "$ref": "#/components/responses/Unavailable" } }
+      }
+    },
+    "/tv/api/status": {
+      "get": {
+        "operationId": "getTvStatus",
+        "summary": "Check manifest freshness without testing playback",
+        "responses": { "200": { "$ref": "#/components/responses/Channels" }, "503": { "$ref": "#/components/responses/Unavailable" } }
+      }
+    },
+    "/tv/playlist.m3u": {
+      "get": {
+        "operationId": "getTvPlaylist",
+        "summary": "Download the channel playlist",
+        "responses": { "200": { "$ref": "#/components/responses/Playlist" }, "503": { "$ref": "#/components/responses/Unavailable" } }
+      }
+    },
+    "/tv/{slug}.m3u": {
+      "get": {
+        "operationId": "getChannelPlaylist",
+        "summary": "Download one channel as M3U",
+        "parameters": [{ "$ref": "#/components/parameters/Channel" }],
+        "responses": { "200": { "$ref": "#/components/responses/Playlist" }, "404": { "description": "Unknown channel" }, "503": { "$ref": "#/components/responses/Unavailable" } }
+      }
+    },
+    "/tv/{slug}.m3u8": {
+      "get": {
+        "operationId": "getChannelStream",
+        "summary": "Redirect to the TVPI channel endpoint",
+        "parameters": [{ "$ref": "#/components/parameters/Channel" }],
+        "responses": { "302": { "description": "TVPI channel", "headers": { "Location": { "schema": { "type": "string", "format": "uri" } } } } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Channel": { "name": "slug", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-z0-9-]{1,32}$" } }
+    },
+    "responses": {
+      "Unavailable": { "description": "Upstream unavailable" },
+      "Playlist": { "description": "M3U playlist", "content": { "application/x-mpegurl": { "schema": { "type": "string" } } } },
+      "Channels": {
+        "description": "Channel catalogue or per-channel manifest state",
+        "content": { "application/json": { "schema": { "type": "object", "required": ["channels"], "properties": { "channels": { "type": "array", "items": { "type": "object" } } } } } }
+      },
+      "Track": {
+        "description": "Available track, programme or station fields",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string" }, "artist": { "type": "string" }, "album": { "type": "string" },
+                "cover": { "type": "string" }, "kind": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

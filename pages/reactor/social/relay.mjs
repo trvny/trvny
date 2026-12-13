@@ -60,7 +60,8 @@ export async function relayPublishedReceipt(kind, response, env, fetcher = fetch
     if (receipt.status === 'published') await relayDigest(env, receipt.date, fetcher);
     return;
   }
-  // Existing signed Reactor clock: retry the newest published digest first.
+  // Selective cross-post: digest first; skip this Reactor entry if the slot is used.
+  // No backlog of stale satire; global minimum interval still applies.
   if (enabled(env, 'BLUESKY_DIGEST_RELAY_ENABLED')) {
     try {
       await relayDigest(env, undefined, fetcher);

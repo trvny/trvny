@@ -42,3 +42,12 @@ test('published sitemap pages have canonical metadata, icons and shared local fo
     assert.doesNotMatch(head, /fonts\.(?:googleapis|gstatic)\.com/, path);
   }
 });
+
+test('Hub footer offers canonical Google Favorites without external script', async () => {
+  const html = await readFile(new URL('index.html', site), 'utf8');
+  const link = '<a class="google-favorites" href="https://www.google.com/preferences/favorites?q=bartek.lol"';
+  assert.ok(html.includes(link));
+  assert.equal(html.split(link).length, 2);
+  assert.match(html, /<footer>[\s\S]*Add to favorites on Google[\s\S]*<\/footer>/);
+  assert.doesNotMatch(html, /news\.google\.com\/swg\//);
+});

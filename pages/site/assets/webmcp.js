@@ -103,8 +103,8 @@
         { name: "Full guide", url: base + "/llms-full.txt" },
         { name: "API catalog", url: base + "/.well-known/api-catalog" },
         { name: "ARD manifest", url: base + "/.well-known/ard.json" },
-        { name: "TVPI catalog", url: base + "/tv/api/channels" },
-        { name: "TVPI playlist", url: base + "/tv/playlist.m3u" },
+        { name: "TVPI catalog", url: "https://tvpi.bartek.lol/api/channels" },
+        { name: "TVPI playlist", url: "https://tvpi.bartek.lol/playlist.m3u" },
         { name: "TRAVNY Radio guide", url: base + "/radio/index.md" },
         { name: "TRAVNY Radio now playing", url: base + "/api/radio-station?station=travny" },
         { name: "Publications", url: base + "/teksty/feed.xml" },
@@ -172,15 +172,15 @@
         number: String(ch.number).slice(0, 3),
         slug: ch.slug,
         name: typeof ch.name === "string" ? ch.name.slice(0, 100) : ch.slug,
-        streamUrl: hubOrigin + "/tv/" + ch.slug + ".m3u8",
+        streamUrl: "https://tvpi.bartek.lol/" + ch.slug + ".m3u8",
       }));
-    return { channels, playlistUrl: hubOrigin + "/tv/playlist.m3u" };
+    return { channels, playlistUrl: "https://tvpi.bartek.lol/playlist.m3u" };
   }
 
   const tvList = {
     name: "get_travny_tv_channels",
     title: "List TRAVNY TV channels",
-    description: "Read the public TVPI channel catalog and stable serving-hub stream links.",
+    description: "Read the public TVPI channel catalog and canonical TVPI stream links.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     async execute(input = {}) {
@@ -215,7 +215,7 @@
         const { channels } = await tvRead();
         const channel = channels.find(ch => ch.slug === input.slug);
         return channel
-          ? { ok: true, ...channel, playlistUrl: hubOrigin + '/tv/' + channel.slug + '.m3u' }
+          ? { ok: true, ...channel, playlistUrl: 'https://tvpi.bartek.lol/' + channel.slug + '.m3u' }
           : { ok: false, error: "Unknown channel." };
       } catch {
         return { ok: false, error: "TVPI metadata temporarily unavailable." };

@@ -86,7 +86,7 @@
       "identifier": "urn:air:bartek.lol:playlist:tvpi",
       "displayName": "TVPI public playlist",
       "type": "application/x-mpegurl",
-      "url": "https://bartek.lol/tv/playlist.m3u",
+      "url": "https://tvpi.bartek.lol/playlist.m3u",
       "description": "Public M3U playlist of channel endpoints; actual stream availability is resolved per channel.",
       "capabilities": [
         "tv-channel-discovery",
@@ -277,7 +277,7 @@
       "identifier": "urn:air:bartek.lol:api:tv-channels",
       "displayName": "TVPI channels",
       "type": "application/json",
-      "url": "https://bartek.lol/tv/api/channels",
+      "url": "https://tvpi.bartek.lol/api/channels",
       "description": "Read-only channel directory; does not guarantee playback.",
       "capabilities": [
         "tv-channel-discovery"

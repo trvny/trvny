@@ -5,20 +5,18 @@
 ## Public endpoints
 
 - [TV page](https://bartek.lol/tv/)
-- [All channels in M3U](https://bartek.lol/tv/playlist.m3u)
-- [Channel catalog JSON](https://bartek.lol/tv/api/channels)
-- [Pushed-manifest freshness JSON](https://bartek.lol/tv/api/status)
-- Individual HLS entry: `https://bartek.lol/tv/<slug>.m3u8`, e.g. [TVP 1](https://bartek.lol/tv/tvp1.m3u8)
-- Individual M3U: `https://bartek.lol/tv/<slug>.m3u`
-- [Direct TVPI Worker fallback](https://tvpi.travny.workers.dev/playlist.m3u)
+- [All channels in M3U](https://tvpi.bartek.lol/playlist.m3u)
+- [Channel catalog JSON](https://tvpi.bartek.lol/api/channels)
+- [Pushed-manifest freshness JSON](https://tvpi.bartek.lol/api/status)
+- Individual HLS entry: `https://tvpi.bartek.lol/<slug>.m3u8`, e.g. [TVP 1](https://tvpi.bartek.lol/tvp1.m3u8)
+- Individual M3U: `https://tvpi.bartek.lol/<slug>.m3u`
 - [Raw GitHub fallback](https://raw.githubusercontent.com/trvny/tvpi/main/streams/playlist.m3u)
 
 ## Semantics
 
 The canonical channel catalog belongs to [TVPI](https://github.com/trvny/tvpi).
-The hub rewrites the catalog's public URLs to `bartek.lol/tv` and generates
-M3U playlists from that catalog. Channel `.m3u8` aliases redirect to the stable
-TVPI Worker endpoint; HLS manifests and video segments do not pass through the hub.
+The Hub validates channel metadata; all advertised playlists and streams use
+`tvpi.bartek.lol` directly. HLS manifests and video segments do not pass through the Hub.
 
 `/tv/api/status` reports freshness of recently pushed R2 HLS manifests, **not**
 verified playback or live stream availability. A missing/stale R2 manifest does not

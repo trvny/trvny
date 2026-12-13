@@ -1,5 +1,5 @@
 import { getDigestPosts, latestFirst, publicationPath } from "./digests.js";
-import { REACTOR_HOME_PATH } from "./shitpost.js";
+import { REACTOR_HOME_PATH, renderAuthorBadge } from "./shitpost.js";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
 import { publicationLang } from "./publication-lang.js";
 
@@ -41,7 +41,7 @@ function renderShitpostTextCard(post) {
   const meta = post.date ? escapeHtml(post.date) : "";
   const caption = escapeHtml(post.excerpt).replaceAll("\n", "<br>");
   return `<article class="textitem textdigest">
-    <div class="textmeta"><a class="textdigestcategory" href="${REACTOR_HOME_PATH}">Reactor</a>${meta}</div>
+    <div class="textmeta"><a class="textdigestcategory" href="${REACTOR_HOME_PATH}">Reactor</a>${renderAuthorBadge(post.ibcAuthor)}${meta}</div>
     <h3 lang="${publicationLang(post.titleLang ?? post.lang)}"><a class="texttitlelink" href="${escapeHtml(post.path)}">${escapeHtml(post.title)}</a></h3>
     ${post.excerpt ? `<p lang="${publicationLang(post.lang)}">${caption}</p>` : ""}
     <div class="texttags">${tags}</div>

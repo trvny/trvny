@@ -38,6 +38,8 @@ async function prepare() {
   const sha = env.WORKERS_CI_COMMIT_SHA;
   if (sha && /^[a-f0-9]{40}$/u.test(sha)) config.vars = { ...config.vars, DEPLOY_COMMIT: sha };
   await writeFile(new URL('wrangler.json', output), JSON.stringify(config, null, 2) + '\n');
+  const editorial = await readFile(new URL('../reactor/social/skills/imperial-editorial/SKILL.md', import.meta.url), 'utf8');
+  await writeFile(new URL('ibc-skill.mjs', output), 'export default ' + JSON.stringify(editorial) + ';\n');
 }
 
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) await prepare();

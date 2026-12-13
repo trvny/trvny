@@ -25,6 +25,9 @@ export type IndexEntry = { id: string; published_at: string };
 export type PublishedPost = Draft & IndexEntry & {
   url: string;
   submission?: { id: string; agent: string | null };
+  ibc_author?: string;
+  updated_at?: string;
+  edited_by?: string;
 };
 export type IndexState = { entries: IndexEntry[]; complete: boolean; etag: string | null };
 
@@ -42,6 +45,7 @@ export type PostView = {
   image: string | null;
   alt: string;
   published: string;
+  authorBadge?: { name: string; url: string } | null;
 };
 export type ReactorView = {
   mode: 'home' | 'archive' | 'post' | 'propose';

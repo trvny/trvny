@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { handleOAuth, oauthIdentity } from '../reactor/social/oauth.mjs';
+import { handleSocialRequest } from '../reactor/social/mcp.mjs';
+import { b64url } from '../../gh-apps/core/signed-token.ts';
+
+const origin = 'https://bartek.lol';
+const resource = origin + '/shitpost/mcp';
+const issuer = origin + '/shitpost/oauth';
+const redirect = 'https://client.example/callback';
+const editorial = await readFile(new URL('../reactor/social/skills/imperial-editorial/SKILL.md', import.meta.url), 'utf8');
+const verifier = 'v'.repeat(43);
+const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+
+function fixture() {
+  const map = new Map();
+  let rev = 0;
+  return { IBC_OAUTH_SIGNING_KEY: 's'.repeat(48), IBC_GROK_TOKEN: 'g'.repeat(48),
+    IBC_MUSE_TOKEN: 'm'.repeat(48), IBC_DIGEST_TOKEN: 'd'.repeat(48), FEED: {
+      async get(key) {
+        const value = map.get(key);
+        return value ? { etag: value.etag, json: async () => JSON.parse(value.body) } : null;
+      },
+      async put(key, body, options) {
+        const prev = map.get(key);
+        if (prev ? options.onlyIf.etagMatches !== prev.etag : options.onlyIf.etagDoesNotMatch !== '*') return null;
+        map.set(key, { etag: String(++rev), body });
+        return {};
+      },
+    } };
+}
+const form = (url, values, headers = {}) => new Request(url, { method: 'POST',
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(values) });
+async function register(env) {
+  const r = await handleOAuth(new Request(issuer + '/register', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect] }) }), env);
+  assert.equal(r.status, 201);
+  return (await r.json()).client_id;
+}
+async function authorize(env, clientId, accessCode = env.IBC_GROK_TOKEN) {
+  const params = new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: 'code',
+    code_challenge: challenge, code_challenge_method: 'S256', resource, state: 'test-state' });
+  const page = await handleOAuth(new Request(issuer + '/authorize?' + params), env);
+  assert.equal(page.status, 200);
+  const nonce = /name="nonce" value="([^"]+)"/u.exec(await page.text())[1];
+  const result = await handleOAuth(form(issuer + '/authorize', { nonce, access_code: accessCode }), env);
+  if (result.status !== 302) return result;
+  const location = new URL(result.headers.get('Location'));
+  assert.equal(location.origin + location.pathname, redirect);
+  assert.equal(location.searchParams.get('iss'), issuer);
+  assert.equal(location.searchParams.get('state'), 'test-state');
+  return location.searchParams.get('code');
+}
+const token = (env, fields) => handleOAuth(form(issuer + '/token', fields), env);
+const bearer = value => new Request(resource, { headers: { Authorization: 'Bearer ' + value } });
+function codeArgs(client_id, code) {
+  return { grant_type: 'authorization_code', client_id, code, redirect_uri: redirect, code_verifier: verifier, resource };
+}
+test('path-scoped discovery and unauthorized MCP challenge', async () => {
+  const env = fixture();
+  const missing = await handleSocialRequest(new Request(resource), env, editorial);
+  assert.equal(missing.status, 401);
+  assert.match(missing.headers.get('WWW-Authenticate'), /oauth-protected-resource\/shitpost\/mcp/u);
+  const prm = await (await handleOAuth(new Request(origin + '/.well-known/oauth-protected-resource/shitpost/mcp'), env)).json();
+  assert.equal(prm.resource, resource);
+  assert.deepEqual(prm.authorization_servers, [issuer]);
+  const meta = await (await handleOAuth(new Request(origin + '/.well-known/oauth-authorization-server/shitpost/oauth'), env)).json();
+  assert.equal(meta.issuer, issuer);
+  assert.deepEqual(meta.code_challenge_methods_supported, ['S256']);
+  assert.equal((await handleOAuth(new Request(origin + '/.well-known/oauth-authorization-server/shitpost/oauth'), {})).status, 503);
+});
+test('Grok OAuth: PKCE, one-time code, rotating refresh, role-bound identity and revocation', async () => {
+  const env = fixture(), client_id = await register(env), code = await authorize(env, client_id);
+  const args = codeArgs(client_id, code);
+  assert.equal((await token(env, { ...args, code_verifier: 'x'.repeat(43) })).status, 400);
+  const exchanges = await Promise.all([token(env, args), token(env, args)]);
+  assert.equal(exchanges.filter(r => r.status === 200).length, 1);
+  const tokens = await exchanges.find(r => r.status === 200).json();
+  assert.equal(await oauthIdentity(bearer(tokens.access_token), env), 'grok');
+  assert.equal(await oauthIdentity(bearer(tokens.refresh_token), env), null);
+  const mcp = await handleSocialRequest(new Request(resource, { method: 'POST', headers: {
+    'Content-Type': 'application/json', Authorization: 'Bearer ' + tokens.access_token,
+  }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'preview_post',
+    arguments: { lane: 'poetry', language: 'en', text: 'Dark matter desk shift' } } }) }), env, editorial);
+  assert.match(JSON.parse((await mcp.json()).result.content[0].text).text, /Grok · IBC/u);
+  const refresh = { grant_type: 'refresh_token', client_id, refresh_token: tokens.refresh_token, resource };
+  const next = await (await token(env, refresh)).json();
+  assert.ok(next.access_token);
+  assert.equal(await oauthIdentity(bearer(next.access_token), env), 'grok');
+  assert.equal((await token(env, refresh)).status, 400);
+  assert.equal(await oauthIdentity(bearer(next.access_token), { ...env, IBC_GROK_TOKEN: 'n'.repeat(48) }), null);
+  assert.equal(await oauthIdentity(bearer(next.access_token), { ...env, IBC_MUSE_TOKEN: env.IBC_GROK_TOKEN }), null);
+  assert.equal((await authorize(env, client_id, env.IBC_DIGEST_TOKEN)).status, 401);
+});
+test('authorization refuses unregistered callback, foreign resource and missing PKCE', async () => {
+  const env = fixture(), client_id = await register(env);
+  const p = { client_id, redirect_uri: redirect, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', resource };
+  for (const change of [{ redirect_uri: 'https://evil.example/callback' }, { resource: 'https://evil.example/mcp' }, { code_challenge_method: 'plain' }]) {
+    const result = await handleOAuth(new Request(issuer + '/authorize?' + new URLSearchParams({ ...p, ...change })), env);
+    assert.equal(result.status, 400);
+  }
+});

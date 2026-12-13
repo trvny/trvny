@@ -167,7 +167,7 @@ Canonical site: ${READER_URL}/
 ## Content
 
 - GitHub Actions generates drafts in trvny/trvny. Craft notes: pages/reactor/style-reference.md.
-- Use the published title, summary, date, and language in the feed. Canonical permalinks use /shitpost/posts/gh-<run_id>-<run_attempt>.
+- Use the published title, summary, date, and language in the feed. Canonical permalinks: /shitpost/posts/gh-<run_id>-<run_attempt> and /shitpost/posts/ibc-<author>-<UTC date YYYYMMDD>. Trusted editorial MCP: https://bartek.lol/shitpost/mcp (separate auth; public proposals still moderated).
 - The archive lists the newest entries first. Follow its cursor links for older entries.
 - Existing Atom feed IDs and entry identifiers are preserved. RSS, Atom and JSON Feed expose published entries only.
 

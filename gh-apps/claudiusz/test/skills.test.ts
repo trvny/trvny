@@ -106,3 +106,35 @@ test('tool list stays lean', async () => {
   for (const tool of tools) assert.ok(tool.description.length <= 120, tool.name);
   assert.ok(JSON.stringify(tools).length < 4200);
 });
+
+async function rpcAt<T = Record<string, unknown>>(query: string, method: string, params?: unknown): Promise<Rpc<T>> {
+  const request = new Request(`https://claudiusz-mcp.test/mcp${query}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params === undefined ? {} : { params }) }),
+  });
+  const response = await worker.fetch(request, env);
+  return { status: response.status, body: (await response.json()) as Rpc<T>['body'] };
+}
+
+test('?skills=0 hides the Skills extension but keeps resources and the skill tool', async () => {
+  for (const query of ['?skills=0', '?skills=false', '?skills=OFF']) {
+    const init = (await rpcAt<{ capabilities: Record<string, unknown> }>(query, 'initialize', { protocolVersion: '2025-11-25' })).body;
+    assert.ok(!('extensions' in init.result.capabilities), query);
+    assert.deepEqual(init.result.capabilities.resources, {});
+    assert.equal((await rpcAt(query, 'skills/list', {})).body.error.code, -32601);
+    assert.equal((await rpcAt(query, 'skills/get', { uri: URI })).body.error.code, -32601);
+    const read = (await rpcAt<{ contents: Text[] }>(query, 'resources/read', { uri: URI })).body.result;
+    assert.match(read.contents[0].text, /name: claudiusz/);
+    const tools = (await rpcAt<{ tools: Tool[] }>(query, 'tools/list')).body.result.tools;
+    assert.ok(tools.some((tool) => tool.name === 'skill'));
+  }
+});
+
+test('skills stay on by default and for other values', async () => {
+  for (const query of ['', '?skills=1', '?skills=']) {
+    const init = (await rpcAt<{ capabilities: { extensions: unknown } }>(query, 'initialize', { protocolVersion: '2025-11-25' })).body;
+    assert.deepEqual(init.result.capabilities.extensions, { 'io.modelcontextprotocol/skills': {} }, query);
+    assert.ok(Array.isArray((await rpcAt<{ skills: unknown[] }>(query, 'skills/list', {})).body.result.skills));
+  }
+});

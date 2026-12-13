@@ -33,6 +33,11 @@ the shared `../core/mcp-skills.ts`: `skills/list`, `skills/get`,
 plus short `instructions`. Hosts without native skills: `skill` tool (no `uri` =
 catalog).
 
+`?skills=0` (or `false`/`off`/`no`) on the connector URL, e.g.
+`https://claudiusz-mcp.travny.workers.dev/mcp?skills=0`, hides the extension
+and `skills/*`; resources and the `skill` tool stay. Default on. OAuth accepts
+the URL with query options as `resource`.
+
 ## Protocol
 
 Dual-era via `../core/mcp-modern.ts`: 2026-07-28 requests (per-request `_meta`,

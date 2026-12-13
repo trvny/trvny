@@ -179,3 +179,36 @@ test('signed values match the Manufact (node:crypto) format', async () => {
   assert.equal(await sign('p', payload, TOKEN), nodeSigned);
   assert.deepEqual(await verify(nodeSigned, 'p', TOKEN), payload);
 });
+
+test('authorize accepts the MCP URL with query options and rejects other resources', async () => {
+  const clientId = await registerClient();
+  const base = {
+    response_type: 'code', client_id: clientId, redirect_uri: REDIRECT,
+    code_challenge: CHALLENGE, code_challenge_method: 'S256', scope: 'mcp',
+  };
+  const ok = await fetchWorker(`/oauth/authorize?${new URLSearchParams({ ...base, resource: `${ORIGIN}/mcp?skills=0` })}`);
+  assert.equal(ok.status, 200);
+  for (const resource of [`${ORIGIN}/other`, 'https://evil.test/mcp?skills=0', `${ORIGIN}/mcp#x`]) {
+    const bad = await fetchWorker(`/oauth/authorize?${new URLSearchParams({ ...base, resource })}`);
+    assert.notEqual(bad.status, 200, resource);
+  }
+});
+
+test('token exchange stays bound to the authorize-time resource', async () => {
+  const clientId = await registerClient();
+  const params = new URLSearchParams({
+    response_type: 'code', client_id: clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE,
+    code_challenge_method: 'S256', scope: 'mcp', resource: `${ORIGIN}/mcp?skills=0`,
+  });
+  const page = await fetchWorker(`/oauth/authorize?${params}`);
+  const nonce = (await page.text()).match(/name="form_nonce" value="([^"]+)"/)?.[1] ?? '';
+  const redirect = await fetchWorker('/oauth/authorize', form({ form_nonce: nonce, access_code: TOKEN }));
+  const code = new URL(redirect.headers.get('Location') ?? '').searchParams.get('code') ?? '';
+  const exchange = (resource?: string) =>
+    fetchWorker('/oauth/token', form({
+      grant_type: 'authorization_code', client_id: clientId, redirect_uri: REDIRECT, code, code_verifier: VERIFIER,
+      ...(resource ? { resource } : {}),
+    }));
+  assert.equal((await exchange(`${ORIGIN}/mcp`)).status, 400);
+  assert.equal((await exchange()).status, 200);
+});

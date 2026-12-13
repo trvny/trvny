@@ -51,7 +51,7 @@ Manual: `npm install && npx wrangler deploy` from this folder.
 
 ## Skills over MCP
 
-Canonical `plugin/skills/trvny-service-health/SKILL.md` (Morning Check). Shared builder and adapter in `gh-apps/core/`. Authenticated `server/discover`, `skills/list`, `skills/get`, `resources/read`; legacy `status_skill` fallback. Native host support varies. `status` remains one operational call; default summary only, `detail: true` for diagnostics. No runtime source fetch.
+Canonical `plugin/skills/trvny-service-health/SKILL.md` (Morning Check). Shared builder and adapter in `gh-apps/core/`. Authenticated `server/discover`, `skills/list`, `skills/get`, `resources/read`; legacy `status_skill` fallback. `?skills=0` (or `false`/`off`/`no`) on the MCP URL hides the extension and `skills/*`; resources, dashboard and `status_skill` stay. Default on. Native host support varies. `status` remains one operational call; default summary only, `detail: true` for diagnostics. No runtime source fetch.
 
 ## Discovery
 

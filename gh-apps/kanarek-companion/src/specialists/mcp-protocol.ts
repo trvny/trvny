@@ -75,7 +75,8 @@ function complete(version: string, result: JsonObject): JsonObject {
 }
 
 function capabilities(surface: McpSurface): JsonObject {
-  return { tools: { listChanged: false }, ...(surface.skills ? { resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } } : {}) };
+  if (!surface.skills) return { tools: { listChanged: false } };
+  return { tools: { listChanged: false }, resources: {}, ...(surface.skillsExtension === false ? {} : { extensions: { 'io.modelcontextprotocol/skills': {} } }) };
 }
 
 function discoverResult(surface: McpSurface): JsonObject {

@@ -205,6 +205,16 @@ async function tokenResponse(secret: string, clientId: string, resource: string)
   });
 }
 
+/** The MCP endpoint, query options (e.g. `?skills=0`) allowed; tokens are always minted for the bare URL. */
+export function isMcpResource(resource: string, origin: string): boolean {
+  try {
+    const url = new URL(resource);
+    return url.origin === origin && url.pathname === MCP_PATH && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
 export function resourceMetadataUrl(origin: string): string {
   return `${origin}/.well-known/oauth-protected-resource${MCP_PATH}`;
 }
@@ -286,7 +296,7 @@ async function validateAuthorizationParams(
   if (!clientId || !redirectUri || !codeChallenge) return { error: 'invalid_request' };
   if (params.get('code_challenge_method') !== 'S256') return { error: 'invalid_request' };
   if (!validScope(params.get('scope'))) return { error: 'invalid_scope' };
-  if (resource !== `${origin}${MCP_PATH}`) return { error: 'invalid_target' };
+  if (!isMcpResource(resource, origin)) return { error: 'invalid_target' };
   const client = await verify(clientId, 'claudiusz_client', secret);
   if (!client || !Array.isArray(client.redirect_uris) || !client.redirect_uris.includes(redirectUri)) {
     return { error: 'invalid_client' };
@@ -353,7 +363,8 @@ async function token(request: Request, origin: string, secret: string): Promise<
       !pending ||
       pending.clientId !== clientId ||
       pending.redirectUri !== (values.get('redirect_uri') ?? '') ||
-      pending.resource !== (values.get('resource') ?? resourceUrl) ||
+      // Bound to the authorize-time resource (validated there; query options allowed). Omitted = that one.
+      pending.resource !== (values.get('resource') ?? pending.resource) ||
       verifier.length < 43 ||
       verifier.length > 128 ||
       (await pkceChallenge(verifier)) !== pending.challenge

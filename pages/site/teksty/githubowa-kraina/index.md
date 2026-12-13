@@ -19,8 +19,8 @@ The observatory for generated and enhanced feeds.
 
 Project: <https://github.com/trvny/feedseek>
 
-- [Feed directory](https://trvny.github.io/feedseek/): Browse the published RSS, Atom and JSON feeds.
-- [Web reader](https://trvny.github.io/feedseek/reader/): Read entries from the Feedseek catalogue in a browser.
+- [Feed directory](https://rss.bartek.lol/): Browse the published RSS, Atom and JSON feeds.
+- [Web reader](https://rss.bartek.lol/reader/): Read entries from the Feedseek catalogue in a browser.
 - [Source registry](https://github.com/trvny/feedseek/blob/main/feeds.yaml): The configuration that lists feed sources and generators.
 - [Model feeds](https://github.com/trvny/feedseek/blob/main/docs/model-feeds.md): Machine-readable feed output and guidance for agents.
 
@@ -74,7 +74,7 @@ Stable entry points for TVP IPTV streams.
 Project: <https://github.com/trvny/tvpi>
 
 - [TV player](https://bartek.lol/tv/): Open the TVP channels from the TRAVNY hub.
-- [Stable playlist](https://tvpi.travny.workers.dev/playlist.m3u): A saveable M3U with Worker endpoints for each channel.
+- [Stable playlist](https://tvpi.bartek.lol/playlist.m3u): A saveable M3U with Worker endpoints for each channel.
 - [Residential refresh](https://github.com/trvny/tvpi): A Polish home connection can refresh upstream manifests. Continuous availability is not guaranteed.
 
 ### twojstar workshop

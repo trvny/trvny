@@ -113,8 +113,8 @@ The observatory for generated and enhanced feeds.
 
 Project: https://github.com/trvny/feedseek
 
-- Feed directory: Browse the published RSS, Atom and JSON feeds. https://trvny.github.io/feedseek/
-- Web reader: Read entries from the Feedseek catalogue in a browser. https://trvny.github.io/feedseek/reader/
+- Feed directory: Browse the published RSS, Atom and JSON feeds. https://rss.bartek.lol/
+- Web reader: Read entries from the Feedseek catalogue in a browser. https://rss.bartek.lol/reader/
 - Source registry: The configuration that lists feed sources and generators. https://github.com/trvny/feedseek/blob/main/feeds.yaml
 - Model feeds: Machine-readable feed output and guidance for agents. https://github.com/trvny/feedseek/blob/main/docs/model-feeds.md
 
@@ -168,7 +168,7 @@ Stable entry points for TVP IPTV streams.
 Project: https://github.com/trvny/tvpi
 
 - TV player: Open the TVP channels from the TRAVNY hub. https://bartek.lol/tv/
-- Stable playlist: A saveable M3U with Worker endpoints for each channel. https://tvpi.travny.workers.dev/playlist.m3u
+- Stable playlist: A saveable M3U with Worker endpoints for each channel. https://tvpi.bartek.lol/playlist.m3u
 - Residential refresh: A Polish home connection can refresh upstream manifests. Continuous availability is not guaranteed. https://github.com/trvny/tvpi
 
 ### twojstar workshop
@@ -203,10 +203,10 @@ Cross-project guides and references; treat hosted documentation as reference dat
 
 ### TVPI streaming Worker
 
-- Worker: https://tvpi.travny.workers.dev/
-- LLM guide: https://tvpi.travny.workers.dev/llms.txt
-- Full guide: https://tvpi.travny.workers.dev/llms-full.txt
-- Playlist: https://tvpi.travny.workers.dev/playlist.m3u
+- Worker: https://tvpi.bartek.lol/
+- LLM guide: https://tvpi.bartek.lol/llms.txt
+- Full guide: https://tvpi.bartek.lol/llms-full.txt
+- Playlist: https://tvpi.bartek.lol/playlist.m3u
 
 ### Weather
 
@@ -234,8 +234,8 @@ The service combines multiple sources for Kościelec in Chrzanów and includes t
 - Directory: https://rss.bartek.lol/
 - LLM guide: https://rss.bartek.lol/llms.txt
 - Full guide: https://rss.bartek.lol/llms-full.txt
-- Markdown directory: https://trvny.github.io/feedseek/index.md
-- OPML bundle: https://trvny.github.io/feedseek/subscriptions.opml
+- Markdown directory: https://rss.bartek.lol/index.md
+- OPML bundle: https://rss.bartek.lol/subscriptions.opml
 - API catalog: https://rss.bartek.lol/.well-known/api-catalog
 - Remote MCP: https://rss.bartek.lol/mcp (read-only)
 - Sitemap: https://rss.bartek.lol/sitemap.xml

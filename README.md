@@ -8,7 +8,7 @@
 
 [Polski](README_pl.md) · **English** · [简体中文](README_zh.md)
 
-[![feedseek](https://img.shields.io/badge/feed-seek-ff7a18?style=for-the-badge&logo=rss&logoColor=white)](https://trvny.github.io/feedseek) [![tvpi](https://img.shields.io/badge/tvpi-IPTV-2563eb?style=for-the-badge&logo=jellyfin&logoColor=white)](https://bartek.lol/tv/)
+[![feedseek](https://img.shields.io/badge/feed-seek-ff7a18?style=for-the-badge&logo=rss&logoColor=white)](https://rss.bartek.lol/) [![tvpi](https://img.shields.io/badge/tvpi-IPTV-2563eb?style=for-the-badge&logo=jellyfin&logoColor=white)](https://bartek.lol/tv/)
 [![wambridge](https://img.shields.io/badge/wambridge-Samsung_M5-1428a0?style=for-the-badge&logo=samsung&logoColor=white)](https://github.com/travnie/wambridge)
 [![weather](https://img.shields.io/badge/weather-KOŚCIELEC-16a34a?style=for-the-badge&logo=cloudflareworkers&logoColor=white)](https://weather.bartek.lol)
 
@@ -37,9 +37,9 @@
 
 | project | entry points | what's inside |
 |---|---|---|
-| 📡 **Feedseek** | [repo](https://github.com/trvny/feedseek) · [site](https://trvny.github.io/feedseek) · [reader](https://trvny.github.io/feedseek/reader/) | Enhanced RSS/Atom, JSON Feed and Model Feed publishing, including enrichment of native feeds. |
+| 📡 **Feedseek** | [repo](https://github.com/trvny/feedseek) · [site](https://rss.bartek.lol/) · [reader](https://rss.bartek.lol/reader/) | Enhanced RSS/Atom, JSON Feed and Model Feed publishing, including enrichment of native feeds. |
 | 🐤 **Kanarek** | [repo](https://github.com/travnie/kanarek) | Android RSS/Atom reader with widgets and radio/IPTV playback. |
-| 📺 **TVPI** | [repo](https://github.com/trvny/tvpi) · [site](https://bartek.lol/tv/) · [playlist](https://tvpi.travny.workers.dev/playlist.m3u) | Stable IPTV entry points for TVP channels, a Worker, and residential push for refreshing HLS tokens. |
+| 📺 **TVPI** | [repo](https://github.com/trvny/tvpi) · [site](https://bartek.lol/tv/) · [playlist](https://tvpi.bartek.lol/playlist.m3u) | Stable IPTV entry points for TVP channels, a Worker, and residential push for refreshing HLS tokens. |
 | 🚗 **Autka** | [repo](https://github.com/travnie/Autka) | Android aggregator of car listings from Poland, the EU, and US imports, including import cost calculations. |
 | 🤖 **Aistee** | [repo](https://github.com/travnie/aistee) | Kotlin Multiplatform AI workspace combining account-backed WebViews, native/API chats and shared tooling. |
 | 🔊 **WAM Bridge** | [repo](https://github.com/travnie/wambridge) | Audio bridge for Samsung Wireless Audio Multiroom speakers and native foobar2000 output for Shape M5. |

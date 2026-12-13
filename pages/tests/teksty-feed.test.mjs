@@ -7,7 +7,6 @@ import { onRequestGet, onRequestHead } from "../functions/teksty/feed.xml.js";
 const origin = "https://shitpost.bartek.lol";
 const mounted = "https://bartek.lol/shitpost";
 const mountedUrl = (post) => mounted + new URL(post.url).pathname;
-const reactorWorker = "https://shitpost-reactor.travny.workers.dev";
 const legacy = "https://shitpost.trfny.com";
 const first = {
   id: `${legacy}/posts/gh-12-34`,
@@ -109,7 +108,7 @@ test("Reactor rollout accepts both origins without changing old entry IDs", asyn
     requested = url;
     return fakeFetch([old, { ...first, date_modified: "2026-10-10T15:00:00Z" }])();
   });
-  assert.equal(requested, `${reactorWorker}/feed.json`);
+  assert.equal(requested, "https://bartek.lol/shitpost/feed.json");
   assert.equal(posts.length, 1);
   assert.equal(posts[0].id, first.id);
   assert.equal(posts[0].url, mountedUrl(first));
@@ -236,10 +235,10 @@ test("multiline fallback headlines are omitted from previews", async () => {
   assert.equal(items[0].excerpt, "Second line\nThird line");
 });
 
-test("Atom reads Reactor through the configured binding", async t => {
+test("Atom reads Reactor through the local runtime", async t => {
   const ctx = context();
   const calls = [];
-  ctx.env.REACTOR_SERVICE = { fetch: async url => {
+  ctx.env.REACTOR_LOCAL = { fetch: async url => {
     calls.push(url);
     return Response.json({ items: [first] });
   } };
@@ -247,7 +246,7 @@ test("Atom reads Reactor through the configured binding", async t => {
   const response = await onRequestGet(ctx);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /First post &amp; &lt;payload&gt;/);
-  assert.deepEqual(calls, [reactorWorker + "/feed.json"]);
+  assert.deepEqual(calls, ["https://bartek.lol/shitpost/feed.json"]);
   assert.equal(publicFetch.mock.callCount(), 0);
 });
 
@@ -256,8 +255,8 @@ test("private Reactor views preserve publication versus update ordering and Atom
   const { loadReactorPosts } = await import("../worker/reactor-data.js");
   const edited = { ...first, date_modified: "2026-10-12T08:00:00Z" };
   const calls = [];
-  const upstream = { REACTOR_SERVICE: { fetch: url => {
-    assert.equal(url, reactorWorker + "/feed.json");
+  const upstream = { REACTOR_LOCAL: { fetch: url => {
+    assert.equal(url, "https://bartek.lol/shitpost/feed.json");
     return Response.json({ items: [edited, second, edited] });
   } } };
   const publicFetch = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected public fetch"); });
@@ -280,7 +279,7 @@ test("Reactor delegates privately, bounds stalls and falls back on invalid respo
   const { default: worker } = await import("../worker/index.js");
   const { loadReactorPosts } = await import("../worker/reactor-data.js");
   const ctx = context();
-  ctx.env.REACTOR_SERVICE = { fetch: () => Response.json({ items: [first] }) };
+  ctx.env.REACTOR_LOCAL = { fetch: () => Response.json({ items: [first] }) };
   for (const fetch of [
     () => new Response(null, { status: 404 }),
     () => new Response(null, { status: 503 }),
@@ -309,15 +308,15 @@ test("Reactor distinguishes upstream failure from legitimate empty feed", async 
   const { loadReactorPosts } = await import("../worker/reactor-data.js");
   const ctx = context();
   let localCalls = 0;
-  ctx.env.REACTOR_SERVICE = { fetch() {
+  ctx.env.REACTOR_LOCAL = { fetch() {
     localCalls++;
     return Response.json({ items: [first] });
   } };
-  const failed = { REACTOR_SERVICE: { fetch: () => new Response(null, { status: 503 }) } };
+  const failed = { REACTOR_LOCAL: { fetch: () => new Response(null, { status: 503 }) } };
   ctx.env.HUB_BACKEND = { fetch: request => worker.fetch(request, failed) };
   assert.equal((await loadReactorPosts(ctx))[0].id, first.id);
   assert.equal(localCalls, 1);
-  const empty = { REACTOR_SERVICE: { fetch: () => Response.json({ items: [] }) } };
+  const empty = { REACTOR_LOCAL: { fetch: () => Response.json({ items: [] }) } };
   ctx.env.HUB_BACKEND = { fetch: request => worker.fetch(request, empty) };
   assert.deepEqual(await loadReactorPosts(ctx), []);
   assert.equal(localCalls, 1);

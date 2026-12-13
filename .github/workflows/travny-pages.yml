@@ -76,7 +76,7 @@ jobs:
         run: |
           sh worker/build-assets.sh
           npm run deploy:worker -- --dry-run --outdir "$RUNNER_TEMP/hub-assets"
-          node --test tests/production/worker-assets.test.mjs
+          node --test tests/production/worker-assets.test.mjs tests/production/reactor-runtime.test.mjs
 
       - name: Detect Worker deployment changes
         if: ${{ github.event_name == 'push' }}

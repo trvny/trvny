@@ -140,7 +140,7 @@ test('Teksty redirects return before the Reactor lookup finishes', { timeout: 10
   const redirect = Response.redirect('https://bartek.lol/teksty/', 301);
   ctx.env.ASSETS.fetch = async () => redirect;
   const { promise, resolve } = Promise.withResolvers();
-  ctx.env.REACTOR_SERVICE = { fetch: () => promise };
+  ctx.env.REACTOR_LOCAL = { fetch: () => promise };
   try {
     assert.equal(await texts(ctx), redirect);
   } finally {

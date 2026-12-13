@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { serviceFetch } from "../functions/_shared/service-fetch.js";
 
 const weather = "https://weather.travny.workers.dev/state.json";
-const reactor = "https://shitpost-reactor.travny.workers.dev/feed.json";
+const reactor = "https://bartek.lol/shitpost/feed.json";
 const context = env => ({ request: new Request("https://bartek.lol/"), env });
 
 test("direct bindings receive only their configured public endpoint", async () => {
@@ -11,10 +11,10 @@ test("direct bindings receive only their configured public endpoint", async () =
   const publicFetch = async (url, init) => { calls.push(["public", url]); assert.ok(init.cf); if (url === weather) assert.equal(init.method, "POST"); return Response.json({ public: true }); };
   const env = {
     WEATHER_SERVICE: { fetch: async (url, init) => { calls.push(["weather", url]); assert.equal(init.cf, undefined); return Response.json({ direct: true }); } },
-    REACTOR_SERVICE: { fetch: async url => { calls.push(["reactor", url]); return Response.json({ direct: true }); } },
+    REACTOR_LOCAL: { fetch: async url => { calls.push(["reactor", url]); return Response.json({ direct: true }); } },
   };
   assert.deepEqual(await (await serviceFetch(context(env), "WEATHER_SERVICE", publicFetch)(weather, { cf: { cacheTtl: 300 } })).json(), { direct: true });
-  assert.deepEqual(await (await serviceFetch(context(env), "REACTOR_SERVICE", publicFetch)(reactor)).json(), { direct: true });
+  assert.deepEqual(await (await serviceFetch(context(env), "REACTOR_LOCAL", publicFetch)(reactor)).json(), { direct: true });
   await serviceFetch(context(env), "WEATHER_SERVICE", publicFetch)(reactor, { cf: { cacheTtl: 300 } });
   await serviceFetch(context(env), "WEATHER_SERVICE", publicFetch)(weather, { method: "POST", cf: { cacheTtl: 300 } });
   assert.deepEqual(calls, [["weather", weather], ["reactor", reactor], ["public", reactor], ["public", weather]]);

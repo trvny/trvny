@@ -113,15 +113,18 @@ test('Gremlin assembles and dispatches its authenticated MCP surface', async (t)
 });
 
 test('?skills=0 hides the Skills extension; resources and gremlin_skill stay', async () => {
-  const fetcher: typeof fetch = async (input) => {
-    const url = new Request(input).url;
-    if (url === 'https://api.github.com/user') return Response.json({ login: 'trvny', id: 120686325 });
-    if (url === 'https://api.github.com/user/installations?per_page=100') {
-      return Response.json({ total_count: 1, installations: [{ id: 1, app_id: 4524407 }] });
-    }
-    throw new Error(`unexpected fetch ${url}`);
+  const github: Record<string, unknown> = {
+    'https://api.github.com/user': { login: 'trvny', id: 120686325 },
+    'https://api.github.com/user/installations?per_page=100': { total_count: 1, installations: [{ id: 1, app_id: 4524407 }] },
   };
-  const invoke = async (): Promise<Response> => Response.json({ ok: true });
+  async function fetcher(input: RequestInfo | URL): Promise<Response> {
+    const url = new Request(input).url;
+    if (!(url in github)) throw new Error(`unexpected fetch ${url}`);
+    return Response.json(github[url]);
+  }
+  async function invoke(): Promise<Response> {
+    return Response.json({ ok: true });
+  }
   async function call(query: string, method: string, params: object = {}, version = '2026-07-28') {
     const response = await handleGremlinMcp(new Request(`${ORIGIN}/mcp${query}`, {
       method: 'POST',

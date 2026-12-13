@@ -41,8 +41,7 @@ export function skillsForRequest(surface: McpSurface, url: string): McpSurface {
 /** Capabilities object without the Skills extension when it is off. */
 export function skillsCapabilities<T extends { extensions?: Record<string, unknown> }>(capabilities: T, enabled: boolean): T {
   if (enabled || !capabilities.extensions || !(SKILLS_EXTENSION in capabilities.extensions)) return capabilities;
-  const extensions = { ...capabilities.extensions };
-  delete extensions[SKILLS_EXTENSION];
+  const extensions = Object.fromEntries(Object.entries(capabilities.extensions).filter(([key]) => key !== SKILLS_EXTENSION));
   const out: T = { ...capabilities, extensions };
   if (!Object.keys(extensions).length) delete out.extensions;
   return out;

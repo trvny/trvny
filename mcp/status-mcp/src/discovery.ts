@@ -24,6 +24,11 @@ const catalog = {
   entries: [{ identifier: "urn:air:bartek.lol:mcp:status", type: "application/mcp-server-card+json",
     displayName: SERVER_INFO.title, url: endpoint + "/server-card" }],
 };
+const message = {
+  type: "object", required: ["jsonrpc", "method"], properties: {
+    jsonrpc: { const: "2.0" }, method: { type: "string" }, id: { type: ["integer", "string"] }, params: { type: "object" },
+  },
+};
 const api = {
   openapi: "3.1.0", info: { title: SERVER_INFO.title, version: SERVER_INFO.version, description: SERVER_INFO.description },
   servers: [{ url: origin }], externalDocs: { url: guide },
@@ -33,12 +38,10 @@ const api = {
       operationId: "callStatusMcp", summary: "Send an MCP JSON-RPC request", security: [{ bearerAuth: [] }],
       parameters: ["Mcp-Protocol-Version", "Mcp-Method", "Mcp-Name"].map(name => ({ in: "header", name, schema: { type: "string" } })),
       requestBody: { required: true, content: { "application/json": { schema: {
-        type: "object", required: ["jsonrpc", "method"], properties: {
-          jsonrpc: { const: "2.0" }, method: { type: "string" }, id: { type: ["integer", "string"] }, params: { type: "object" },
-        },
+        oneOf: [message, { type: "array", minItems: 1, maxItems: 16, items: message, description: "Legacy protocols only" }],
       } } } },
       responses: {
-        200: { description: "JSON-RPC result or error", content: { "application/json": { schema: { type: "object" } } } },
+        200: { description: "JSON-RPC result or error", content: { "application/json": { schema: { oneOf: [{ type: "object" }, { type: "array", items: { type: "object" } }] } } } },
         202: { description: "Notification accepted" }, 400: { description: "Invalid request" },
         401: { description: "Bearer token required" }, 413: { description: "Request too large" },
       },
@@ -57,7 +60,7 @@ const docs = new Map<string, [string, unknown]>([
   ["/.well-known/ai-catalog.json", ["application/ai-catalog+json", catalog]],
   ["/.well-known/api-catalog", ['application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"', links]],
   ["/openapi.json", ["application/json", api]],
-  ["/robots.txt", ["text/plain", "User-agent: *\nAllow: /.well-known/\nAllow: /openapi.json\nAllow: /mcp/server-card\nAllow: /icon.png\nDisallow: /\n"]],
+  ["/robots.txt", ["text/plain", "User-agent: *\nAllow: /.well-known/\nAllow: /openapi.json\nAllow: /mcp/server-card\nAllow: /icon.png\nAllow: /llms.txt\nDisallow: /\n"]],
   ["/llms.txt", ["text/plain", "# " + SERVER_INFO.title + "\n\n" + SERVER_INFO.description + "\n\n- [MCP card](" + endpoint + "/server-card)\n- [OpenAPI](" + origin + "/openapi.json)\n"]],
 ]);
 

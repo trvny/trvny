@@ -2,6 +2,7 @@
 import { validateRecord, validatePublishLanguage, ensureIndexed, readCompleteIndex, readPost } from '../worker.ts';
 import { POST_ID, READER_URL } from '../urls.mjs';
 import { AUTHORS } from './policy.mjs';
+import { postAuthor } from './authors.mjs';
 
 const allowed = new Set([...AUTHORS, 'owner']);
 const encoder = new TextEncoder();
@@ -23,7 +24,7 @@ async function current(env, id) {
 }
 function publicFields(post) {
   return { id: post.id, url: READER_URL + '/posts/' + post.id, language: post.language,
-    provider: post.provider, model: post.model, published_at: post.published_at,
+    provider: post.provider, model: post.model, author: postAuthor(post), published_at: post.published_at,
     updated_at: post.updated_at || post.published_at, edited_by: post.edited_by ?? null,
     content: post.schema_version === 2 ? post.content : { kind: 'text', text: post.meme?.caption || '' } };
 }

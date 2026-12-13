@@ -1,5 +1,5 @@
 import { getDigestPosts, latestFirst, publicationPath } from "../_shared/digests.js";
-import { REACTOR_HOME_PATH } from "../_shared/shitpost.js";
+import { REACTOR_HOME_PATH, renderAuthorBadge } from "../_shared/shitpost.js";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
 import { publicationLang } from "../_shared/publication-lang.js";
 
@@ -14,7 +14,7 @@ function escapeHtml(value) {
 
 function renderShitpostCard(post) {
   const tags = post.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
-  const meta = post.date ? `<div class="meta">${escapeHtml(post.date)}</div>` : "";
+  const meta = post.date ? `<div class="meta">${renderAuthorBadge(post.ibcAuthor)} ${escapeHtml(post.date)}</div>` : "";
   const caption = escapeHtml(post.excerpt).replaceAll("\n", "<br>");
   return `<a class="card" href="${REACTOR_HOME_PATH}">
 <span class="go">REACTOR ↗</span>

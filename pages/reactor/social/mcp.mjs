@@ -9,6 +9,7 @@ import { eligibility, socialHistory, publishPost, reconcilePost } from './ledger
 import { relayDigest } from './relay.mjs';
 import { withMcpApp } from '../../../gh-apps/core/mcp-app.ts';
 import { consoleHtml } from './console.mjs';
+import { BADGE_ORIGIN } from './authors.mjs';
 import { reactorList, reactorGet, reactorPreview, reactorWrite } from './reactor-admin.mjs';
 import { MEME_TEMPLATES } from '../templates.mjs';
 import { OUTPUT_LANGUAGES } from '../languages.mjs';
@@ -149,7 +150,7 @@ async function makeSurface(env, author, editorial, url, fetcher) {
   const enhanced = appsEnabled(url) ? withMcpApp(skilled, {
     name: 'ibc_console', uri: APP_URI, title: 'IBC editorial console', description: 'Open the editorial console.',
     modelLauncher: true, readTools: ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview'],
-    writeTools: ['reactor_publish', 'reactor_edit'], html: consoleHtml(),
+    writeTools: ['reactor_publish', 'reactor_edit'], resourceDomains: [BADGE_ORIGIN], html: consoleHtml(),
   }) : skilled;
   return skillsForRequest(enhanced, url);
 }

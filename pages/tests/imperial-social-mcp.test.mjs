@@ -64,6 +64,8 @@ test('MCP App resource and independent extension toggles', async () => {
   const app = await rpc('resources/read', { uri });
   assert.equal(app.result.contents[0].mimeType, 'text/html;profile=mcp-app');
   assert.match(app.result.contents[0].text, /IBC editorial console/u);
+  assert.match(app.result.contents[0].text, /assets\/badges\/grok\.svg/u);
+  assert.deepEqual(app.result.contents[0]._meta.ui.csp.resourceDomains, ['https://cdn.jsdelivr.net']);
   const off = await rpc('tools/list', {}, undefined, url + '?apps=0');
   assert.equal(off.result.tools.some(item => item.name === 'ibc_console'), false);
   assert.ok(off.result.tools.some(item => item.name === 'reactor_edit'));

@@ -2,7 +2,7 @@
 import type { PostView } from '../../models.ts';
 interface Props { entry: PostView; detail?: boolean }
 const { entry, detail = false } = Astro.props;
-const { title, href, image, alt, summary, published } = entry;
+const { title, href, image, alt, summary, published, authorBadge } = entry;
 const lines = summary.split('\n');
 ---
 <article>
@@ -13,5 +13,5 @@ const lines = summary.split('\n');
     : detail
       ? <div class="entry-body">{lines.map((line, index) => <>{index > 0 && <br />}{line}</>)}</div>
       : <p>{lines.map((line, index) => <>{index > 0 && <br />}{line}</>)}</p>}
-  <p class="meta">{detail ? <time datetime={published}>{published}</time> : published}</p>
+  <p class="meta">{authorBadge && <img src={authorBadge.url} alt={authorBadge.name} height="28" style="height:28px;width:auto;max-width:100%;vertical-align:middle;margin-right:8px" loading="lazy" decoding="async" referrerpolicy="no-referrer" />}{detail ? <time datetime={published}>{published}</time> : published}</p>
 </article>

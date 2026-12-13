@@ -14,10 +14,11 @@ import {
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
 import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE, POST_ID_PATTERN, POST_ID } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
+import { authorBadge, postAuthor, BADGE_ORIGIN } from './social/authors.mjs';
 
 const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN, LEGACY_ORIGIN].map(origin => new URL(origin).hostname));
 const RELOCATED_PATHS = new Set(['/', '/archive', '/sitemap.xml', '/llms.txt', '/llms-full.txt']);
-const HUB_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const HUB_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link " + BADGE_ORIGIN + "; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const POST_PATH = new RegExp('^/posts/(' + POST_ID_PATTERN + ')$', 'u');
 const POST_OBJECT = new RegExp('^posts/(' + POST_ID_PATTERN + ')\\.json$', 'u');
 const READER_PATHS = new Set([
@@ -439,6 +440,7 @@ function postView(post: PublishedPost, basePath: string) {
     image: postImageUrl(post),
     alt: cleanXml(postAlt(post)),
     published: cleanXml(post.published_at),
+    authorBadge: authorBadge(postAuthor(post)),
   };
 }
 
@@ -503,12 +505,14 @@ export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
   const entries = posts.map((post) => {
     const summary = postSummary(post);
     const html = feedContentHtml(post);
+    const badge = authorBadge(postAuthor(post));
     return `  <entry${postLanguage(post) ? ` xml:lang="${postLanguage(post)}"` : ''}>
     <title>${escapeXml(postTitle(post))}</title>
     <id>${escapeXml(post.url)}</id>
     <link href="${escapeXml(publicPostUrl(post))}" rel="alternate" type="text/html" />
     <published>${escapeXml(post.published_at)}</published>
     <updated>${escapeXml(post.updated_at || post.published_at)}</updated>
+    ${badge ? `<author><name>${escapeXml(badge.name)}</name></author>` : ''}
     <category term="${escapeXml(postKind(post))}" />
     <summary type="text">${escapeXml(summary)}</summary>
     <content type="html">${escapeXml(html)}</content>
@@ -544,6 +548,8 @@ export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
     items: posts.map((post) => {
       const summary = postSummary(post);
       const image = postImageUrl(post);
+      const author = postAuthor(post);
+      const badge = authorBadge(author);
       return {
         id: post.url,
         url: publicPostUrl(post),
@@ -554,6 +560,7 @@ export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
         date_published: post.published_at,
         date_modified: post.updated_at || post.published_at,
         tags: [postKind(post)],
+        ...(badge ? { authors: [{ name: badge.name }], _ibc_author: author } : {}),
         ...(image ? { image } : {}),
       };
     }),

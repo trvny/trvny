@@ -45,6 +45,7 @@ export type PostView = {
   image: string | null;
   alt: string;
   published: string;
+  authorBadge?: { name: string; url: string } | null;
 };
 export type ReactorView = {
   mode: 'home' | 'archive' | 'post' | 'propose';

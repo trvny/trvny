@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reactorPreview, reactorWrite, reactorList, reactorGet } from '../reactor/social/reactor-admin.mjs';
 import { renderAtom, renderJsonFeed } from '../reactor/worker.ts';
-import { getShitposts } from '../functions/_shared/shitpost.js';
+import { getShitposts, renderAuthorBadge } from '../functions/_shared/shitpost.js';
+import { AUTHORS, authorBadge } from '../reactor/social/authors.mjs';
 
 const now = Date.parse('2026-12-13T10:00:00Z');
 const skill = 'editorial';
@@ -44,6 +45,10 @@ test('trusted Hub author: stable post per day, exact retry, no second index', as
   const feed = JSON.parse(renderJsonFeed([JSON.parse(map.get('posts/' + post.id + '.json').body)]));
   const hub = await getShitposts(async () => Response.json(feed));
   assert.equal(hub[0].url, post.url);
+  assert.equal(hub[0].ibcAuthor, 'muse');
+  assert.equal(feed.items[0].authors[0].name, 'Muse');
+  assert.match(renderAuthorBadge(hub[0].ibcAuthor), /assets\/badges\/muse\.svg/u);
+  assert.match(renderAtom([JSON.parse(map.get('posts/' + post.id + '.json').body)]), /<author><name>Muse<\/name><\/author>/u);
 });
 test('owner revision preserves identity and prior content; foreign edit denied', async () => {
   const { env, map } = fixture();
@@ -78,4 +83,17 @@ test('Grok posts use the same canonical archive and edit permissions', async () 
   assert.equal((await reactorGet(env, 'grok', { id: post.id })).editable, true);
   assert.equal((await reactorGet(env, 'muse', { id: post.id })).editable, false);
   assert.equal((await reactorList(env, 'owner')).items[0].id, post.id);
+});
+
+test('all IBC badges reference the canonical repository; unknown authors get none', async () => {
+  for (const author of AUTHORS) assert.equal(authorBadge(author).url, 'https://cdn.jsdelivr.net/gh/travnie/.github@main/assets/badges/' + author + '.svg');
+  for (const unknown of ['owner', 'constructor', '../muse', 'https://evil.example']) {
+    assert.equal(authorBadge(unknown), null);
+    assert.equal(renderAuthorBadge(unknown), '');
+  }
+  const { env, map } = fixture();
+  const post = await create(env, 'grok');
+  const feed = JSON.parse(renderJsonFeed([JSON.parse(map.get('posts/' + post.id + '.json').body)]));
+  feed.items[0]._ibc_author = 'muse';
+  assert.equal((await getShitposts(async () => Response.json(feed)))[0].ibcAuthor, undefined);
 });

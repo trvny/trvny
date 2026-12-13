@@ -1,6 +1,7 @@
 import { ORIGIN } from "./page-seo.js";
 import { publicationLang } from "./publication-lang.js";
 import { POST_ID } from "../../reactor/urls.mjs";
+import { authorBadge } from "../../reactor/social/authors.mjs";
 
 const SHITPOST_ORIGIN = "https://shitpost.bartek.lol";
 const WORKER_ORIGIN = "https://shitpost-reactor.travny.workers.dev";
@@ -61,6 +62,9 @@ function normalizeShitpostItem(item) {
     : [];
 
   const lang = publicationLang(item.language);
+  const author = item._ibc_author;
+  const badge = authorBadge(author);
+  const ibcAuthor = badge && sourceUrl.path.startsWith("/posts/ibc-" + author + "-") ? author : null;
   return {
     id,
     path,
@@ -73,6 +77,7 @@ function normalizeShitpostItem(item) {
     updated,
     date: (published || modified).slice(0, 10),
     tags,
+    ...(ibcAuthor ? { ibcAuthor } : {}),
   };
 }
 
@@ -121,4 +126,10 @@ export async function getShitposts(fetchImpl, limit, compare) {
 
 export async function getLatestShitpost(fetchImpl = fetch) {
   return (await getShitposts(fetchImpl, 1))[0] || null;
+}
+
+// Fixed canonical URLs and labels; never render feed-provided HTML or image URLs.
+export function renderAuthorBadge(author) {
+  const badge = authorBadge(author);
+  return badge ? `<img src="${badge.url}" alt="${badge.name}" height="22" style="height:22px;width:auto;vertical-align:middle" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : "";
 }

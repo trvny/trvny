@@ -9,6 +9,7 @@ export interface ReadApp {
   readTools: string[];
   writeTools?: string[];
   modelLauncher?: boolean;
+  resourceDomains?: string[];
   html: string;
 }
 
@@ -50,7 +51,7 @@ export function withMcpApp(surface: McpSurface, app: ReadApp): McpSurface {
         if (method === 'resources/read' && isObject(params) && params.uri === app.uri) {
           return { result: { ...cache, contents: [{ uri: app.uri, mimeType, text: app.html,
             _meta: {
-              ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } },
+              ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: app.resourceDomains ?? [] } },
               'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'fullscreen' },
             },
           }] } };

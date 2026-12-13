@@ -12,13 +12,14 @@ import {
   SHITPOST_TEXT_HARD_MAX_CHARS,
 } from './limits.mjs';
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
-import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE } from './urls.mjs';
+import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE, POST_ID_PATTERN, POST_ID } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
 
 const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN, LEGACY_ORIGIN].map(origin => new URL(origin).hostname));
 const RELOCATED_PATHS = new Set(['/', '/archive', '/sitemap.xml', '/llms.txt', '/llms-full.txt']);
 const HUB_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const POST_PATH = /^\/posts\/(gh-\d+-\d+)$/u;
+const POST_PATH = new RegExp('^/posts/(' + POST_ID_PATTERN + ')$', 'u');
+const POST_OBJECT = new RegExp('^posts/(' + POST_ID_PATTERN + ')\\.json$', 'u');
 const READER_PATHS = new Set([
   '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
   '/webmcp.js', '/llms.txt', '/llms-full.txt', '/site.webmanifest', '/browserconfig.xml',
@@ -265,7 +266,7 @@ function normalizeIndex(value: unknown): IndexEntry[] {
   const result = [];
   for (const item of value) {
     if (!item || typeof item !== 'object') continue;
-    if (!/^gh-\d+-\d+$/u.test(item.id || '')) continue;
+    if (!POST_ID.test(item.id || '')) continue;
     if (!Number.isFinite(Date.parse(item.published_at || ''))) continue;
     if (seen.has(item.id)) continue;
     seen.add(item.id);
@@ -304,7 +305,7 @@ async function readIndex(env: ReactorEnv) {
 // canonical R2 post metadata; normal v2 archive reads never list the bucket.
 // A legacy archive GET scans without writing; the next authenticated publish
 // persists the complete v2 index, preserving the Worker write boundary.
-async function readCompleteIndex(env: ReactorEnv, state: IndexState | null = null, reconcile = false) {
+export async function readCompleteIndex(env: ReactorEnv, state: IndexState | null = null, reconcile = false) {
   state ||= await readIndexState(env);
   if (state.complete && !reconcile) return state.entries;
   const entries = [...state.entries];
@@ -318,7 +319,7 @@ async function readCompleteIndex(env: ReactorEnv, state: IndexState | null = nul
       ...(cursor ? { cursor } : {}),
     });
     for (const object of page.objects) {
-      const id = /^posts\/(gh-\d+-\d+)\.json$/u.exec(object.key)?.[1];
+      const id = POST_OBJECT.exec(object.key)?.[1];
       if (!id || seen.has(id)) continue;
       const timestamp = object.customMetadata?.published_at || object.uploaded;
       const published = new Date(timestamp);
@@ -352,7 +353,7 @@ export async function ensureIndexed(env: ReactorEnv, post: IndexEntry) {
   throw new Error('archive_index_update_conflict');
 }
 
-async function readPost(env: ReactorEnv, id: string): Promise<PublishedPost | null> {
+export async function readPost(env: ReactorEnv, id: string): Promise<PublishedPost | null> {
   const object = await env.FEED.get(`posts/${id}.json`);
   if (!object) return null;
   try {
@@ -370,7 +371,7 @@ async function readPosts(env: ReactorEnv, limit = FEED_LIMIT) {
 
 async function renderArchive(env: ReactorEnv, url: URL, renderPage: ReactorRenderer['view'], siteUrl: string) {
   const cursor = url.searchParams.get('cursor');
-  if (cursor !== null && !/^gh-\d+-\d+$/u.test(cursor)) {
+  if (cursor !== null && !POST_ID.test(cursor)) {
     return response('invalid cursor\n', 'text/plain; charset=utf-8', { status: 400, cache: 'no-store' });
   }
 
@@ -453,8 +454,15 @@ function publicPostUrl(post: Pick<PublishedPost, 'id'>, siteUrl = READER_URL) {
   return `${siteUrl}/posts/${post.id}`;
 }
 
+function latestChange(posts: PublishedPost[]) {
+  return posts.reduce((latest, post) => {
+    const changed = post.updated_at || post.published_at;
+    return changed > latest ? changed : latest;
+  }, new Date(0).toISOString());
+}
+
 export function renderRss(posts: PublishedPost[], siteUrl = SITE_URL) {
-  const latest = posts[0]?.published_at || new Date(0).toISOString();
+  const latest = latestChange(posts);
   const items = posts.map((post) => {
     const summary = postSummary(post);
     return `    <item>
@@ -491,7 +499,7 @@ ${items}
 }
 
 export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
-  const latest = posts[0]?.published_at || new Date(0).toISOString();
+  const latest = latestChange(posts);
   const entries = posts.map((post) => {
     const summary = postSummary(post);
     const html = feedContentHtml(post);
@@ -500,7 +508,7 @@ export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
     <id>${escapeXml(post.url)}</id>
     <link href="${escapeXml(publicPostUrl(post))}" rel="alternate" type="text/html" />
     <published>${escapeXml(post.published_at)}</published>
-    <updated>${escapeXml(post.published_at)}</updated>
+    <updated>${escapeXml(post.updated_at || post.published_at)}</updated>
     <category term="${escapeXml(postKind(post))}" />
     <summary type="text">${escapeXml(summary)}</summary>
     <content type="html">${escapeXml(html)}</content>
@@ -544,7 +552,7 @@ export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
         content_html: feedContentHtml(post),
         summary,
         date_published: post.published_at,
-        date_modified: post.published_at,
+        date_modified: post.updated_at || post.published_at,
         tags: [postKind(post)],
         ...(image ? { image } : {}),
       };
@@ -684,6 +692,7 @@ function postStructuredData(post: PublishedPost, siteUrl: string) {
     headline: postTitle(post),
     description: summary,
     datePublished: post.published_at,
+    ...(post.updated_at ? { dateModified: post.updated_at } : {}),
     inLanguage: postLanguage(post) ?? 'pl',
     author: site,
     publisher: site,
@@ -1007,7 +1016,7 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
       mode: 'post', posts: [post], siteUrl, title: postTitle(post), canonicalUrl: publicPostUrl(post, siteUrl),
       socialImage: postImageUrl(post) ?? `${siteUrl}/icon-512.png`, structuredData: postStructuredData(post, siteUrl),
       description: shortTitle(summary), language: postLanguage(post) || 'pl',
-    }), { lastModified: post.published_at });
+    }), { lastModified: post.updated_at || post.published_at });
   }
 
   const aggregatePaths = new Set(['/', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml']);
@@ -1018,7 +1027,7 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
   if (url.pathname === '/sitemap.xml') return sitemapResponse(env, ctx, siteUrl);
 
   const posts = await readPosts(env);
-  const latest = posts[0]?.published_at;
+  const latest = posts.length ? latestChange(posts) : undefined;
   if (url.pathname === '/rss.xml' || url.pathname === '/feed.xml') {
     return response(renderRss(posts, siteUrl), 'application/rss+xml; charset=utf-8', { lastModified: latest });
   }

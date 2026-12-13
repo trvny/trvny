@@ -1,5 +1,6 @@
 import { ORIGIN } from "./page-seo.js";
 import { publicationLang } from "./publication-lang.js";
+import { POST_ID } from "../../reactor/urls.mjs";
 
 const SHITPOST_ORIGIN = "https://shitpost.bartek.lol";
 const WORKER_ORIGIN = "https://shitpost-reactor.travny.workers.dev";
@@ -25,7 +26,7 @@ function postUrl(value) {
   const path = url.origin === ORIGIN && url.pathname.startsWith(REACTOR_HOME_PATH)
     ? url.pathname.slice(REACTOR_HOME_PATH.length - 1)
     : SOURCE_ORIGINS.has(url.origin) ? url.pathname : "";
-  if (url.username || url.password || !/^\/posts\/gh-\d+-\d+$/u.test(path)) return null;
+  if (url.username || url.password || (!path.startsWith("/posts/") || !POST_ID.test(path.slice(7)))) return null;
   url.search = "";
   url.hash = "";
   return { href: url.href, path };

@@ -20,6 +20,7 @@ const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
   ["/.well-known/api-catalog", 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'],
   ["/.well-known/ard.json", "application/ard+json"],
+  ["/openapi.json", "application/json"],
   ["/przeglad/openapi.json", "application/json"],
   ["/przeglad/magazine.schema.json", "application/schema+json"],
   ["/przeglad/llms.txt", "text/plain"],

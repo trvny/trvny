@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-npm --prefix ../gh-apps ci --no-audit --no-fund
-npm --prefix ../gh-apps run build --workspace=trvny-shitpost-reactor
+npm --prefix reactor ci --no-audit --no-fund
+npm --prefix reactor run build
 node worker/prepare-assets.mjs
 compat=$(node -p "require('./worker/dist/wrangler.json').compatibility_date")
 npm exec --no -- wrangler pages functions build functions \

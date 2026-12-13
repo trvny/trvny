@@ -8,7 +8,6 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/package-lock.json"
       - "gh-apps/claudiusz/**"
       - "gh-apps/gremlin/**"
-      - "gh-apps/shitpost-reactor/**"
       - "gh-apps/kanarek-companion/**"
       - "gh-apps/kanarek-review/**"
       - "gh-apps/core/**"
@@ -21,7 +20,6 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/package-lock.json"
       - "gh-apps/claudiusz/**"
       - "gh-apps/gremlin/**"
-      - "gh-apps/shitpost-reactor/**"
       - "gh-apps/kanarek-companion/**"
       - "gh-apps/kanarek-review/**"
       - "gh-apps/core/**"
@@ -73,7 +71,6 @@ jobs:
 
           claudiusz=false
           gremlin=false
-          shitpost=false
           companion=false
           review=false
           companion_deploy=false
@@ -83,7 +80,6 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             claudiusz=true
             gremlin=true
-            shitpost=true
             companion=true
             review=true
             manufact=true
@@ -99,7 +95,6 @@ jobs:
             if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
               claudiusz=true
               gremlin=true
-              shitpost=true
               companion=true
               review=true
               companion_deploy=true
@@ -111,7 +106,6 @@ jobs:
               if grep -qx '.github/workflows/gh-apps-ci.yml' <<<"$files"; then
                 claudiusz=true
                 gremlin=true
-                shitpost=true
                 companion=true
                 review=true
                 manufact=true
@@ -120,7 +114,6 @@ jobs:
               if grep -Eq '^gh-apps/package(-lock)?\.json$' <<<"$files"; then
                 claudiusz=true
                 gremlin=true
-                shitpost=true
                 companion=true
                 review=true
                 manufact=true
@@ -138,10 +131,6 @@ jobs:
               fi
               if grep -Eq '^gh-apps/gremlin/|^gh-apps/core/test-mcp-app\.mjs$|^gh-apps/core/.*\.ts$|^gh-apps/core/build-mcp-skills\.mjs$|^gh-apps/kanarek-companion/src/|^gh-apps/kanarek-companion/package\.json$|^gh-apps/kanarek-companion/wrangler\.jsonc$' <<<"$files"; then
                 gremlin=true
-              fi
-              if grep -E '^gh-apps/shitpost-reactor/|^gh-apps/core/(worker-deploy|deploy-lock)\.mjs$' <<<"$files" |
-                  grep -Ev '\.md$' >/dev/null; then
-                shitpost=true
               fi
               # GPTomek lives in the companion runtime.
               if grep -E '^gh-apps/(kanarek-companion|gptomek)/|^gh-apps/core/' <<<"$files" |
@@ -167,7 +156,6 @@ jobs:
           {
             echo "claudiusz=$claudiusz"
             echo "gremlin=$gremlin"
-            echo "shitpost=$shitpost"
             echo "companion=$companion"
             echo "review=$review"
             echo "companion_deploy=$companion_deploy"
@@ -179,13 +167,12 @@ jobs:
             echo
             echo "- Claudiusz: $claudiusz"
             echo "- Gremlin: $gremlin"
-            echo "- Shitpost Reactor: $shitpost"
             echo "- Kanarek Companion: $companion"
             echo "- Kanarek Review: $review"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install shared npm workspace
-        if: steps.scope.outputs.claudiusz == 'true' || steps.scope.outputs.gremlin == 'true' || steps.scope.outputs.shitpost == 'true' || steps.scope.outputs.companion == 'true' || steps.scope.outputs.review == 'true'
+        if: steps.scope.outputs.claudiusz == 'true' || steps.scope.outputs.gremlin == 'true' || steps.scope.outputs.companion == 'true' || steps.scope.outputs.review == 'true'
         working-directory: gh-apps
         run: npm ci --no-audit --no-fund
 
@@ -198,11 +185,6 @@ jobs:
         if: steps.scope.outputs.gremlin == 'true'
         working-directory: gh-apps
         run: npm run check --workspace=gremlin
-
-      - name: Check Shitpost Reactor
-        if: steps.scope.outputs.shitpost == 'true'
-        working-directory: gh-apps
-        run: npm run check --workspace=trvny-shitpost-reactor
 
       - name: Check Kanarek Companion
         if: steps.scope.outputs.companion == 'true'

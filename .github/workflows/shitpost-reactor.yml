@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 90
     defaults:
       run:
-        working-directory: gh-apps/shitpost-reactor
+        working-directory: pages/reactor
     env:
       SHITPOST_TOPIC: ${{ github.event.inputs.topic || '' }}
       SHITPOST_MODE: ${{ github.event.inputs.mode || 'auto' }}
@@ -72,8 +72,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install shared npm workspace
-        working-directory: gh-apps
+      - name: Install Reactor dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Test generator and feed
@@ -84,11 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           worker_paths=(
-            gh-apps/shitpost-reactor
-            gh-apps/package.json
-            gh-apps/package-lock.json
             pages
-            ':(exclude,glob)gh-apps/shitpost-reactor/**/*.md'
           )
           expected="$(git -C ../.. log -1 --first-parent --format=%H -- "${worker_paths[@]}")"
           for attempt in {1..10}; do
@@ -147,7 +142,7 @@ jobs:
     timeout-minutes: 5
     defaults:
       run:
-        working-directory: gh-apps/shitpost-reactor
+        working-directory: pages/reactor
     steps:
       - uses: actions/checkout@v7
         with:

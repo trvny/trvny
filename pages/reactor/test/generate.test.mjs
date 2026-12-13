@@ -25,7 +25,7 @@ test('bundled style loads without a network fetch and preserves provenance', asy
   assert.match(reference, /荒诞/);
   assert.ok(reference.endsWith('\n'));
   assert.ok(Buffer.byteLength(reference, 'utf8') < 6_000);
-  assert.equal(STYLE_REFERENCE_SOURCE, 'repo:gh-apps/shitpost-reactor/style-reference.md');
+  assert.equal(STYLE_REFERENCE_SOURCE, 'repo:pages/reactor/style-reference.md');
 });
 
 test('bundled style loader fails on empty content instead of a remote fallback', async () => {

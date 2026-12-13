@@ -32,7 +32,7 @@ export function validateRouterEndpoint(endpoint) {
     throw new Error('router_endpoint_invalid');
   }
 }
-export const STYLE_REFERENCE_SOURCE = 'repo:gh-apps/shitpost-reactor/style-reference.md';
+export const STYLE_REFERENCE_SOURCE = 'repo:pages/reactor/style-reference.md';
 export const DEFAULT_MODEL = 'kanarek-shitpost-free';
 export const DEFAULT_MYSAAS_SEARCH_URL = 'https://mysaas.lol/api/agent/v1/posts';
 

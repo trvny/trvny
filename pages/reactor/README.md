@@ -1,9 +1,9 @@
 # Shitpost Reactor
 
-[![gh apps ci CI](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml) [![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/)
+[![Hub CI](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/travny-pages.yml) [![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/)
 
 > **Agent entry:** `generate.mjs` drafts; `publish.mjs` publishes; Worker serves the public Reactor.
-> **Validate:** `cd gh-apps/shitpost-reactor && npm ci && npm run check`.
+> **Validate:** `cd pages/reactor && npm ci && npm run check`.
 > **Boundary:** [scheduled publisher](../../.github/workflows/shitpost-reactor.yml) is an operational workflow, **not** the CI status; published titles/Atom IDs must remain stable.
 
 Public presentation: **Reactor**. Post titles derive from the stored topic when it is a presentable subject or sourced headline; internal generation instructions fall back to the post's opening line. Homepage, archives, canonical posts, social metadata and feeds share this title. Public content is styled as editorial commentary without "shitpost" labels. Internal workflow, R2 keys, OIDC audience and historical feed identifiers remain unchanged.
@@ -68,8 +68,8 @@ Archive index updates use conditional ETag writes with bounded retries. Concurre
 TypeScript runtime: `worker.ts` owns routing, storage, authentication and
 feeds. `src/worker.ts` delegates HTML to Astro SSR. `src/components/` owns
 the layout and post cards. Hub Worker and existing R2. No standalone deployment, session KV or Images.
-`npm run check`: tests, Astro build, strict type check, local Workerd smoke.
-The Astro config is build-only; deploy via `pages/worker` only.
+`npm run check`: tests, Astro build, strict type check. Hub CI owns the compiled Workerd smoke (`pages/tests/production/reactor-runtime.test.mjs`).
+Generated Astro config: compiler only, derived from Hub settings. Deploy via `pages/worker` only.
 
 `icons.mjs`: one generator for SVG, PNG, ICO, Apple touch and manifest icons.
 `POST /api/publish`: pinned GitHub Actions OIDC identity on `main`.

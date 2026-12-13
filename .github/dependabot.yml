@@ -24,6 +24,7 @@ updates:
       - "/tg-bots/cloudflare-assistant"
       - "/pages"
       - "/pages/astro"
+      - "/pages/reactor"
       - "/pages/token-worldcup"
     schedule:
       interval: "weekly"

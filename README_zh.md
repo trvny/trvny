@@ -8,7 +8,7 @@
 
 [Polski](README_pl.md) · [English](README.md) · **简体中文**
 
-[![feedseek](https://img.shields.io/badge/feed-seek-ff7a18?style=for-the-badge&logo=rss&logoColor=white)](https://trvny.github.io/feedseek) [![tvpi](https://img.shields.io/badge/tvpi-IPTV-2563eb?style=for-the-badge&logo=jellyfin&logoColor=white)](https://bartek.lol/tv/)
+[![feedseek](https://img.shields.io/badge/feed-seek-ff7a18?style=for-the-badge&logo=rss&logoColor=white)](https://rss.bartek.lol/) [![tvpi](https://img.shields.io/badge/tvpi-IPTV-2563eb?style=for-the-badge&logo=jellyfin&logoColor=white)](https://bartek.lol/tv/)
 [![wambridge](https://img.shields.io/badge/wambridge-Samsung_M5-1428a0?style=for-the-badge&logo=samsung&logoColor=white)](https://github.com/travnie/wambridge)
 [![weather](https://img.shields.io/badge/weather-KOŚCIELEC-16a34a?style=for-the-badge&logo=cloudflareworkers&logoColor=white)](https://weather.bartek.lol)
 
@@ -37,9 +37,9 @@
 
 | 项目 | 入口 | 内容 |
 |---|---|---|
-| 📡 **Feedseek** | [仓库](https://github.com/trvny/feedseek) · [网站](https://trvny.github.io/feedseek) · [阅读器](https://trvny.github.io/feedseek/reader/) | 发布增强版 RSS/Atom、JSON Feed 和 Model Feed，包括对现有原生 feed 的改进。 |
+| 📡 **Feedseek** | [仓库](https://github.com/trvny/feedseek) · [网站](https://rss.bartek.lol/) · [阅读器](https://rss.bartek.lol/reader/) | 发布增强版 RSS/Atom、JSON Feed 和 Model Feed，包括对现有原生 feed 的改进。 |
 | 🐤 **Kanarek** | [仓库](https://github.com/travnie/kanarek) | Android RSS/Atom 阅读器，带桌面小组件以及广播/IPTV 播放。 |
-| 📺 **TVPI** | [仓库](https://github.com/trvny/tvpi) · [网站](https://bartek.lol/tv/) · [播放列表](https://tvpi.travny.workers.dev/playlist.m3u) | TVP 频道的稳定 IPTV 入口、Cloudflare Worker，以及用于刷新 HLS token 的住宅网络推送方案。 |
+| 📺 **TVPI** | [仓库](https://github.com/trvny/tvpi) · [网站](https://bartek.lol/tv/) · [播放列表](https://tvpi.bartek.lol/playlist.m3u) | TVP 频道的稳定 IPTV 入口、Cloudflare Worker，以及用于刷新 HLS token 的住宅网络推送方案。 |
 | 🚗 **Autka** | [仓库](https://github.com/travnie/Autka) | Android 二手车聚合器，覆盖波兰、欧盟与美国进口，并包含进口成本计算。 |
 | 🤖 **Aistee** | [仓库](https://github.com/travnie/aistee) | 基于 Kotlin Multiplatform 的多服务 AI 工作区，整合账号 WebView、原生/API 聊天与共享工具。 |
 | 🔊 **WAM Bridge** | [仓库](https://github.com/travnie/wambridge) | Samsung Wireless Audio Multiroom 音频桥接，以及面向 Shape M5 的原生 foobar2000 输出。 |

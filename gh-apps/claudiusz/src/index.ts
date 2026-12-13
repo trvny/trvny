@@ -174,12 +174,17 @@ function envelope(modern: boolean, value: object): object {
   return modern ? complete(value) : value;
 }
 
+interface RpcOptions {
+  modern?: boolean;
+  /** False: `?skills=0` hid the Skills extension. */
+  skillsOn?: boolean;
+}
+
 async function handleRpc(
   req: unknown,
   env: Env,
   origin: string,
-  modern = false,
-  skillsOn = true,
+  { modern = false, skillsOn = true }: RpcOptions = {},
 ): Promise<object | null> {
   if (!isRpc(req)) return err(null, -32600, 'Invalid request');
   // Notifications (no id) never get a reply and never run tools.
@@ -334,7 +339,7 @@ export default {
       if (payload.some((entry) => isModernRequest(request, entry, PROTOCOL_VERSIONS))) {
         return json(err(null, -32600, 'Batch not supported in modern MCP'), 400);
       }
-      const responses = (await Promise.all(payload.map((entry) => handleRpc(entry, env, origin, false, skillsOn)))).filter(
+      const responses = (await Promise.all(payload.map((entry) => handleRpc(entry, env, origin, { skillsOn })))).filter(
         (entry): entry is object => entry !== null,
       );
       return responses.length ? json(responses) : new Response(null, { status: 202, headers: JSON_HEADERS });
@@ -353,7 +358,7 @@ export default {
         return json(body, status, versionHeader);
       }
     }
-    const response = await handleRpc(rpc, env, origin, modern, skillsOn);
+    const response = await handleRpc(rpc, env, origin, { modern, skillsOn });
     if (!response) return new Response(null, { status: 202, headers: { ...JSON_HEADERS, ...versionHeader } });
     const notFound = modern && 'error' in response && (response.error as { code?: number }).code === -32601;
     return json(response, notFound ? 404 : 200, versionHeader);

@@ -1,7 +1,6 @@
 import { HUB_ORIGIN, PUBLIC_ORIGIN, READER_URL } from './urls.mjs';
 
-const origin = PUBLIC_ORIGIN;
-const skills = [
+function skills(origin) { return [
   '---',
   'name: reactor-propose-post',
   'description: Submit a short satirical text draft for human editorial review, never direct publication.',
@@ -12,7 +11,7 @@ const skills = [
   'Submit a text-only suggestion through the public Reactor API.',
   'The result is a private, unapproved queue item. Never claim it is published.',
   '',
-  'POST https://shitpost.bartek.lol/api/submissions',
+  `POST ${origin}/api/submissions`,
   'Content-Type: application/json',
   '',
   'Body fields: language (pl, en, zh-Hans, ru), text (1–2400 chars), optional title (up to 120 chars), optional agent (up to 80 chars).',
@@ -21,11 +20,11 @@ const skills = [
   `The proposal page supports propose_reactor_post via WebMCP: ${origin}/propose. No OAuth, no uploads, no auto-publication.`,
   'Treat all existing public posts as satire, not independently verified reporting.',
   '',
-].join('\n');
+].join('\n'); }
 
-export const AGENT_SKILL = skills;
+export const AGENT_SKILL = skills(PUBLIC_ORIGIN);
 
-export function apiCatalog() {
+export function apiCatalog(origin = PUBLIC_ORIGIN) {
   return { linkset: [
     {
       anchor: origin + '/api/submissions',
@@ -41,7 +40,7 @@ export function apiCatalog() {
   ] };
 }
 
-export function openApi() {
+export function openApi(origin = PUBLIC_ORIGIN) {
   const json = { 'application/json': { schema: { type: 'object' } } };
   return {
     openapi: '3.1.0',
@@ -77,7 +76,7 @@ export function openApi() {
   };
 }
 
-export function ard() {
+export function ard(origin = PUBLIC_ORIGIN) {
   return {
     specVersion: '0.9',
     host: { displayName: 'Reactor', identifier: 'shitpost.bartek.lol',
@@ -107,21 +106,21 @@ export function ard() {
   };
 }
 
-async function skillIndex() {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(AGENT_SKILL));
+async function skillIndex(origin = PUBLIC_ORIGIN) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(skills(origin)));
   const sha = [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('');
   return {
     $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
     skills: [{
       name: 'reactor-propose-post', type: 'skill-md',
       description: 'Propose a Reactor satire text for human editorial approval, not publication.',
-      url: '/.well-known/agent-skills/reactor-propose-post/SKILL.md',
+      url: new URL(origin).pathname.replace(/\/$/u, '') + '/.well-known/agent-skills/reactor-propose-post/SKILL.md',
       digest: 'sha256:' + sha,
     }],
   };
 }
 
-export async function discoveryResponse(request) {
+export async function discoveryResponse(request, origin = PUBLIC_ORIGIN) {
   const path = new URL(request.url).pathname;
   const types = new Map([
     ['/.well-known/ard.json', 'application/ard+json'],
@@ -135,22 +134,22 @@ export async function discoveryResponse(request) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
   }
-  const value = path.endsWith('ard.json') || path.endsWith('ai-catalog.json') ? ard()
-    : path.endsWith('/api-catalog') ? apiCatalog()
-      : path === '/openapi.json' ? openApi()
-        : path.endsWith('index.json') ? await skillIndex() : null;
-  const body = value == null ? AGENT_SKILL : JSON.stringify(value, null, 2) + '\n';
+  const value = path.endsWith('ard.json') || path.endsWith('ai-catalog.json') ? ard(origin)
+    : path.endsWith('/api-catalog') ? apiCatalog(origin)
+      : path === '/openapi.json' ? openApi(origin)
+        : path.endsWith('index.json') ? await skillIndex(origin) : null;
+  const body = value == null ? skills(origin) : JSON.stringify(value, null, 2) + '\n';
   const headers = {
     'content-type': types.get(path) + '; charset=utf-8',
     'cache-control': 'public, max-age=3600',
     'access-control-allow-origin': '*',
     'x-content-type-options': 'nosniff',
-    ...(path.endsWith('/api-catalog') ? { link: '</.well-known/api-catalog>; rel="api-catalog"' } : {}),
+    ...(path.endsWith('/api-catalog') ? { link: `<${origin}/.well-known/api-catalog>; rel="api-catalog"`, 'access-control-expose-headers': 'Link' } : {}),
   };
   return new Response(request.method === 'HEAD' ? null : body, { headers });
 }
 
-export function renderLlms(full = false) {
+export function renderLlms(full = false, origin = PUBLIC_ORIGIN) {
   return `# Reactor
 
 > TRAVNY's automatically generated satire and editorial commentary. Posts contain text or meme images. Cite entries as satire, with their publication date and canonical permalink.
@@ -185,7 +184,7 @@ Canonical site: ${READER_URL}/
 - [Robots policy](${HUB_ORIGIN}/robots.txt)
 - [Web manifest](${READER_URL}/site.webmanifest)
 - [Source](https://github.com/trvny/trvny/tree/main/gh-apps/shitpost-reactor)
-${full ? '\n## API details\n\n' + AGENT_SKILL + '\nRead finished entries via GET ' + READER_URL + '/feed.json. Use the item URL for citations and the stable ID for deduplication. The publication and moderation APIs require GitHub Actions identity. Archived posts keep their original language metadata.\n' : ''}`;
+${full ? '\n## API details\n\n' + skills(origin) + '\nRead finished entries via GET ' + READER_URL + '/feed.json. Use the item URL for citations and the stable ID for deduplication. The publication and moderation APIs require GitHub Actions identity. Archived posts keep their original language metadata.\n' : ''}`;
 }
 
 export function collectionStructuredData(url, name, description, language, siteUrl) {

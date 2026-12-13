@@ -67,7 +67,7 @@ function webMcpScript(basePath, enableProposals) {
         return { ok: false, error: 'Invalid language, text, title or agent.' };
       }
       try {
-        const response = await fetch('/api/submissions', {
+        const response = await fetch(${JSON.stringify(basePath + '/api/submissions')}, {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ language, text, title, agent }), signal,
         });
@@ -95,3 +95,5 @@ function webMcpScript(basePath, enableProposals) {
 
 export const WEBMCP_SCRIPT = webMcpScript('', true);
 export const HUB_WEBMCP_SCRIPT = webMcpScript(HUB_REACTOR_PATH, false);
+
+export const HUB_PROPOSAL_WEBMCP_SCRIPT = webMcpScript(HUB_REACTOR_PATH, true);

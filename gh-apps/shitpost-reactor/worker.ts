@@ -4,7 +4,7 @@ import type {
   ReactorRenderer, ReactorView, ResponseOptions,
 } from './models.ts';
 import { iconAsset, isIconPath } from './icons.mjs';
-import { WEBMCP_SCRIPT, HUB_WEBMCP_SCRIPT } from './webmcp.mjs';
+import { WEBMCP_SCRIPT, HUB_WEBMCP_SCRIPT, HUB_PROPOSAL_WEBMCP_SCRIPT } from './webmcp.mjs';
 import { discoveryResponse, renderLlms, collectionStructuredData } from './agent-discovery.mjs';
 import { publicJson, submitProposal, listProposals, getProposal, rejectProposal, submissionKey, releaseSlot } from './submissions.ts';
 import {
@@ -17,6 +17,7 @@ import { OUTPUT_LANGUAGES } from './languages.mjs';
 
 const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN, LEGACY_ORIGIN].map(origin => new URL(origin).hostname));
 const RELOCATED_PATHS = new Set(['/', '/archive', '/sitemap.xml', '/llms.txt', '/llms-full.txt']);
+const HUB_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const POST_PATH = /^\/posts\/(gh-\d+-\d+)$/u;
 const READER_PATHS = new Set([
   '/', '/archive', '/rss.xml', '/feed.xml', '/atom.xml', '/feed.json', '/sitemap.xml',
@@ -964,7 +965,7 @@ async function reviewProposals(request: Request, env: ReactorEnv, url: URL) {
 
 async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, renderPage: ReactorRenderer['view'], siteUrl = SITE_URL) {
   const basePath = new URL(siteUrl).pathname.replace(/\/$/u, '');
-  const found = await discoveryResponse(new Request(url.href));
+  const found = await discoveryResponse(new Request(url.href), env.HUB_RUNTIME ? READER_URL : SITE_URL);
   if (found) return found;
   if (url.pathname === '/healthz') return response('ok\n', 'text/plain; charset=utf-8', { cache: 'no-store' });
   // Wrangler injects this public build SHA during the authenticated deploy.
@@ -978,9 +979,9 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
   if (icon) return response(icon.body, icon.contentType, { cache: 'public, max-age=31536000, immutable' });
 
   if (url.pathname === '/3d7f6f7c227e7f3cd4010a286e1e6065.txt') return response('3d7f6f7c227e7f3cd4010a286e1e6065\n', 'text/plain; charset=utf-8', { cache: 'public, max-age=86400' });
-  if (url.pathname === '/webmcp.js') return response(basePath ? HUB_WEBMCP_SCRIPT : WEBMCP_SCRIPT, 'text/javascript; charset=utf-8');
+  if (url.pathname === '/webmcp.js') return response(basePath ? (env.HUB_RUNTIME ? HUB_PROPOSAL_WEBMCP_SCRIPT : HUB_WEBMCP_SCRIPT) : WEBMCP_SCRIPT, 'text/javascript; charset=utf-8');
   if (url.pathname === '/robots.txt') return response(renderRobots(), 'text/plain; charset=utf-8', { cache: 'public, max-age=86400' });
-  if (url.pathname === '/llms.txt' || url.pathname === '/llms-full.txt') return response(renderLlms(url.pathname === '/llms-full.txt'), 'text/plain; charset=utf-8', { cache: 'public, max-age=3600' });
+  if (url.pathname === '/llms.txt' || url.pathname === '/llms-full.txt') return response(renderLlms(url.pathname === '/llms-full.txt', env.HUB_RUNTIME ? READER_URL : SITE_URL), 'text/plain; charset=utf-8', { cache: 'public, max-age=3600' });
   if (url.pathname === '/site.webmanifest' || url.pathname === '/manifest.json') {
     return response(renderManifest(basePath), 'application/manifest+json; charset=utf-8', { cache: 'public, max-age=86400' });
   }
@@ -990,9 +991,9 @@ async function handleGet(url: URL, env: ReactorEnv, ctx: ExecutionContext, rende
 
   if (url.pathname === '/propose') {
     return renderHtml(renderPage, pageView({
-      mode: 'propose', posts: [], title: 'Propose a Reactor post',
+      mode: 'propose', posts: [], siteUrl, title: 'Propose a Reactor post',
       description: 'Submit a text-only satire draft for private editorial review.',
-      language: 'en', robots: 'noindex,follow', canonicalUrl: SITE_URL + '/propose', structuredData: '',
+      language: 'en', robots: 'noindex,follow', canonicalUrl: siteUrl + '/propose', structuredData: '',
     }));
   }
   if (url.pathname === '/archive') return renderArchive(env, url, renderPage, siteUrl);
@@ -1036,17 +1037,29 @@ export function createWorker(renderPage: ReactorRenderer['page']) {
       const url = new URL(request.url);
       if (url.origin === HUB_ORIGIN && url.pathname.startsWith(HUB_REACTOR_PATH + '/')) {
         const path = url.pathname.slice(HUB_REACTOR_PATH.length);
+        if (env.HUB_RUNTIME) {
+          url.pathname = path;
+          if (request.method === 'POST' && path === '/api/publish') return publish(request, env);
+          if (path === '/api/submissions' && request.method === 'POST') return submitProposal(request, env);
+          if ((path === '/api/submissions' && request.method === 'GET') || path.startsWith('/api/submissions/')) return reviewProposals(request, env, url);
+          const discovery = await discoveryResponse(new Request(url, { method: request.method }), READER_URL);
+          if (discovery) return discovery;
+        }
         if (request.method !== 'GET' && request.method !== 'HEAD') {
           return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
         }
-        if (!READER_PATHS.has(path) && !POST_PATH.test(path) && !isIconPath(path)) {
+        if (!READER_PATHS.has(path) && !POST_PATH.test(path) && !isIconPath(path) && !(env.HUB_RUNTIME && ['/propose', '/healthz', '/version'].includes(path))) {
           return new Response('not found\n', { status: 404 });
         }
         url.pathname = path;
         const inner = new Request(url, { method: request.method });
-        const result = await handleGet(url, env, ctx, view => renderPage(inner, view, env, ctx), READER_URL);
+        const result = await handleGet(url, env, ctx, view => renderPage(inner, { ...view, hubRuntime: env.HUB_RUNTIME }, env, ctx), READER_URL);
         const headers = new Headers(result.headers);
         headers.set('x-reactor-reader', '1');
+        if (env.HUB_RUNTIME) {
+          headers.set('content-security-policy', HUB_CSP);
+          if (['/rss.xml', '/feed.xml', '/atom.xml', '/feed.json'].includes(path)) headers.set('access-control-allow-origin', '*');
+        }
         return new Response(request.method === 'HEAD' ? null : result.body, { status: result.status, headers });
       }
       if (request.method === 'POST' && url.pathname === '/api/publish') return publish(request, env);

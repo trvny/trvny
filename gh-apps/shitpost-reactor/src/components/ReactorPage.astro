@@ -11,7 +11,7 @@ const archive = mode === 'archive';
 const proposal = mode === 'propose';
 const route = (path: string) => basePath + path;
 const reader = (path: string) => proposal ? READER_URL + path : route(path);
-const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
+const discovery = (path: string) => view.hubRuntime ? route(path) : basePath ? PUBLIC_ORIGIN + path : path;
 ---
 <!doctype html>
 <html lang={language}>
@@ -77,12 +77,12 @@ const discovery = (path: string) => basePath ? PUBLIC_ORIGIN + path : path;
     <div class="rule" aria-hidden="true"></div>
     <main class={post ? 'reading' : 'listing'}>
       {archive && <><h2>Full archive</h2><p class="meta">Newest first · up to 25 entries per page</p></>}
-      {proposal ? <p>Browser agents can use <code>propose_reactor_post</code> to send a text draft for private editorial review. <a href={PUBLIC_ORIGIN + '/.well-known/agent-skills/reactor-propose-post/SKILL.md'}>Submission instructions</a>.</p> : posts.length ? posts.map(entry => <PostCard {entry} detail={post} />) : <p>{archive ? 'Nothing published yet.' : 'Pierwsze wydanie w przygotowaniu.'}</p>}
+      {proposal ? <p>Browser agents can use <code>propose_reactor_post</code> to send a text draft for private editorial review. <a href={discovery('/.well-known/agent-skills/reactor-propose-post/SKILL.md')}>Submission instructions</a>.</p> : posts.length ? posts.map(entry => <PostCard {entry} detail={post} />) : <p>{archive ? 'Nothing published yet.' : 'Pierwsze wydanie w przygotowaniu.'}</p>}
       {archive && <nav aria-label="Archive navigation" class="feeds">
         <a href={reader('/archive')}>Newest</a>{newerHref && <a rel="prev" href={newerHref}>← Newer 25</a>}{olderHref && <a rel="next" href={olderHref}>Older 25 →</a>}
       </nav>}
     </main>
-    <footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href={reader('/')}>Reactor home</a><a href={reader('/archive')}>Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a>{!proposal && <a href={PUBLIC_ORIGIN + '/propose'}>Propose a post</a>}</nav></footer>
+    <footer lang="en"><nav class="feeds" aria-label="More from TRAVNY"><a href={reader('/')}>Reactor home</a><a href={reader('/archive')}>Full archive</a><a href="https://bartek.lol/">Back to TRAVNY</a><a href="https://bartek.lol/teksty/">All texts</a>{!proposal && <a href={discovery('/propose')}>Propose a post</a>}</nav></footer>
   </div>
   <script is:inline src={route('/webmcp.js')} defer></script>
 </body>

@@ -12,11 +12,11 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261203.1",
+    "@cloudflare/workers-types": "5.20261208.1",
     "@astrojs/cloudflare": "14.4.10",
     "astro": "7.4.14",
     "vitest": "5.1.2",
-    "wrangler": "4.171.0",
+    "wrangler": "4.172.1",
     "typescript": "7.0.2"
   },
   "dependencies": {

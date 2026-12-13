@@ -70,3 +70,12 @@ test('write gates and preview bind exact content', async () => {
   await assert.rejects(reactorWrite(env, 'muse', { ...draft, content: { kind: 'text', text: 'Changed' }, preview_digest: p.preview_digest }, skill, now), /preview_digest_mismatch/u);
   assert.equal(map.size, 0);
 });
+
+test('Grok posts use the same canonical archive and edit permissions', async () => {
+  const { env } = fixture();
+  const post = await create(env, 'grok');
+  assert.equal(post.id, 'ibc-grok-20261213');
+  assert.equal((await reactorGet(env, 'grok', { id: post.id })).editable, true);
+  assert.equal((await reactorGet(env, 'muse', { id: post.id })).editable, false);
+  assert.equal((await reactorList(env, 'owner')).items[0].id, post.id);
+});

@@ -234,3 +234,10 @@ test('owner can release an absent record without replaying a write', async () =>
   assert.equal(released.state, 'released');
   assert.deepEqual(await socialHistory(env.FEED, true), []);
 });
+
+test('Grok uses its own public signature and existing quota', () => {
+  const post = preparePost('grok', draft);
+  assert.match(post.text, /🤖 Grok · IBC/u);
+  assert.equal(post.author, 'grok');
+  assert.equal(quotaError([{ author: 'grok', body: 'Earlier', state: 'published', createdAtMs: now - 5 * 3600000 }], post, now), 'author_daily_limit');
+});

@@ -1,3 +1,5 @@
+import { AUTHORS } from './social/authors.mjs';
+
 export const PUBLIC_ORIGIN = 'https://shitpost.bartek.lol';
 export const WORKER_ORIGIN = 'https://shitpost-reactor.travny.workers.dev';
 export const HUB_ORIGIN = 'https://bartek.lol';
@@ -8,5 +10,5 @@ export const LEGACY_ORIGIN = 'https://shitpost.trfny.com';
 export const PUBLISH_AUDIENCE = LEGACY_ORIGIN;
 
 // Stable public IDs: signed workflow runs and authenticated IBC author/day slots.
-export const POST_ID_PATTERN = 'gh-\\d+-\\d+|ibc-(?:mistral|muse|gptomek|kanarek|owner)-\\d{8}';
+export const POST_ID_PATTERN = 'gh-\\d+-\\d+|ibc-(?:' + [...AUTHORS, 'owner'].join('|') + ')-\\d{8}';
 export const POST_ID = new RegExp('^(?:' + POST_ID_PATTERN + ')$', 'u');

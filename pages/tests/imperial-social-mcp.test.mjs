@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
 
 const editorial = await readFile(new URL('../reactor/social/skills/imperial-editorial/SKILL.md', import.meta.url), 'utf8');
-const env = { IBC_MUSE_TOKEN: 'm'.repeat(32), IBC_OWNER_TOKEN: 'o'.repeat(32), IBC_DIGEST_TOKEN: 'd'.repeat(32),
+const env = { IBC_MUSE_TOKEN: 'm'.repeat(32), IBC_OWNER_TOKEN: 'o'.repeat(32), IBC_DIGEST_TOKEN: 'd'.repeat(32), IBC_GROK_TOKEN: 'g'.repeat(32),
   FEED: { get: async () => null } };
 const url = 'https://bartek.lol/shitpost/mcp';
 const req = (method, params, token = env.IBC_MUSE_TOKEN, target = url, headers = {}) => new Request(target, {
@@ -69,4 +69,12 @@ test('MCP App resource and independent extension toggles', async () => {
   assert.ok(off.result.tools.some(item => item.name === 'reactor_edit'));
   const resources = await rpc('resources/list', {}, undefined, url + '?skills=0');
   assert.ok(resources.result.resources.some(item => item.uri === uri));
+});
+
+test('Grok authentication selects its own identity without author override', async () => {
+  const args = { lane: 'poetry', text: 'Black hole office hours', language: 'en' };
+  const preview = await rpc('tools/call', { name: 'preview_post', arguments: args }, env.IBC_GROK_TOKEN);
+  assert.match(JSON.parse(preview.result.content[0].text).text, /🤖 Grok · IBC/u);
+  const status = await rpc('tools/call', { name: 'editorial_status', arguments: {} }, env.IBC_GROK_TOKEN);
+  assert.equal(JSON.parse(status.result.content[0].text).author, 'grok');
 });

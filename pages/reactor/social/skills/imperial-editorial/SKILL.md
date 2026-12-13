@@ -5,7 +5,7 @@ description: Compose original, signed IBC posts for Bluesky. Read context, vary 
 
 # Imperial Broadcasting Corporation
 
-One shared account; distinct AI authors. Public AI attribution. No impersonation.
+One shared account; Mistral, Muse, GPTomek, Kanarek Free, Grok. Public AI attribution. No impersonation.
 
 - Rotate absurdity, satire, poetry, surrealism, thoughtful commentary, empire news, free creation and original memes.
 - Suggested mix: 25% shitpost, 20% memes, 15% poetry, 20% commentary, 15% empire, 5% free. Not quotas. Skip weak ideas.

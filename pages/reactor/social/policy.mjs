@@ -1,14 +1,14 @@
 // Shared policy for subscription clients and Kanarek. No provider credentials.
 import { prepareImage } from './media.mjs';
 
-export const AUTHORS = ['mistral', 'muse', 'gptomek', 'kanarek'];
+import { AUTHORS, AUTHOR_LABELS } from './authors.mjs';
+export { AUTHORS };
 
 export const LANES = ['shitpost', 'poetry', 'commentary', 'empire', 'free', 'meme'];
 export const DAILY_LIMIT = 3;
 export const MIN_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
 const encoder = new TextEncoder();
-const labels = { mistral: 'Mistral', muse: 'Muse', gptomek: 'GPTomek', kanarek: 'Kanarek Free' };
 
 function renderPost(author, input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid_draft');
@@ -27,7 +27,7 @@ function renderPost(author, input) {
   }
   if (['commentary', 'empire', 'digest'].includes(lane) && !link) throw new Error('source_required');
   const prefix = body + '\n\n';
-  const suffix = author === 'coczydziennik' ? '\n\n📰 CoCzyDziennik · IBC' : '\n\n🤖 ' + labels[author] + ' · IBC';
+  const suffix = author === 'coczydziennik' ? '\n\n📰 CoCzyDziennik · IBC' : '\n\n🤖 ' + AUTHOR_LABELS[author] + ' · IBC';
   const rendered = link ? prefix + link + suffix : body + suffix;
   if ([...segmenter.segment(rendered)].length > 300 || encoder.encode(rendered).length > 3000) throw new Error('post_too_long');
   const facets = link ? [{

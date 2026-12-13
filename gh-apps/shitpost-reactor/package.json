@@ -7,8 +7,7 @@
     "generate": "node generate.mjs",
     "publish": "node publish.mjs",
     "test": "vitest run",
-    "check": "npm test && npm run build && npm run typecheck && node --test test/build-smoke.mjs && wrangler deploy --dry-run --outdir .wrangler/dry-run",
-    "deploy": "node deploy.mjs",
+    "check": "npm test && npm run build && npm run typecheck && node --test test/build-smoke.mjs",
     "build": "astro build",
     "typecheck": "tsc --noEmit"
   },

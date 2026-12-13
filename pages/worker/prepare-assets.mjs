@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { argv } from 'node:process';
+import { argv, env } from 'node:process';
 
 export function assetsConfig(base, routes) {
   if (routes.version !== 1 || !Array.isArray(routes.include) || !Array.isArray(routes.exclude)) {
@@ -34,7 +34,10 @@ async function prepare() {
   const routes = JSON.parse(await readFile(new URL('../site/_routes.json', import.meta.url), 'utf8'));
   const output = new URL('dist/', import.meta.url);
   await mkdir(output, { recursive: true });
-  await writeFile(new URL('wrangler.json', output), JSON.stringify(assetsConfig(base, routes), null, 2) + '\n');
+  const config = assetsConfig(base, routes);
+  const sha = env.WORKERS_CI_COMMIT_SHA;
+  if (sha && /^[a-f0-9]{40}$/u.test(sha)) config.vars = { ...config.vars, DEPLOY_COMMIT: sha };
+  await writeFile(new URL('wrangler.json', output), JSON.stringify(config, null, 2) + '\n');
 }
 
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) await prepare();

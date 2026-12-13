@@ -28,7 +28,9 @@ test('hub Worker preserves Pages route precedence', () => {
   assert.equal(config.assets.binding, 'ASSETS');
   assert.equal(config.assets.not_found_handling, '404-page');
   assert.equal(config.assets.html_handling, 'auto-trailing-slash');
-  assert.ok(config.services.some(binding => binding.binding === 'REACTOR_SERVICE'));
+  assert.ok(!config.services.some(binding => binding.binding === 'REACTOR_SERVICE'));
+  assert.deepEqual(config.r2_buckets, [{ binding: 'FEED', bucket_name: 'shitpost-reactor' }]);
+  assert.ok(config.ratelimits.some(binding => binding.name === 'SUBMISSION_LIMIT' && binding.namespace_id === '9361201'));
   assert.ok(!config.services.some(binding => binding.binding === 'HUB_BACKEND'));
   assert.equal(base.assets, undefined);
 });

@@ -117,7 +117,8 @@ export async function submitProposal(request: Request, env: ReactorEnv) {
     return publicJson({ error: 'content_type_required' }, 415);
   }
   const origin = request.headers.get('origin');
-  if (origin && !['https://shitpost.bartek.lol', 'https://shitpost-reactor.travny.workers.dev'].includes(origin)) {
+  const allowedOrigins = env.HUB_RUNTIME ? ['https://bartek.lol'] : ['https://shitpost.bartek.lol', 'https://shitpost-reactor.travny.workers.dev'];
+  if (origin && !allowedOrigins.includes(origin)) {
     return publicJson({ error: 'forbidden_origin' }, 403);
   }
   if (!env.FEED || !env.SUBMISSION_LIMIT?.limit) return publicJson({ error: 'submission_service_unavailable' }, 503);

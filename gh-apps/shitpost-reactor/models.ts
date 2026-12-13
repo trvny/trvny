@@ -30,6 +30,7 @@ export type IndexState = { entries: IndexEntry[]; complete: boolean; etag: strin
 
 export type ReactorEnv = {
   FEED: R2Bucket;
+  HUB_RUNTIME?: boolean;
   DEPLOY_COMMIT?: string;
   SUBMISSION_LIMIT?: RateLimit;
 };
@@ -44,6 +45,7 @@ export type PostView = {
 };
 export type ReactorView = {
   mode: 'home' | 'archive' | 'post' | 'propose';
+  hubRuntime?: boolean;
   basePath: string;
   posts: PostView[];
   title: string;

@@ -5,6 +5,9 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "pages/**"
+      - "gh-apps/shitpost-reactor/**"
+      - "gh-apps/package.json"
+      - "gh-apps/package-lock.json"
       - ".github/scripts/indexnow*.cjs"
       - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
@@ -12,6 +15,9 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "pages/**"
+      - "gh-apps/shitpost-reactor/**"
+      - "gh-apps/package.json"
+      - "gh-apps/package-lock.json"
       - ".github/scripts/indexnow*.cjs"
       - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
@@ -76,7 +82,7 @@ jobs:
         run: |
           sh worker/build-assets.sh
           npm run deploy:worker -- --dry-run --outdir "$RUNNER_TEMP/hub-assets"
-          node --test tests/production/worker-assets.test.mjs
+          node --test tests/production/worker-assets.test.mjs tests/production/reactor-runtime.test.mjs
 
       - name: Detect Worker deployment changes
         if: ${{ github.event_name == 'push' }}
@@ -91,7 +97,7 @@ jobs:
             echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
           else
             changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
-            if grep -q '^pages/' <<<"$changed"; then
+            if grep -Eq '^(pages/|gh-apps/(shitpost-reactor/|package(-lock)?\.json$))' <<<"$changed"; then
               echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
             else
               echo "worker_deploy_expected=false" >> "$GITHUB_OUTPUT"

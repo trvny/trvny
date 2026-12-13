@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import site from '../../worker/site.js';
+import { createSite } from '../../worker/site.js';
+
+const site = createSite(() => Response.json({ items: [] }));
 
 const root = new URL('../../site/', import.meta.url);
 const ctx = { waitUntil() {}, passThroughOnException() {} };
@@ -23,7 +25,6 @@ function env() {
     } },
     TVPI_SERVICE: { fetch: () => new Response(null, { status: 503 }) },
     WEATHER_SERVICE: { fetch: () => Response.json({ state: 'test' }) },
-    REACTOR_SERVICE: { fetch: () => Response.json({ items: [] }) },
   };
 }
 

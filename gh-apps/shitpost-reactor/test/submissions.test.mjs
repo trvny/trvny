@@ -218,7 +218,7 @@ test('API discovery does not advertise remote MCP and skill digest matches serve
   assert.equal(ard.entries[0].url, base + '/.well-known/api-catalog');
   const catalog = await worker.fetch(new Request(base + '/.well-known/api-catalog', { method: 'HEAD' }), {});
   assert.equal(catalog.status, 200);
-  assert.equal(catalog.headers.get('link'), '</.well-known/api-catalog>; rel="api-catalog"');
+  assert.equal(catalog.headers.get('link'), `<${base}/.well-known/api-catalog>; rel="api-catalog"`);
   assert.match(catalog.headers.get('content-type'), /^application\/linkset\+json/u);
   assert.equal(await catalog.text(), '');
   const index = await (await worker.fetch(new Request(base + '/.well-known/agent-skills/index.json'), {})).json();

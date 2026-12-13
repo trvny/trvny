@@ -38,10 +38,6 @@
     {
       "binding": "WEATHER_SERVICE",
       "service": "weather"
-    },
-    {
-      "binding": "REACTOR_SERVICE",
-      "service": "shitpost-reactor"
     }
   ],
   "ratelimits": [
@@ -60,7 +56,21 @@
         "limit": 30,
         "period": 60
       }
+    },
+    {
+      "name": "SUBMISSION_LIMIT",
+      "namespace_id": "9361201",
+      "simple": {
+        "limit": 2,
+        "period": 60
+      }
     }
   ],
-  "keep_vars": true
+  "keep_vars": true,
+  "r2_buckets": [
+    {
+      "binding": "FEED",
+      "bucket_name": "shitpost-reactor"
+    }
+  ]
 }

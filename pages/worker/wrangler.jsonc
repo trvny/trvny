@@ -5,7 +5,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": {
-    "BLUESKY_HANDLE": "bartek.lol"
+    "BLUESKY_HANDLE": "bartek.lol",
+    "IBC_AUTH_DIAGNOSTICS": "true"
   },
   "d1_databases": [
     {

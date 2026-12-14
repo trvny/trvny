@@ -1,5 +1,6 @@
 import { machineIdentity } from './identity.mjs';
 import { oauthIdentity, oauthChallenge } from './oauth.mjs';
+import { handshakeReceipt } from './handshake.mjs';
 import { boundedText, isObject } from '../../../gh-apps/core/http-response.ts';
 import { complete, discoverResult, isModernRequest, modernRequestError, withoutModernFields, MODERN_MCP_VERSION } from '../../../gh-apps/core/mcp-modern.ts';
 import { withMcpSkills, skillsForRequest, skillsCapabilities, skillsExtensionEnabled, InvalidToolArgumentsError } from '../../../gh-apps/core/mcp-skills.ts';
@@ -202,9 +203,12 @@ async function handleMcp(request, env, editorial, author, payload, fetcher) {
 export async function handleSocialRequest(request, env, editorial, fetcher = fetch) {
   const url = new URL(request.url);
   const digest = url.pathname === '/shitpost/social/digest';
-  if (url.origin !== 'https://bartek.lol' ||
-      (request.headers.has('origin') && request.headers.get('origin') !== url.origin)) return json({ error: 'forbidden' }, 403);
+  if (url.origin !== 'https://bartek.lol') return json({ error: 'forbidden' }, 403);
   const author = machineIdentity(request, env) ?? (digest ? null : await oauthIdentity(request, env));
+  if (request.headers.has('origin') && request.headers.get('origin') !== url.origin) {
+    if (!digest) await handshakeReceipt(env, author, 'rejected', 403);
+    return json({ error: 'forbidden' }, 403);
+  }
   if (!author || (digest ? author !== 'digest' : author === 'digest')) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': digest ? 'Bearer' : oauthChallenge(env) });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' });
   if (!env.FEED) return json({ error: 'storage_unavailable' }, 503);
@@ -221,7 +225,12 @@ export async function handleSocialRequest(request, env, editorial, fetcher = fet
       if (!isObject(payload) || Object.keys(payload).some(key => key !== 'date')) return json({ error: 'invalid_digest' }, 400);
       return json(await relayDigest(env, payload.date, fetcher));
     }
-    return await handleMcp(request, env, editorial, author, payload, fetcher);
+    const response = await handleMcp(request, env, editorial, author, payload, fetcher);
+    const stage = payload?.method === 'initialize' ? 'initialize' :
+      payload?.method === 'server/discover' ? 'discover' :
+      payload?.method === 'tools/list' ? 'tools-list' : null;
+    if (stage) await handshakeReceipt(env, author, stage, response.status);
+    return response;
   } catch (error) {
     return digest ? json({ error: failure(error).content[0].text }, 409) : json(rpcError(payload?.id, -32603, 'Internal error'), 500);
   }

@@ -25,7 +25,7 @@ function fixture() {
       },
       async put(key, body, options) {
         const prev = map.get(key);
-        if (prev ? options.onlyIf.etagMatches !== prev.etag : options.onlyIf.etagDoesNotMatch !== '*') return null;
+        if (options.onlyIf && (prev ? options.onlyIf.etagMatches !== prev.etag : options.onlyIf.etagDoesNotMatch !== '*')) return null;
         map.set(key, { etag: String(++rev), body });
         return {};
       },
@@ -49,7 +49,7 @@ async function authorize(env, clientId, accessCode = env.IBC_TOKEN, author = 'gr
   for (const id of AUTHORS) assert.ok(html.includes('value="' + id + '"'));
   const nonce = /name="nonce" value="([^"]+)"/u.exec(html)[1];
   const result = await handleOAuth(form(issuer + '/authorize', { nonce, author, access_code: accessCode }, { Origin: origin }), env);
-  if (result.status !== 302) return result;
+  if (result.status !== 303) return result;
   assert.equal(result.headers.get('Referrer-Policy'), 'no-referrer');
   const location = new URL(result.headers.get('Location'));
   assert.equal(location.origin + location.pathname, redirect);
@@ -154,8 +154,11 @@ test('browser authorization accepts opaque Origin only with valid form state and
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const nonce = /name="nonce" value="([^"]+)"/u.exec(await page.text())[1];
   const fields = { nonce, author: 'mistral', access_code: env.IBC_TOKEN };
-  assert.equal(page.headers.get('Content-Security-Policy').split(';').at(-1).trim(),
-    "form-action 'self' " + new URL(redirect).origin);
+  const csp = page.headers.get('Content-Security-Policy');
+  assert.match(csp, /default-src 'none'/u);
+  assert.match(csp, /base-uri 'none'/u);
+  assert.match(csp, /frame-ancestors 'none'/u);
+  assert.doesNotMatch(csp, /form-action/u);
   for (const foreign of ['https://other.example', 'https://bartek.lol.evil.example']) {
     const rejected = await handleOAuth(form(issuer + '/authorize', fields, { Origin: foreign }), env);
     assert.equal(rejected.status, 403);
@@ -166,7 +169,7 @@ test('browser authorization accepts opaque Origin only with valid form state and
   assert.equal((await expired.json()).error, 'expired_or_invalid_authorization');
   for (const browserOrigin of [origin, 'null']) {
     const accepted = await handleOAuth(form(issuer + '/authorize', fields, { Origin: browserOrigin }), env);
-    assert.equal(accepted.status, 302);
+    assert.equal(accepted.status, 303);
     assert.equal(accepted.headers.get('Referrer-Policy'), 'no-referrer');
   }
   const opaqueInvalid = await handleOAuth(form(issuer + '/authorize', { ...fields, nonce: 'invalid' }, { Origin: 'null' }), env);
@@ -176,4 +179,38 @@ test('browser authorization accepts opaque Origin only with valid form state and
   const opaqueOwner = await handleOAuth(form(issuer + '/authorize', { ...fields, author: 'owner' }, { Origin: 'null' }), env);
   assert.equal(opaqueOwner.status, 401);
   assert.equal(opaqueBadCode.headers.get('Content-Security-Policy'), page.headers.get('Content-Security-Policy'));
+});
+
+test('onboarding receipts identify successful authorize, exchange and discovery without credentials', async () => {
+  const env = fixture();
+  env.IBC_AUTH_DIAGNOSTICS = 'true';
+  const client_id = await register(env);
+  const code = await authorize(env, client_id, env.IBC_TOKEN, 'muse');
+  const root = 'social/private/oauth-diagnostics/muse/';
+  const receipt = async (stage, status) => {
+    const value = await (await env.FEED.get(root + stage + '.json')).json();
+    assert.deepEqual(Object.keys(value).sort(), ['at', 'status']);
+    assert.ok(Number.isFinite(Date.parse(value.at)));
+    assert.equal(value.status, status);
+  };
+  await receipt('authorize', 303);
+  assert.equal(await env.FEED.get(root + 'token.json'), null);
+  const exchanged = await token(env, { ...codeArgs(client_id, code), scope: '' });
+  assert.equal(exchanged.status, 200);
+  assert.equal(exchanged.headers.get('Pragma'), 'no-cache');
+  await receipt('token', 200);
+  const { access_token } = await exchanged.json();
+  const rpc = (method, params, headers = {}) => handleSocialRequest(new Request(resource, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access_token, ...headers },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  }), env, editorial);
+  const initialized = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  assert.equal((await initialized.json()).result.protocolVersion, '2025-06-18');
+  await receipt('initialize', 200);
+  const listed = await rpc('tools/list', {}, { 'MCP-Protocol-Version': '2025-06-18' });
+  assert.ok((await listed.json()).result.tools.some(item => item.name === 'editorial_status'));
+  await receipt('tools-list', 200);
+  const foreign = await rpc('tools/list', {}, { Origin: 'https://foreign.example' });
+  assert.equal(foreign.status, 403);
+  await receipt('rejected', 403);
 });

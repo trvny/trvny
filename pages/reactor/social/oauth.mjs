@@ -5,6 +5,7 @@ import { timingSafeEqual } from '../../../gh-apps/core/auth.ts';
 import { HUB_ORIGIN, HUB_REACTOR_PATH } from '../urls.mjs';
 import { EDITORS, acceptsCredential, credentialFor } from './identity.mjs';
 import { AUTHORS, AUTHOR_LABELS } from './authors.mjs';
+import { handshakeReceipt } from './handshake.mjs';
 
 const ROOT = HUB_REACTOR_PATH + '/oauth';
 const ISSUER = HUB_ORIGIN + ROOT;
@@ -22,7 +23,7 @@ const encoder = new TextEncoder();
 const now = () => Math.floor(Date.now() / 1000);
 const random = () => b64url(crypto.getRandomValues(new Uint8Array(24)));
 const json = (value, status = 200) => Response.json(value, { status, headers: {
-  'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff',
+  'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff',
 } });
 const error = (code, status = 400) => json({ error: code }, status);
 const prefix = (kind, author) => 'ibc_' + kind + '_' + author;
@@ -139,14 +140,15 @@ function login(env, pending, nonce, failed = false, selected = '') {
     escape(nonce) + '"><label>Author<select name="author" required><option value="">Choose author</option>' + options +
     '</select></label><label>Access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
     status: failed ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-      // Chromium applies form-action to redirects as well; allow the registered callback origin.
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " + callback.origin,
+      // Chromium can enforce form-action across the entire client callback chain.
+      // Fixed same-origin form target, escaped content, no scripts/base/frames.
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       // Preserve same-origin where supported; privacy clients may still send an opaque Origin.
       'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' },
   });
 }
 
-function scopeValid(value) { return value === null || value === SCOPE; }
+function scopeValid(value) { return value === null || value.trim() === '' || value.trim() === SCOPE; }
 async function authorization(request, env, secret) {
   if (request.method === 'GET') {
     const p = new URL(request.url).searchParams;
@@ -173,13 +175,17 @@ async function authorization(request, env, secret) {
   if (!EDITORS.includes(author) || !acceptsCredential(env, author, p.get('access_code'))) return login(env, pending, nonce, true, author);
   const key = await roleKey(env, author);
   if (!key) return login(env, pending, nonce, true, author);
-  const code = await sign(prefix('code', author), { ...pending, sub: author, aud: RESOURCE, scope: SCOPE,
-    grant: random(), exp: now() + CODE_TTL }, key);
+  // State belongs in the callback, not the signed code. Keep code payload compact.
+  const { clientId, redirect: redirectUri, challenge, resource } = pending;
+  const code = await sign(prefix('code', author), { clientId, redirect: redirectUri, challenge, resource,
+    sub: author, aud: RESOURCE, scope: SCOPE, grant: random(), exp: now() + CODE_TTL }, key);
   const redirect = new URL(pending.redirect);
   redirect.searchParams.set('code', code);
   redirect.searchParams.set('iss', ISSUER);
   if (pending.state !== null) redirect.searchParams.set('state', pending.state);
-  return new Response(null, { status: 302, headers: { Location: redirect.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  await handshakeReceipt(env, author, 'authorize', 303);
+  // 303 guarantees a GET to the callback, never forwards the password POST.
+  return new Response(null, { status: 303, headers: { Location: redirect.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 }
 
 // Bounded, per-author CAS registry: one-time code exchange and rotating refresh.
@@ -207,7 +213,9 @@ async function rotateGrant(env, auth, fromCode) {
     onlyIf: stored ? { etagMatches: stored.etag } : { etagDoesNotMatch: '*' },
     httpMetadata: { contentType: 'application/json' },
   });
-  return saved ? json(tokens) : error('temporarily_unavailable', 503);
+  if (!saved) return error('temporarily_unavailable', 503);
+  if (fromCode) await handshakeReceipt(env, author, 'token', 200);
+  return json(tokens);
 }
 
 async function exchange(request, env, secret) {

@@ -16,7 +16,9 @@ import { OUTPUT_LANGUAGES } from '../languages.mjs';
 
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const VERSIONS = [MODERN_MCP_VERSION, ...LEGACY];
-const SERVER = { name: 'imperial-social', title: 'Imperial Broadcasting Corporation', version: '0.1.0' };
+const SERVER = { name: 'imperial-social', title: 'Imperial Broadcasting Corporation', version: '0.2.0',
+  description: 'Editorial desk for Reactor and Bluesky.', websiteUrl: 'https://bartek.lol/shitpost/',
+  icons: [{ src: 'https://bartek.lol/shitpost/favicon.svg', mimeType: 'image/svg+xml', sizes: ['any'] }] };
 const INSTRUCTIONS = 'Read imperial-editorial skill. Preview then publish identical draft; skip weak ideas.';
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } };
 const APP_URI = 'ui://ibc/console/v1';

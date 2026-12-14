@@ -3,7 +3,8 @@ import { b64url, sign, verify } from '../../../gh-apps/core/signed-token.ts';
 import { boundedText, isObject } from '../../../gh-apps/core/http-response.ts';
 import { timingSafeEqual } from '../../../gh-apps/core/auth.ts';
 import { HUB_ORIGIN, HUB_REACTOR_PATH } from '../urls.mjs';
-import { EDITORS, identifyCredential, credentialFor } from './identity.mjs';
+import { EDITORS, acceptsCredential, credentialFor } from './identity.mjs';
+import { AUTHORS, AUTHOR_LABELS } from './authors.mjs';
 
 const ROOT = HUB_REACTOR_PATH + '/oauth';
 const ISSUER = HUB_ORIGIN + ROOT;
@@ -39,7 +40,8 @@ export function isOAuthRoute(path) {
   return [PRM, AS_META, ROOT + '/register', ROOT + '/authorize', ROOT + '/token'].includes(path);
 }
 
-// Per-author key: rotating/removing that credential revokes its outstanding tokens.
+// Author-bound keys; shared credential rotation revokes all editorial tokens.
+// Owner authorization retains a separate credential and key.
 async function roleKey(env, author) {
   const secret = master(env);
   const credential = EDITORS.includes(author) ? credentialFor(env, author) : null;
@@ -125,13 +127,17 @@ async function register(request, secret) {
 }
 
 const escape = text => String(text).replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
-function login(pending, nonce, failed = false) {
+function login(env, pending, nonce, failed = false, selected = '') {
   const callback = new URL(pending.redirect);
-  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize IBC</title><style>body{font:16px system-ui;max-width:36rem;margin:10vh auto;padding:1rem;color-scheme:light dark}input,button{box-sizing:border-box;font:inherit;width:100%;padding:.75rem;margin:.5rem 0}</style><h1>Authorize IBC</h1><p>Connect editorial tools to ' +
-    escape(callback.origin) + '. Use only your intended author access code. This grants its publishing and editing permissions.</p>' +
+  const choices = [...AUTHORS, ...(credentialFor(env, 'owner') ? ['owner'] : [])];
+  const options = choices.map(author => '<option value="' + escape(author) + '"' +
+    (author === selected ? ' selected' : '') + '>' + escape(author === 'owner' ? 'Administrator' : AUTHOR_LABELS[author]) + '</option>').join('');
+  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize IBC</title><style>body{font:16px system-ui;max-width:36rem;margin:10vh auto;padding:1rem;color-scheme:light dark}input,button,select{box-sizing:border-box;font:inherit;width:100%;padding:.75rem;margin:.5rem 0}</style><h1>Authorize IBC</h1><p>Connect editorial tools to ' +
+    escape(callback.origin) + '. Select the intended author and enter the editorial access code. Administrator requires a separate code.</p>' +
     (failed ? '<p role="alert">Invalid access code.</p>' : '') +
     '<form method="post" action="' + ROOT + '/authorize" autocomplete="off"><input type="hidden" name="nonce" value="' +
-    escape(nonce) + '"><label>Author access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
+    escape(nonce) + '"><label>Author<select name="author" required><option value="">Choose author</option>' + options +
+    '</select></label><label>Access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
     status: failed ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' },
@@ -150,7 +156,7 @@ async function authorization(request, env, secret) {
         !/^[A-Za-z0-9_-]{43}$/u.test(challenge ?? '') || !scopeValid(p.get('scope')) ||
         !validResource(resource) || (state !== null && state.length > 1024)) return error('invalid_request');
     const pending = { clientId, redirect, challenge, resource, state, exp: now() + FORM_TTL };
-    return login(pending, await sign('ibc_form', pending, secret));
+    return login(env, pending, await sign('ibc_form', pending, secret));
   }
   if (request.method !== 'POST') return error('invalid_request', 405);
   const origin = request.headers.get('origin');
@@ -159,9 +165,10 @@ async function authorization(request, env, secret) {
   const nonce = p.get('nonce');
   const pending = await timed(nonce, 'ibc_form', secret);
   if (!pending || !validRedirect(pending.redirect)) return error('invalid_request');
-  const author = identifyCredential(env, p.get('access_code'));
-  const key = author ? await roleKey(env, author) : null;
-  if (!key) return login(pending, nonce, true);
+  const author = p.get('author');
+  if (!EDITORS.includes(author) || !acceptsCredential(env, author, p.get('access_code'))) return login(env, pending, nonce, true, author);
+  const key = await roleKey(env, author);
+  if (!key) return login(env, pending, nonce, true, author);
   const code = await sign(prefix('code', author), { ...pending, sub: author, aud: RESOURCE, scope: SCOPE,
     grant: random(), exp: now() + CODE_TTL }, key);
   const redirect = new URL(pending.redirect);

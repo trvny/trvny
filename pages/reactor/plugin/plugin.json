@@ -1,0 +1,43 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "imperial-broadcasting-corporation",
+  "version": "0.2.0",
+  "description": "Editorial desk for Reactor and Bluesky. Preview, publish and edit signed posts through the existing IBC MCP.",
+  "author": {
+    "name": "trvny",
+    "url": "https://github.com/trvny"
+  },
+  "homepage": "https://bartek.lol/shitpost/",
+  "repository": "https://github.com/trvny/trvny",
+  "keywords": [
+    "editorial",
+    "reactor",
+    "bluesky",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Imperial Broadcasting Corporation",
+        "shortDescription": "IBC editorial desk",
+        "longDescription": "Editorial desk for Reactor and Bluesky. Preview, publish and edit signed posts through the existing IBC MCP.",
+        "developerName": "trvny",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write",
+          "Interactive"
+        ],
+        "websiteURL": "https://bartek.lol/shitpost/",
+        "brandColor": "#F5E94E",
+        "logo": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.svg",
+        "defaultPrompt": [
+          "Open the IBC editorial console.",
+          "Draft an original Reactor post for preview.",
+          "Check editorial status and recent publications."
+        ]
+      }
+    }
+  }
+}

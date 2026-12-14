@@ -4,7 +4,11 @@ import { ORIGIN } from "./page-seo.js";
 const FREE_ORIGIN = "https://bartek.travny.workers.dev";
 const HUB_ORIGINS = new Set([ORIGIN, FREE_ORIGIN, "https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com"]);
 const REACTOR_MAP = "/sitemaps/shitpost.xml";
-const FEEDSEEK_MAP = "/sitemaps/feedseek.xml";
+const SERVICE_MAPS = new Map([
+  ["/sitemaps/feedseek.xml", "https://rss.bartek.lol/sitemap.xml"],
+  ...["codebench", "docbench", "streambench", "weather"]
+    .map(name => [`/sitemaps/${name}.xml`, `https://${name}.bartek.lol/sitemap.xml`]),
+]);
 const RETIRED_MAPS = new Set([
   "/sitemap-cross-site.xml",
   "/sitemap-index.xml",
@@ -13,7 +17,7 @@ const RETIRED_MAPS = new Set([
   "/sitemap.json",
   "/sitemap-atom.xml",
   "/sitemap-rss.xml",
-  ...["travny", "digests", "codebench", "docbench", "streambench", "weather"]
+  ...["travny", "digests"]
     .map(name => `/sitemaps/${name}.xml`),
 ]);
 
@@ -23,9 +27,8 @@ export async function crossSiteSitemap(context, url) {
   if (url.pathname === REACTOR_MAP) {
     return Response.redirect(ORIGIN + "/shitpost/sitemap.xml" + url.search, 301);
   }
-  if (url.pathname === FEEDSEEK_MAP) {
-    return Response.redirect("https://rss.bartek.lol/sitemap.xml" + url.search, 301);
-  }
+  const serviceMap = SERVICE_MAPS.get(url.pathname);
+  if (serviceMap) return Response.redirect(serviceMap + url.search, 301);
   if (RETIRED_MAPS.has(url.pathname)
     || (url.origin !== ORIGIN && url.origin !== FREE_ORIGIN && url.pathname === "/sitemap.xml")) {
     return Response.redirect((url.origin === FREE_ORIGIN ? FREE_ORIGIN : ORIGIN) + "/sitemap.xml" + url.search, 301);

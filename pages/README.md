@@ -61,7 +61,8 @@ Submit `https://bartek.lol/sitemap.xml` in Google Search Console and Bing
 Webmaster Tools. Google domain property: DNS verification. Google HTTPS prefix
 and Bing: homepage HTML verification tags in `astro/src/pages/index.astro`.
 Each service owns its canonical-host sitemap. Hub sitemap: canonical hub URLs
-only; digest archive only. Retired hub maps redirect to the canonical XML.
+only; digest archive only. Retired sitemap aliases redirect to the matching canonical service or hub XML.
+Submit the final sitemap URLs directly; Search Console does not follow sitemap redirects.
 
 ## TVPI public routes
 

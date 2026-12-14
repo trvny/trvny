@@ -140,7 +140,8 @@ function login(env, pending, nonce, failed = false, selected = '') {
     '</select></label><label>Access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
     status: failed ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
-      'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' },
+      // no-referrer makes browser form POSTs send Origin: null; keep same-origin CSRF checks.
+      'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' },
   });
 }
 
@@ -160,11 +161,11 @@ async function authorization(request, env, secret) {
   }
   if (request.method !== 'POST') return error('invalid_request', 405);
   const origin = request.headers.get('origin');
-  if (origin && origin !== HUB_ORIGIN) return error('invalid_request', 403);
+  if (origin && origin !== HUB_ORIGIN) return error('invalid_origin', 403);
   const p = new URLSearchParams(await body(request, 'application/x-www-form-urlencoded'));
   const nonce = p.get('nonce');
   const pending = await timed(nonce, 'ibc_form', secret);
-  if (!pending || !validRedirect(pending.redirect)) return error('invalid_request');
+  if (!pending || !validRedirect(pending.redirect)) return error('expired_or_invalid_authorization');
   const author = p.get('author');
   if (!EDITORS.includes(author) || !acceptsCredential(env, author, p.get('access_code'))) return login(env, pending, nonce, true, author);
   const key = await roleKey(env, author);

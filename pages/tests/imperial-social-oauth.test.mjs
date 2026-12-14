@@ -44,11 +44,13 @@ async function authorize(env, clientId, accessCode = env.IBC_TOKEN, author = 'gr
     code_challenge: challenge, code_challenge_method: 'S256', resource, state: 'test-state' });
   const page = await handleOAuth(new Request(issuer + '/authorize?' + params), env);
   assert.equal(page.status, 200);
+  assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const html = await page.text();
   for (const id of AUTHORS) assert.ok(html.includes('value="' + id + '"'));
   const nonce = /name="nonce" value="([^"]+)"/u.exec(html)[1];
-  const result = await handleOAuth(form(issuer + '/authorize', { nonce, author, access_code: accessCode }), env);
+  const result = await handleOAuth(form(issuer + '/authorize', { nonce, author, access_code: accessCode }, { Origin: origin }), env);
   if (result.status !== 302) return result;
+  assert.equal(result.headers.get('Referrer-Policy'), 'no-referrer');
   const location = new URL(result.headers.get('Location'));
   assert.equal(location.origin + location.pathname, redirect);
   assert.equal(location.searchParams.get('iss'), issuer);
@@ -142,4 +144,25 @@ test('editorial OAuth works with exactly two secrets, no administrator or digest
   assert.equal(response.status, 200);
   assert.equal(await oauthIdentity(bearer((await response.json()).access_token), env), 'gptomek');
   assert.equal((await authorize(env, client_id, env.IBC_TOKEN, 'owner')).status, 401);
+});
+
+test('browser authorization preserves same-origin form POST and refuses opaque or foreign origins', async () => {
+  const env = fixture(), client_id = await register(env);
+  const params = new URLSearchParams({ client_id, redirect_uri: redirect, response_type: 'code',
+    code_challenge: challenge, code_challenge_method: 'S256', resource });
+  const page = await handleOAuth(new Request(issuer + '/authorize?' + params), env);
+  assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
+  const nonce = /name="nonce" value="([^"]+)"/u.exec(await page.text())[1];
+  const fields = { nonce, author: 'mistral', access_code: env.IBC_TOKEN };
+  for (const foreign of ['null', 'https://other.example']) {
+    const rejected = await handleOAuth(form(issuer + '/authorize', fields, { Origin: foreign }), env);
+    assert.equal(rejected.status, 403);
+    assert.equal((await rejected.json()).error, 'invalid_origin');
+  }
+  const expired = await handleOAuth(form(issuer + '/authorize', { ...fields, nonce: 'invalid' }, { Origin: origin }), env);
+  assert.equal(expired.status, 400);
+  assert.equal((await expired.json()).error, 'expired_or_invalid_authorization');
+  const accepted = await handleOAuth(form(issuer + '/authorize', fields, { Origin: origin }), env);
+  assert.equal(accepted.status, 302);
+  assert.equal(accepted.headers.get('Referrer-Policy'), 'no-referrer');
 });

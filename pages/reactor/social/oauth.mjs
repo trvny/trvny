@@ -139,7 +139,8 @@ function login(env, pending, nonce, failed = false, selected = '') {
     escape(nonce) + '"><label>Author<select name="author" required><option value="">Choose author</option>' + options +
     '</select></label><label>Access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
     status: failed ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      // Chromium applies form-action to redirects as well; allow the registered callback origin.
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' " + callback.origin,
       // Preserve same-origin where supported; privacy clients may still send an opaque Origin.
       'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' },
   });

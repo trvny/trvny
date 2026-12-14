@@ -154,7 +154,8 @@ test('browser authorization accepts opaque Origin only with valid form state and
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const nonce = /name="nonce" value="([^"]+)"/u.exec(await page.text())[1];
   const fields = { nonce, author: 'mistral', access_code: env.IBC_TOKEN };
-  assert.match(page.headers.get('Content-Security-Policy'), /form-action 'self'/u);
+  assert.equal(page.headers.get('Content-Security-Policy').split(';').at(-1).trim(),
+    "form-action 'self' " + new URL(redirect).origin);
   for (const foreign of ['https://other.example', 'https://bartek.lol.evil.example']) {
     const rejected = await handleOAuth(form(issuer + '/authorize', fields, { Origin: foreign }), env);
     assert.equal(rejected.status, 403);
@@ -174,4 +175,5 @@ test('browser authorization accepts opaque Origin only with valid form state and
   assert.equal(opaqueBadCode.status, 401);
   const opaqueOwner = await handleOAuth(form(issuer + '/authorize', { ...fields, author: 'owner' }, { Origin: 'null' }), env);
   assert.equal(opaqueOwner.status, 401);
+  assert.equal(opaqueBadCode.headers.get('Content-Security-Policy'), page.headers.get('Content-Security-Policy'));
 });

@@ -146,7 +146,7 @@ test('editorial OAuth works with exactly two secrets, no administrator or digest
   assert.equal((await authorize(env, client_id, env.IBC_TOKEN, 'owner')).status, 401);
 });
 
-test('browser authorization preserves same-origin form POST and refuses opaque or foreign origins', async () => {
+test('browser authorization accepts opaque Origin only with valid form state and credentials', async () => {
   const env = fixture(), client_id = await register(env);
   const params = new URLSearchParams({ client_id, redirect_uri: redirect, response_type: 'code',
     code_challenge: challenge, code_challenge_method: 'S256', resource });
@@ -154,7 +154,8 @@ test('browser authorization preserves same-origin form POST and refuses opaque o
   assert.equal(page.headers.get('Referrer-Policy'), 'same-origin');
   const nonce = /name="nonce" value="([^"]+)"/u.exec(await page.text())[1];
   const fields = { nonce, author: 'mistral', access_code: env.IBC_TOKEN };
-  for (const foreign of ['null', 'https://other.example']) {
+  assert.match(page.headers.get('Content-Security-Policy'), /form-action 'self'/u);
+  for (const foreign of ['https://other.example', 'https://bartek.lol.evil.example']) {
     const rejected = await handleOAuth(form(issuer + '/authorize', fields, { Origin: foreign }), env);
     assert.equal(rejected.status, 403);
     assert.equal((await rejected.json()).error, 'invalid_origin');
@@ -162,7 +163,15 @@ test('browser authorization preserves same-origin form POST and refuses opaque o
   const expired = await handleOAuth(form(issuer + '/authorize', { ...fields, nonce: 'invalid' }, { Origin: origin }), env);
   assert.equal(expired.status, 400);
   assert.equal((await expired.json()).error, 'expired_or_invalid_authorization');
-  const accepted = await handleOAuth(form(issuer + '/authorize', fields, { Origin: origin }), env);
-  assert.equal(accepted.status, 302);
-  assert.equal(accepted.headers.get('Referrer-Policy'), 'no-referrer');
+  for (const browserOrigin of [origin, 'null']) {
+    const accepted = await handleOAuth(form(issuer + '/authorize', fields, { Origin: browserOrigin }), env);
+    assert.equal(accepted.status, 302);
+    assert.equal(accepted.headers.get('Referrer-Policy'), 'no-referrer');
+  }
+  const opaqueInvalid = await handleOAuth(form(issuer + '/authorize', { ...fields, nonce: 'invalid' }, { Origin: 'null' }), env);
+  assert.equal(opaqueInvalid.status, 400);
+  const opaqueBadCode = await handleOAuth(form(issuer + '/authorize', { ...fields, access_code: 'wrong' }, { Origin: 'null' }), env);
+  assert.equal(opaqueBadCode.status, 401);
+  const opaqueOwner = await handleOAuth(form(issuer + '/authorize', { ...fields, author: 'owner' }, { Origin: 'null' }), env);
+  assert.equal(opaqueOwner.status, 401);
 });

@@ -26,6 +26,15 @@ license_file() {
       return
     fi
   done
+  # Sigma 4.1.0 omitted its upstream MIT notice from the npm tarball.
+  if [ "$1" = "astro/node_modules/sigma" ]; then
+    sigma_version=$(node -p "require('./astro/node_modules/sigma/package.json').version")
+    if [ "$sigma_version" = "4.1.0" ]; then
+      cat astro/licenses/sigma-4.1.0.LICENSE
+      printf '\n'
+      return
+    fi
+  fi
   echo "Missing packaged license: $1" >&2
   return 1
 }

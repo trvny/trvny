@@ -15,11 +15,11 @@
     "pretest": "npm run build:skills"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261208.1",
+    "@cloudflare/workers-types": "5.20261209.1",
     "js-yaml": "5.6.0",
     "jsdom": "31.2.0",
     "typescript": "7.0.2",
-    "wrangler": "4.172.1"
+    "wrangler": "4.173.1"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.2",

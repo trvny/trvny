@@ -4,11 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
 
 const editorial = await readFile(new URL('../reactor/social/skills/imperial-editorial/SKILL.md', import.meta.url), 'utf8');
-const env = { IBC_MUSE_TOKEN: 'm'.repeat(32), IBC_OWNER_TOKEN: 'o'.repeat(32), IBC_DIGEST_TOKEN: 'd'.repeat(32), IBC_GROK_TOKEN: 'g'.repeat(32),
+const env = { IBC_TOKEN: 'e'.repeat(32), IBC_OWNER_TOKEN: 'o'.repeat(32), IBC_DIGEST_TOKEN: 'd'.repeat(32),
   FEED: { get: async () => null } };
 const url = 'https://bartek.lol/shitpost/mcp';
-const req = (method, params, token = env.IBC_MUSE_TOKEN, target = url, headers = {}) => new Request(target, {
-  method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...headers },
+const req = (method, params, token = env.IBC_TOKEN, target = url, headers = {}) => new Request(target, {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token,
+    ...(token === env.IBC_TOKEN ? { 'X-IBC-Author': 'muse' } : {}), ...headers },
   body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
 });
 async function rpc(method, params, token, target, headers) {
@@ -16,10 +17,10 @@ async function rpc(method, params, token, target, headers) {
   return response.json();
 }
 
-test('MCP authenticates each author, rejects digest token and duplicate secrets', async () => {
+test('MCP authenticates shared editorial credential, rejects digest token and privilege collisions', async () => {
   assert.equal((await handleSocialRequest(req('tools/list', {}, 'no'), env, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_DIGEST_TOKEN), env, editorial)).status, 401);
-  assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_MISTRAL_TOKEN: env.IBC_MUSE_TOKEN }, editorial)).status, 401);
+  assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_OWNER_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
   const agent = await rpc('tools/list', {});
   assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'read_skill', 'ibc_console']);
   const owner = await rpc('tools/list', {}, env.IBC_OWNER_TOKEN);
@@ -75,8 +76,21 @@ test('MCP App resource and independent extension toggles', async () => {
 
 test('Grok authentication selects its own identity without author override', async () => {
   const args = { lane: 'poetry', text: 'Black hole office hours', language: 'en' };
-  const preview = await rpc('tools/call', { name: 'preview_post', arguments: args }, env.IBC_GROK_TOKEN);
+  const preview = await rpc('tools/call', { name: 'preview_post', arguments: args }, env.IBC_TOKEN, undefined, { 'X-IBC-Author': 'grok' });
   assert.match(JSON.parse(preview.result.content[0].text).text, /🤖 Grok · IBC/u);
-  const status = await rpc('tools/call', { name: 'editorial_status', arguments: {} }, env.IBC_GROK_TOKEN);
+  const status = await rpc('tools/call', { name: 'editorial_status', arguments: {} }, env.IBC_TOKEN, undefined, { 'X-IBC-Author': 'grok' });
   assert.equal(JSON.parse(status.result.content[0].text).author, 'grok');
+});
+
+test('machine author selector is required and cannot select privileged roles', async () => {
+  const request = req('tools/list', {});
+  request.headers.delete('X-IBC-Author');
+  assert.equal((await handleSocialRequest(request, env, editorial)).status, 401);
+  for (const author of ['', 'owner', 'digest', 'unknown']) {
+    assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_TOKEN, url, { 'X-IBC-Author': author }), env, editorial)).status, 401);
+  }
+  assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_DIGEST_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
+  assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_OAUTH_SIGNING_KEY: env.IBC_TOKEN }, editorial)).status, 401);
+  assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_OWNER_TOKEN), { ...env, IBC_OWNER_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
+  assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_TOKEN, 'https://bartek.lol/shitpost/social/digest'), env, editorial)).status, 401);
 });

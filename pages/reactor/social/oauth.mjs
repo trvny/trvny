@@ -139,8 +139,8 @@ function login(env, pending, nonce, failed = false, selected = '') {
     escape(nonce) + '"><label>Author<select name="author" required><option value="">Choose author</option>' + options +
     '</select></label><label>Access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
     status: failed ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
-      // no-referrer makes browser form POSTs send Origin: null; keep same-origin CSRF checks.
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      // Preserve same-origin where supported; privacy clients may still send an opaque Origin.
       'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' },
   });
 }
@@ -161,7 +161,9 @@ async function authorization(request, env, secret) {
   }
   if (request.method !== 'POST') return error('invalid_request', 405);
   const origin = request.headers.get('origin');
-  if (origin && origin !== HUB_ORIGIN) return error('invalid_origin', 403);
+  // No cookie/session authority: signed, expiring form state + explicit access code + PKCE.
+  // Privacy browsers can send Origin: null. Reject concrete foreign origins.
+  if (origin && origin !== 'null' && origin !== HUB_ORIGIN) return error('invalid_origin', 403);
   const p = new URLSearchParams(await body(request, 'application/x-www-form-urlencoded'));
   const nonce = p.get('nonce');
   const pending = await timed(nonce, 'ibc_form', secret);

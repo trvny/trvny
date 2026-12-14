@@ -51,6 +51,11 @@ jobs:
         with:
           node-version: 24
 
+      - name: Resolve Reactor compiler lockfile (temporary migration probe)
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/hub-forward-toolchain' }}
+        run: |
+          npm --prefix reactor install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node -e "const s=require('fs').readFileSync('reactor/package-lock.json').toString('base64');for(let i=0;i<s.length;i+=4000) console.log('REACTOR_LOCK_CHUNK:'+s.slice(i,i+4000));console.log('REACTOR_LOCK_END:'+s.length)"
       - name: Reject committed generated HTML shell
         run: |
           if git grep -n -E '<!-- (hub|radio)-shell:' -- site/; then
@@ -60,6 +65,11 @@ jobs:
       - run: sh -n build.sh
       - run: npm ci --no-audit --no-fund
       - run: npm --prefix astro ci --no-audit --no-fund
+      - name: Inspect Sigma package notices (temporary migration probe)
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/hub-forward-toolchain' }}
+        run: |
+          find astro/node_modules/sigma -maxdepth 2 -type f -iname '*licen*' -print
+          npm view sigma@4.1.0 gitHead repository.url license --json
       - run: npm --prefix astro run build
       - run: npm run lint -- .
       - run: node --test tests/*.test.mjs

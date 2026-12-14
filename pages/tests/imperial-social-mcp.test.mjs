@@ -91,6 +91,18 @@ test('machine author selector is required and cannot select privileged roles', a
   }
   assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_DIGEST_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_OAUTH_SIGNING_KEY: env.IBC_TOKEN }, editorial)).status, 401);
-  assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_OWNER_TOKEN), { ...env, IBC_OWNER_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
+  const conflictingOwner = req('tools/list', {}, env.IBC_TOKEN);
+  conflictingOwner.headers.delete('X-IBC-Author');
+  assert.equal((await handleSocialRequest(conflictingOwner, { ...env, IBC_OWNER_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_TOKEN, 'https://bartek.lol/shitpost/social/digest'), env, editorial)).status, 401);
+});
+
+test('server icon and identity advertised in initialization and modern discovery', async () => {
+  const initialized = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  const expected = [{ src: 'https://bartek.lol/shitpost/favicon.svg', mimeType: 'image/svg+xml', sizes: ['any'] }];
+  assert.deepEqual(initialized.result.serverInfo.icons, expected);
+  const version = '2026-07-28';
+  const discovered = await rpc('server/discover', { _meta: { 'io.modelcontextprotocol/protocolVersion': version } }, undefined, url,
+    { 'MCP-Protocol-Version': version, 'Mcp-Method': 'server/discover' });
+  assert.deepEqual(discovered.result._meta['io.modelcontextprotocol/serverInfo'].icons, expected);
 });

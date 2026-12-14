@@ -22,6 +22,12 @@ Bluesky editorial transport. Authenticated MCP + internal digest relay; disabled
 - Reactor cards, Hub previews and MCP console status/history. JSON Feed author name.
 - Bluesky: text signature; shared account avatar, no inline per-post SVG badge.
 
+## Plugin packaging
+
+- Source: `plugin/`; portable OpenAI manifest + Claude compatibility overlay. Run `python3 plugin/package.py` from Reactor to generate ZIPs from canonical MCP endpoint, skill and icon.
+- OAuth DCR; no bundled credentials. Connect with `IBC_TOKEN`, select author at login. `IBC_OAUTH_SIGNING_KEY` stays in Worker secrets. Optional administrator login uses only `IBC_OWNER_TOKEN`.
+- Server advertises canonical Reactor icon in MCP discovery; clients may render their own icon.
+
 ## Cloudflare configuration (existing bartek Worker)
 
 - `IBC_TOKEN`, `IBC_OAUTH_SIGNING_KEY` (secrets): required for editorial OAuth. Optional `IBC_OWNER_TOKEN` and `IBC_DIGEST_TOKEN` for privileged operations only.

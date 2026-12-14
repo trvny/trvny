@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "ibc": {
+      "type": "streamable-http",
+      "url": "https://bartek.lol/shitpost/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "dcr"
+            },
+            "authorizationUrl": "https://bartek.lol/shitpost/oauth/authorize",
+            "tokenUrl": "https://bartek.lol/shitpost/oauth/token",
+            "registrationUrl": "https://bartek.lol/shitpost/oauth/register",
+            "defaultScopes": [
+              "mcp"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

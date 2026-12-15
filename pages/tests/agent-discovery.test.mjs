@@ -108,6 +108,5 @@ test("remote cards and API descriptions point at service owners", async () => {
   const { properties } = hub.paths["/badge/index.json"].get.responses[200].content["application/json"].schema;
   const badges = catalogue();
   for (const key of ["badges", "palette"]) assert.ok(badges[key].length <= properties[key].maxItems);
-  assert.ok(hub.paths["/tv/api/status"].get);
   assert.ok(Object.keys(hub.paths).every(path => !/admin|__hub|inbox/.test(path)));
 });

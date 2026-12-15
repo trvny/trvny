@@ -101,9 +101,9 @@ test("morning sweep returns all services; details and protocol cache stay isolat
   } });
   const healthyEnv = {
     ...env,
-    TVPI: bound(() => new Response("#EXTM3U", {headers: {
-      "X-Source-Live":"tvp1,tvp2,tvpinfo,tvpsport,tvpdokument,tvpnauka,tvprozrywka,tvphistoria,tvpmuzyka",
-    }})),
+    TVPI: bound(path => path.endsWith(".m3u8")
+      ? new Response("#EXTM3U", {headers: {"X-Source":"relay"}})
+      : new Response("#EXTM3U")),
     WEATHER: bound(() => response({ok:true, current:{ok:true,sources:["a","b"],warningsFresh:["a","b"]}, forecast:{ok:true},currentAgeMs:1000,entries:4})),
     AUTKA: bound(path => path === "/offers" ? response({count:12}) :
       path === "/sources" ? response({sources:[{id:"source",enabled:true}]}) : response({ok:true})),

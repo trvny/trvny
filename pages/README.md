@@ -68,11 +68,10 @@ Submit the final sitemap URLs directly; Search Console does not follow sitemap r
 
 `astro/src/pages/tv/index.astro` renders the static HTML. `site/tv/index.md` remains the negotiated Markdown guide. Only API/playlist requests execute the TV adapter; HTML receives the shared shell at build time.
 
-The hub exposes `/tv/playlist.m3u`, `/tv/<slug>.m3u8`,
-`/tv/api/channels` and `/tv/api/status`.
+The hub exposes `/tv/playlist.m3u`, `/tv/<slug>.m3u8` and
+`/tv/api/channels`.
 All public channel metadata comes from the canonical catalog in `trvny/tvpi`.
 The hub rewrites stable endpoints to `bartek.lol/tv`; HLS data stays on TVPI.
-Fresh R2 manifests are **not** proof of playback availability.
 
 Worker service binding: `TVPI_SERVICE` → Worker `tvpi`.
 If absent or throwing a transport error, the adapter reads the fixed public

@@ -55,23 +55,6 @@ export async function tvCatalog(context, fetchImpl = fetch) {
   return { version: 1, playlistUrl: TVPI_ORIGIN + "/playlist.m3u", channels };
 }
 
-export async function tvStatus(context, fetchImpl = fetch) {
-  const raw = await readJson(context, "/api/status", fetchImpl);
-  if (!Array.isArray(raw.channels) || raw.channels.length > 32) throw new Error("Invalid TVPI status");
-  return {
-    version: 1,
-    generatedAt: typeof raw.generatedAt === "string" ? raw.generatedAt : null,
-    meaning: "R2 pushed-manifest freshness only; playback not verified.",
-    channels: raw.channels.filter(item => item && typeof item.slug === "string"
-      && SLUG.test(item.slug)
-      && ["fresh", "stale", "missing", "unknown"].includes(item.manifest))
-      .map(item => ({
-        slug: item.slug, manifest: item.manifest,
-        updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : null,
-      })),
-  };
-}
-
 function safeM3uValue(value) {
   return String(value).replace(/[\r\n"\\]/g, " ").slice(0, 300);
 }
@@ -105,7 +88,7 @@ function matchTvRoute(path) {
   if (!path.startsWith("/tv/")) return null;
   const isStream = /^\/tv\/([a-z0-9-]{1,32})\.m3u8$/.exec(path);
   const isOneM3u = /^\/tv\/([a-z0-9-]{1,32})\.m3u$/.exec(path);
-  const api = path === "/tv/api/channels" || path === "/tv/api/status";
+  const api = path === "/tv/api/channels";
   const playlist = path === "/tv/playlist.m3u";
   return isStream || isOneM3u || api || playlist ? { isStream, isOneM3u, playlist } : null;
 }
@@ -131,10 +114,6 @@ export async function tvRoute(context, url, fetchImpl = fetch) {
     return new Response(null, { status: 302, headers });
   }
   try {
-    if (path === "/tv/api/status") {
-      return reply(context.request, JSON.stringify(await tvStatus(context, fetchImpl)),
-        "application/json; charset=utf-8");
-    }
     const catalog = await tvCatalog(context, fetchImpl);
     if (path === "/tv/api/channels") {
       return reply(context.request, JSON.stringify(catalog),

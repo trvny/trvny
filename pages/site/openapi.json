@@ -89,13 +89,6 @@
         "responses": { "200": { "$ref": "#/components/responses/Channels" }, "503": { "$ref": "#/components/responses/Unavailable" } }
       }
     },
-    "/tv/api/status": {
-      "get": {
-        "operationId": "getTvStatus",
-        "summary": "Check manifest freshness without testing playback",
-        "responses": { "200": { "$ref": "#/components/responses/Channels" }, "503": { "$ref": "#/components/responses/Unavailable" } }
-      }
-    },
     "/tv/playlist.m3u": {
       "get": {
         "operationId": "getTvPlaylist",

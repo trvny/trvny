@@ -33,7 +33,7 @@ const schema = {
   properties: { lane: { type: 'string', enum: LANES }, text: { type: 'string', maxLength: 4096 },
     language: { type: 'string' }, source: { type: 'string', maxLength: 1024 },
     image: { type: 'object', required: ['mimeType', 'base64', 'alt'], additionalProperties: false,
-      properties: { mimeType: { enum: ['image/png', 'image/jpeg', 'image/webp'] },
+      properties: { mimeType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
         base64: { type: 'string', maxLength: Math.ceil(MAX_IMAGE_BYTES / 3) * 4 },
         alt: { type: 'string', maxLength: 1000 } } } },
 };
@@ -44,13 +44,13 @@ function tool(name, description, inputSchema, readOnlyHint) {
 }
 const contentSchema = { oneOf: [
   { type: 'object', additionalProperties: false, required: ['kind', 'text'], properties: {
-    kind: { const: 'text' }, title: { type: 'string', maxLength: 120 }, text: { type: 'string', maxLength: 2400 } } },
+    kind: { type: 'string', const: 'text' }, title: { type: 'string', maxLength: 120 }, text: { type: 'string', maxLength: 2400 } } },
   { type: 'object', additionalProperties: false, required: ['kind', 'template', 'top_text', 'bottom_text'], properties: {
-    kind: { const: 'meme' }, title: { type: 'string', maxLength: 120 },
+    kind: { type: 'string', const: 'meme' }, title: { type: 'string', maxLength: 120 },
     template: { type: 'string', enum: MEME_TEMPLATES.map(item => item.id) },
     top_text: { type: 'string', maxLength: 220 }, bottom_text: { type: 'string', maxLength: 220 },
-    font: { enum: ['impact', 'notosans', 'kalam', 'titilliumweb'] }, color: { enum: ['white,black', 'yellow,black', 'black,white'] },
-    layout: { enum: ['default', 'top'] } } },
+    font: { type: 'string', enum: ['impact', 'notosans', 'kalam', 'titilliumweb'] }, color: { type: 'string', enum: ['white,black', 'yellow,black', 'black,white'] },
+    layout: { type: 'string', enum: ['default', 'top'] } } },
 ] };
 const hubSchema = { type: 'object', additionalProperties: false, required: ['content', 'language'], properties: {
   content: contentSchema, language: { type: 'string', enum: OUTPUT_LANGUAGES.map(item => item.code) },
@@ -187,10 +187,18 @@ async function handleMcp(request, env, editorial, author, payload, fetcher) {
   if (method === 'server/discover') return send(discoverResult({ supportedVersions: VERSIONS, capabilities, serverInfo: SERVER, instructions: INSTRUCTIONS }));
   if (method === 'ping') return send({});
   const surface = await makeSurface(env, author, editorial, request.url, fetcher);
-  if (method === 'tools/list') return send({ tools: surface.tools() });
+  if (method === 'tools/list') {
+    const tools = surface.tools();
+    await handshakeReceipt(env, author, 'tools-list', 200, tools.length);
+    return send({ tools, ttlMs: 300_000, cacheScope: 'private' });
+  }
   if (method === 'tools/call') {
     if (typeof params?.name !== 'string' || !surface.hasTool(params.name)) return json(rpcError(id, -32602, 'Unknown tool'));
-    try { return send(await surface.callTool(params.name, params.arguments)); }
+    try {
+      const result = await surface.callTool(params.name, params.arguments);
+      if (params.name === 'editorial_status' && result.isError !== true) await handshakeReceipt(env, author, 'editorial-status', 200);
+      return send(result);
+    }
     catch (error) {
       return error instanceof InvalidToolArgumentsError ? json(rpcError(id, -32602, 'Invalid arguments')) : send(failure(error));
     }
@@ -228,7 +236,7 @@ export async function handleSocialRequest(request, env, editorial, fetcher = fet
     const response = await handleMcp(request, env, editorial, author, payload, fetcher);
     const stage = payload?.method === 'initialize' ? 'initialize' :
       payload?.method === 'server/discover' ? 'discover' :
-      payload?.method === 'tools/list' ? 'tools-list' : null;
+      payload?.method === 'tools/list' && response.status !== 200 ? 'tools-list' : null;
     if (stage) await handshakeReceipt(env, author, stage, response.status);
     return response;
   } catch (error) {

@@ -134,7 +134,7 @@ test("selfh.st badges embed pinned WebP and carry credit", async () => {
   const calls = [];
   const fetchIcon = async (url, init) => {
     calls.push(url);
-    assert.equal(init.redirect, "error");
+    assert.equal(init.redirect, "manual");
     return new Response(Buffer.from(WEBP, "base64"), { headers: { "content-type": "image/webp" } });
   };
   const res = await onRequestGet(context("selfhst/freshrss.svg", "?color=green&value=RSS"), fetchIcon);
@@ -153,7 +153,9 @@ test("selfh.st supports pinned CDN fallback and validates bytes independent of M
   const calls = [];
   const res = await onRequestGet(context("selfhst/miniflux.svg"), async url => {
     calls.push(url);
-    if (url.startsWith("https://raw.githubusercontent.com/")) return new Response("missing", { status: 404 });
+    if (url.startsWith("https://raw.githubusercontent.com/")) {
+      return Response.redirect("https://example.net/unexpected.webp");
+    }
     return new Response(Buffer.from(WEBP, "base64"), { headers: { "content-type": "application/octet-stream" } });
   });
   assert.equal(calls.length, 2);

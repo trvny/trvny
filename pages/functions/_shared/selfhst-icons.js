@@ -35,7 +35,8 @@ export function selfhstCredit(slug) {
 export async function selfhstParts(fetchImpl, slug, signal) {
   for (const base of BASES) {
     try {
-      const res = await fetchImpl(`${base}/${slug}.webp`, { signal, redirect: "error" });
+      // Check the response ourselves for Workers without fetch_redirect_error.
+      const res = await fetchImpl(`${base}/${slug}.webp`, { signal, redirect: "manual" });
       if (!res.ok || !res.body) continue;
       const parts = await readWebp(res.body);
       if (parts) return parts;

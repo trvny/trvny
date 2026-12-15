@@ -359,12 +359,12 @@ const TOOLS = [
   {
     name: "status",
     title: "TRAVNY health",
-    description: "Read-only health roll-up. Omit project for all services. detail adds diagnostics; deep adds TVPI redirect probes.",
+    description: "Read-only health roll-up. Omit project for all services. detail adds diagnostics; deep probes every TVPI channel master (default: one).",
     inputSchema: {
       type: "object",
       properties: {
         project: { type: "string", enum: PROJECTS, description: "One service; omit for all." },
-        deep: { type: "boolean", description: "Probe TVPI channel redirects." },
+        deep: { type: "boolean", description: "Probe every TVPI channel master playlist (default: one channel)." },
         detail: { type: "boolean", description: "Include bounded diagnostics." },
       },
       additionalProperties: false,

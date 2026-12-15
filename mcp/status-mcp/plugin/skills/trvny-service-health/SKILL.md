@@ -7,7 +7,7 @@ description: Morning check or TRAVNY service health sweep; read-only status, fre
 
 Morning sweep: call `status` with no arguments. Service-specific request: pass `project`. Report every returned project, verdict, headline and checkedAt in one compact table. Unknown projects: report, don't invent routing. All green: stop. No fixes during the check.
 
-Scope: `project` = `tvpi`, `feeds` (Feedseek), `weather`, `autka`, `kanarek`. Use detail=true for relevant failures; `deep: true` only for requested TVPI redirect probes.
+Scope: `project` = `tvpi`, `feeds` (Feedseek), `weather`, `autka`, `kanarek`. Use detail=true for relevant failures; `deep: true` only for requested all-channel TVPI master probes.
 
 - TVPI: ok = catalog answers and a master playlist comes from the relay (`X-Source: relay`). Relay down (503) = Polish home laptop offline, not a code bug. Route trvny/tvpi. Default probes one channel; `deep: true` probes all.
 - Feedseek: trvny/feedseek pipeline, published catalog/index freshness, proxy health. No GitHub main feeds/ inventory. Quiet source != broken generator.

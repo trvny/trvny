@@ -152,7 +152,7 @@ export async function listPublishedIssues(env) {
 export function getPublishedIssue(env, date) {
   if (!env?.DIGEST_DB || !validDate(date)) return Promise.resolve(null);
   return env.DIGEST_DB.prepare(
-    "SELECT date,title,description,markdown,published_at,updated_at,magazine FROM digest_submissions WHERE date=? AND status='published'"
+    "SELECT date,title,description,markdown,published_at,updated_at,magazine,ibc_author,edited_by,revision FROM digest_submissions WHERE date=? AND status='published'"
   ).bind(date).first().then(decodeMagazine);
 }
 
@@ -255,7 +255,7 @@ async function submitPublic(context) {
   return rateLimited();
 }
 
-async function submit(context, direct) {
+async function submit(context, direct, author = null) {
   const { request, env } = context;
   const db = env.DIGEST_DB;
   const body = await readBoundedRequest(request);
@@ -278,6 +278,8 @@ async function submit(context, direct) {
     return json({ error: "Issue already exists." }, 409);
   }
   if (old && !direct) return json(receipt(old));
+  // Do not appropriate someone else's moderated draft or published issue.
+  if (old && author !== null) return json({ error: "Existing submission requires owner review." }, 409);
   const now = new Date().toISOString();
   const id = old?.id || crypto.randomUUID();
   async function promote(row) {
@@ -298,9 +300,9 @@ async function submit(context, direct) {
     } else {
       const status = direct ? "published" : "pending";
       const result = await db.prepare(
-        "INSERT INTO digest_submissions (id,date,title,description,markdown,content_hash,status,created_at,updated_at,published_at,topics,magazine) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published') AND (?='published' OR (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?)"
+        "INSERT INTO digest_submissions (id,date,title,description,markdown,content_hash,status,created_at,updated_at,published_at,topics,magazine,ibc_author) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM digest_submissions WHERE date=? AND status='published') AND (?='published' OR (SELECT COUNT(*) FROM digest_submissions WHERE status='pending') < ?)"
       ).bind(id,value.date,value.title,value.description,value.markdown,hash,status,now,now,direct ? now : null,
-        topicsFor(value.markdown, value.magazine?.sections),value.magazine ? JSON.stringify(value.magazine) : null,value.date,status,MAX_PENDING).run();
+        topicsFor(value.markdown, value.magazine?.sections),value.magazine ? JSON.stringify(value.magazine) : null,author,value.date,status,MAX_PENDING).run();
       if (!result.meta.changes) {
         const duplicate = await lookup();
         if (duplicate?.status === "published" || (duplicate && !direct)) return json(receipt(duplicate));
@@ -311,7 +313,7 @@ async function submit(context, direct) {
     if (!/unique constraint/i.test(String(error?.message))) throw error;
     const duplicate = await lookup();
     if (duplicate?.status === "published" || (duplicate && !direct)) return json(receipt(duplicate));
-    if (duplicate?.status === "pending" && direct) return await promote(duplicate);
+    if (duplicate?.status === "pending" && direct && author === null) return await promote(duplicate);
     return json({ error: "Issue date already reserved or submission changed." }, 409);
   }
   return json(receipt({ id, date: value.date, status: direct ? "published" : "pending" }), 201);
@@ -324,10 +326,36 @@ function publishingAvailable(env) {
 
 // Internal direct publisher. Caller must authenticate and authorize publication.
 // HTTP owner API and IBC use the same validation, date locks and D1 write.
-export async function publishDigestIssue(context) {
+export async function publishDigestIssue(context, author = null) {
   if (!publishingAvailable(context.env)) return json({ error: "Publishing unavailable." }, 503);
-  try { return await submit(context, true); }
+  try { return await submit(context, true, author); }
   catch { return json({ error: "Publishing unavailable." }, 503); }
+}
+
+// Internal revision write. Authenticated caller supplies author, never issue JSON.
+// The D1 trigger archives the old version in the same atomic update.
+export async function editDigestIssue(context, author, revision) {
+  const { env, request } = context;
+  if (!publishingAvailable(env)) return json({ error: "Publishing unavailable." }, 503);
+  try {
+    const body = await readBoundedRequest(request);
+    if (!body.ok) return json({ error: "Invalid body." }, body.status);
+    const parsed = parseDigestEnvelope(request.headers.get("content-type"), body.text);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    const value = parsed.value;
+    if (!value.magazine?.sections?.length || value.markdown) return json({ error: "Complete v2 magazine required." }, 400);
+    if ((await staticDigestIndex(context)).some(item => item.id === value.date)) return json({ error: "Static archive is read-only." }, 409);
+    const hash = digestHash(value);
+    const result = await env.DIGEST_DB.prepare(
+      "UPDATE digest_submissions SET title=?,description=?,markdown=?,magazine=?,content_hash=CASE WHEN anonymous=1 THEN 'public:'||? ELSE ? END,topics=?,updated_at=?,edited_by=?,revision=revision+1 WHERE date=? AND status='published' AND revision=? AND (?='owner' OR ibc_author=?)"
+    ).bind(value.title,value.description,value.markdown,JSON.stringify(value.magazine),hash,hash,
+      topicsFor(value.markdown,value.magazine.sections),new Date().toISOString(),author,value.date,revision,author,author).run();
+    if (!result.meta.changes) return json({ error: "Revision changed or edit forbidden." }, 409);
+    return json({ ok: true, status: "published", date: value.date, url: "https://bartek.lol/przeglad/" + value.date + "/", revision: revision + 1, edited: true });
+  } catch (error) {
+    if (/unique constraint/i.test(String(error?.message))) return json({ error: "Content conflict." }, 409);
+    return json({ error: "Publishing unavailable." }, 503);
+  }
 }
 
 export async function digestApi(context) {

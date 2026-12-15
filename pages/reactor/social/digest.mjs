@@ -1,7 +1,7 @@
 import { AUTHORS } from './authors.mjs';
 import { boundedText, isObject } from '../../../gh-apps/core/http-response.ts';
 import { MAX_REQUEST_BYTES, digestHash, getPublishedIssue, listPublishedIssues, parseDigestEnvelope,
-  publishDigestIssue, staticDigestIndex, validDate } from '../../functions/_shared/digest-runtime.js';
+  publishDigestIssue, editDigestIssue, staticDigestIndex, validDate } from '../../functions/_shared/digest-runtime.js';
 import { relayDigest } from './relay.mjs';
 
 const ORIGIN = 'https://bartek.lol';
@@ -17,6 +17,15 @@ export function canPublishDigest(env, author) {
   return author === 'owner' || (AUTHORS.includes(author) &&
     typeof env.IBC_DIGEST_PUBLISH_AUTHORS === 'string' &&
     env.IBC_DIGEST_PUBLISH_AUTHORS.split(',').map(value => value.trim()).includes(author));
+}
+
+export function canEditDigest(env, author) {
+  return env.IBC_DIGEST_EDIT_ENABLED === 'true' &&
+    (author === 'owner' || (AUTHORS.includes(author) && typeof env.IBC_DIGEST_PUBLISH_AUTHORS === 'string' &&
+      env.IBC_DIGEST_PUBLISH_AUTHORS.split(',').map(value => value.trim()).includes(author)));
+}
+function ownsIssue(author, issue) {
+  return author === 'owner' || issue.ibc_author === author;
 }
 
 function context(env, body) {
@@ -35,12 +44,16 @@ export const DIGEST_READ_TOOLS = [
   }],
   ['digest_get', 'Read full published issue.', { type: 'object', additionalProperties: false,
     required: ['date'], properties: { date: { type: 'string' } } }],
-  ['digest_preview', 'Validate complete v2 magazine; return preview digest.', { type: 'object', additionalProperties: false,
-    required: ['issue_json'], properties: { issue_json: issueField } }],
+  ['digest_preview', 'Validate complete v2 magazine; include revision from digest_get to preview an edit.', { type: 'object', additionalProperties: false,
+    required: ['issue_json'], properties: { issue_json: issueField, revision: { type: 'integer', minimum: 0 } } }],
 ];
 export const DIGEST_WRITE_TOOL = ['digest_publish', 'Publish previewed full v2 issue on Hub; attempt Bluesky teaser.',
   { type: 'object', additionalProperties: false, required: ['issue_json', 'preview_digest'],
     properties: { issue_json: issueField, preview_digest: { type: 'string' } } }];
+
+export const DIGEST_EDIT_TOOL = ['digest_edit', 'Replace own published edition after preview; retain URL, authorship and history.',
+  { type: 'object', additionalProperties: false, required: ['issue_json', 'revision', 'preview_digest'],
+    properties: { issue_json: issueField, revision: { type: 'integer', minimum: 0 }, preview_digest: { type: 'string' } } }];
 
 function exact(input, keys) {
   return isObject(input) && Object.keys(input).every(key => keys.includes(key));
@@ -62,7 +75,7 @@ async function archive(env, args = {}) {
   return { ok: true, issues: page, next: items.length > limit ? page.at(-1).date : null };
 }
 
-async function getIssue(env, args) {
+async function getIssue(env, author, args) {
   if (!exact(args, ['date']) || !validDate(args.date)) return error('invalid_arguments');
   if (!env.DIGEST_DB) return error('digest_storage_unavailable');
   const { date } = args;
@@ -71,42 +84,60 @@ async function getIssue(env, args) {
     const response = await env.ASSETS.fetch(url(date) + 'index.md');
     if (!response.ok) return error('digest_archive_unavailable');
     const markdown = await boundedText(response, MAX_REQUEST_BYTES, 'digest_archive_too_large');
-    return { ok: true, issue: { date, title: historic.title, description: historic.description, markdown }, url: url(date) };
+    return { ok: true, issue: { date, title: historic.title, description: historic.description, markdown }, url: url(date), editable: false };
   }
   const issue = await getPublishedIssue(env, date);
-  return issue ? { ok: true, issue, url: url(date) } : error('digest_not_found');
+  return issue ? { ok: true, issue, url: url(date), editable: canEditDigest(env, author) && ownsIssue(author, issue) && !!issue.magazine?.sections?.length } : error('digest_not_found');
 }
 
-async function previewKey(author, value) {
-  const bytes = encoder.encode(JSON.stringify(['ibc-digest-v2', author, digestHash(value)]));
+async function previewKey(author, value, revision = null) {
+  const bytes = encoder.encode(JSON.stringify(['ibc-digest-v2', author, digestHash(value), revision]));
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n => n.toString(16).padStart(2, '0')).join('');
 }
 
-async function edition(env, author, args, publish, fetcher) {
-  if (!exact(args, publish ? ['issue_json', 'preview_digest'] : ['issue_json']) ||
-      typeof args.issue_json !== 'string' || (publish && typeof args.preview_digest !== 'string')) return error('invalid_arguments');
-  if (publish && !canPublishDigest(env, author)) return error('digest_publication_disabled');
+async function edition(env, author, args, operation, fetcher) {
+  const preview = operation === 'digest_preview';
+  if (!exact(args, preview ? ['issue_json', 'revision'] :
+      operation === 'digest_edit' ? ['issue_json', 'revision', 'preview_digest'] : ['issue_json', 'preview_digest']) ||
+      typeof args.issue_json !== 'string' || (!preview && typeof args.preview_digest !== 'string')) return error('invalid_arguments');
+  const editing = args.revision !== undefined;
+  if ((editing && (!Number.isSafeInteger(args.revision) || args.revision < 0)) ||
+      (operation === 'digest_edit' && !editing)) return error('invalid_arguments');
+  const enabled = editing ? canEditDigest(env, author) : canPublishDigest(env, author);
+  if (!preview && !enabled) return error(editing ? 'digest_edit_disabled' : 'digest_publication_disabled');
   if (encoder.encode(args.issue_json).length > MAX_REQUEST_BYTES) return error('digest_too_large');
   const parsed = parseDigestEnvelope('application/json', args.issue_json);
   if (!parsed.ok) return error('invalid_digest', parsed.error);
   const value = parsed.value;
   if (!value.magazine?.sections?.length || value.markdown) return error('digest_v2_required', 'Use a complete magazine with sections; omit markdown.');
   if (!env.DIGEST_DB) return error('digest_storage_unavailable');
-  const digest = await previewKey(author, value);
-  if (publish && args.preview_digest !== digest) return error('preview_digest_mismatch');
+  const digest = await previewKey(author, value, editing ? args.revision : null);
+  if (!preview && args.preview_digest !== digest) return error('preview_digest_mismatch');
   const today = day();
-  if (!publish) {
+  if (editing) {
+    const historic = (await staticDigestIndex(context(env))).some(item => item.id === value.date);
+    const existing = await getPublishedIssue(env, value.date);
+    if (historic || !existing || !existing.magazine?.sections?.length) return error('digest_edit_unavailable');
+    if (!ownsIssue(author, existing)) return error('digest_edit_forbidden');
+    if (args.revision !== existing.revision) return error('digest_revision_conflict');
+    if (!preview) {
+      const response = await editDigestIssue(context(env, args.issue_json), author, args.revision);
+      const receipt = await response.json();
+      return response.ok ? { ...receipt, bluesky: { status: 'unchanged' } } : error('digest_edit_failed', receipt.error);
+    }
+  }
+  if (preview) {
     const historic = (await staticDigestIndex(context(env))).some(item => item.id === value.date);
     const existing = await getPublishedIssue(env, value.date);
     const occupied = historic || (existing && digestHash(existing) !== digestHash(value));
     return { ok: true, date: value.date, title: value.title, description: value.description,
       sections: value.magazine.sections.map(section => ({ kind: section.kind, title: section.title, cards: section.cards?.length ?? 0 })),
-      url: url(value.date), digest, enabled: canPublishDigest(env, author),
-      blocked: value.date !== today ? 'digest_today_only' : occupied ? 'digest_date_occupied' : null };
+      url: url(value.date), digest, enabled, ...(editing ? { revision: args.revision, editing: true } : {}),
+      blocked: editing ? null : value.date !== today ? 'digest_today_only' : occupied ? 'digest_date_occupied' : null };
   }
   // Delegated MCP publishing is for today's edition, not archive backfill.
   if (value.date !== today) return error('digest_today_only');
-  const response = await publishDigestIssue(context(env, args.issue_json));
+  const response = await publishDigestIssue(context(env, args.issue_json), author);
   const receipt = await response.json();
   if (!response.ok || receipt.status !== 'published') return error('digest_publish_failed', receipt.error || 'Publication unavailable.');
   let bluesky;
@@ -123,7 +154,7 @@ async function edition(env, author, args, publish, fetcher) {
 
 export async function callDigestTool(env, author, name, args, fetcher = fetch) {
   if (name === 'digest_list') return archive(env, args);
-  if (name === 'digest_get') return getIssue(env, args);
-  if (name === 'digest_preview' || name === 'digest_publish') return edition(env, author, args, name === 'digest_publish', fetcher);
+  if (name === 'digest_get') return getIssue(env, author, args);
+  if (['digest_preview', 'digest_publish', 'digest_edit'].includes(name)) return edition(env, author, args, name, fetcher);
   return error('unknown_tool');
 }

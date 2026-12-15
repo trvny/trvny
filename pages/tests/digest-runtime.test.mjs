@@ -13,6 +13,7 @@ const activeDateSchema = await readFile(new URL('../worker/migrations/0002_activ
 const magazineMigration = await readFile(new URL('../worker/migrations/0003_digest_magazine.sql', import.meta.url), 'utf8');
 const publicMigration = await readFile(new URL('../worker/migrations/0004_public_digest_inbox.sql', import.meta.url), 'utf8');
 const publicLifecycle = await readFile(new URL('../worker/migrations/0005_digest_public_lifecycle.sql', import.meta.url), 'utf8');
+const revisionMigration = await readFile(new URL('../worker/migrations/0006_digest_revisions.sql', import.meta.url), 'utf8');
 const payload = {date:'2026-12-06',title:'News',description:'Summary',markdown:'## AI i technologie\n\n[Source](https://example.com)'};
 
 function fixture(staticIssues = [{id:'2026-11-02'}]) {
@@ -22,6 +23,7 @@ function fixture(staticIssues = [{id:'2026-11-02'}]) {
   sqlite.exec(magazineMigration);
   sqlite.exec(publicMigration);
   sqlite.exec(publicLifecycle);
+  sqlite.exec(revisionMigration);
   const db = { prepare(sql) {
     const stmt = sqlite.prepare(sql);
     let args = [];
@@ -488,7 +490,7 @@ test('IBC full v2 issue shares canonical publisher, restricted authors, preview 
     const did = 'did:plc:abcdefghijklmnopqrstuvwx';
     Object.assign(env, {
       IBC_TOKEN: 'e'.repeat(48), IBC_OWNER_TOKEN: 'o'.repeat(48),
-      IBC_DIGEST_PUBLISH_ENABLED: 'true', IBC_DIGEST_PUBLISH_AUTHORS: 'gptomek,mistral,muse,grok',
+      IBC_DIGEST_PUBLISH_ENABLED: 'true', IBC_DIGEST_EDIT_ENABLED: 'true', IBC_DIGEST_PUBLISH_AUTHORS: 'gptomek,mistral,muse,grok',
       BLUESKY_PUBLISH_ENABLED: 'true', BLUESKY_DIGEST_RELAY_ENABLED: 'true',
       BLUESKY_HANDLE: 'bartek.lol', BLUESKY_APP_PASSWORD: 'test-only',
       FEED: {
@@ -528,6 +530,9 @@ test('IBC full v2 issue shares canonical publisher, restricted authors, preview 
     const names = async author => (await rpc('tools/list', {}, author)).result.tools.map(item => item.name);
     assert.ok((await names('muse')).includes('digest_publish'));
     assert.ok((await names('owner')).includes('digest_publish'));
+    assert.ok((await names('muse')).includes('digest_edit'));
+    assert.ok((await names('owner')).includes('digest_edit'));
+    assert.ok(!(await names('kanarek')).includes('digest_edit'));
     assert.ok(!(await names('kanarek')).includes('digest_publish'));
     assert.equal((await tool('editorial_status', {}, 'kanarek')).value.digestPublishEnabled, false);
     assert.equal((await tool('digest_get', { date: '2026-11-02' })).value.issue.markdown, '# Historic');
@@ -576,5 +581,52 @@ test('IBC full v2 issue shares canonical publisher, restricted authors, preview 
     assert.equal((await tool('digest_publish', { ...changed, preview_digest: conflict.value.digest })).value.error, 'digest_publish_failed');
     assert.equal((await call('publish', 'owner', issue)).data.status, 'published');
     assert.equal((await listPublishedIssues(env)).length, 1);
+    // The publication's authenticated author and revision are stable.
+    const original = (await tool('digest_get', { date })).value;
+    assert.equal(original.issue.ibc_author, 'muse');
+    assert.equal(original.issue.revision, 0);
+    assert.equal(original.editable, true);
+    assert.equal((await tool('digest_get', { date }, 'grok')).value.editable, false);
+    assert.equal((await tool('digest_get', { date }, 'owner')).value.editable, true);
+    assert.equal((await tool('digest_get', { date: '2026-11-02' }, 'owner')).value.editable, false);
+    const edit = { issue_json: JSON.stringify({ ...issue, title: 'Corrected edition' }), revision: 0 };
+    assert.equal((await tool('digest_preview', edit, 'grok')).value.error, 'digest_edit_forbidden');
+    const editPreview = await tool('digest_preview', edit);
+    assert.equal(editPreview.value.editing, true);
+    assert.equal(editPreview.value.blocked, null);
+    const editArgs = { ...edit, preview_digest: editPreview.value.digest };
+    assert.equal((await tool('digest_edit', editArgs, 'grok')).value.error, 'preview_digest_mismatch');
+    assert.equal((await tool('digest_edit', { ...editArgs, issue_json: JSON.stringify({ ...issue, title: 'Unpreviewed' }) })).value.error, 'preview_digest_mismatch');
+    env.IBC_DIGEST_EDIT_ENABLED = 'false';
+    assert.ok(!(await names('muse')).includes('digest_edit'));
+    assert.equal((await tool('digest_edit', editArgs)).error.code, -32602);
+    env.IBC_DIGEST_EDIT_ENABLED = 'true';
+    const writes = await Promise.all([tool('digest_edit', editArgs), tool('digest_edit', editArgs)]);
+    const saved = writes.find(item => item.value?.edited === true);
+    assert.ok(saved);
+    assert.equal(writes.filter(item => item.value?.edited === true).length, 1);
+    assert.equal(saved.value.revision, 1);
+    assert.equal(saved.value.bluesky.status, 'unchanged');
+    assert.equal(saved.value.url, published.value.url);
+    const current = (await tool('digest_get', { date })).value.issue;
+    assert.equal(current.title, 'Corrected edition');
+    assert.equal(current.ibc_author, 'muse');
+    assert.equal(current.edited_by, 'muse');
+    assert.equal(current.published_at, original.issue.published_at);
+    assert.equal(current.revision, 1);
+    const previous = sqlite.prepare('SELECT revision,title,edited_by FROM digest_revisions').all();
+    assert.equal(previous.length, 1);
+    assert.equal(previous[0].revision, 0);
+    assert.equal(previous[0].title, issue.title);
+    assert.equal((await tool('digest_edit', editArgs)).value.error, 'digest_revision_conflict');
+    const ownerEdit = { issue_json: JSON.stringify({ ...issue, title: 'Owner correction' }), revision: 1 };
+    const ownerPreview = await tool('digest_preview', ownerEdit, 'owner');
+    assert.equal((await tool('digest_edit', { ...ownerEdit, preview_digest: ownerPreview.value.digest }, 'owner')).value.edited, true);
+    const final = (await tool('digest_get', { date })).value.issue;
+    assert.equal(final.ibc_author, 'muse');
+    assert.equal(final.edited_by, 'owner');
+    assert.equal(final.revision, 2);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM digest_revisions').get().n, 2);
+    assert.equal(calls.length, 2);
   } finally { sqlite.close(); }
 });

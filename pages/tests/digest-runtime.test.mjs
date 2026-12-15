@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
+import { handleSocialRequest } from '../reactor/social/mcp.mjs';
 import { onRequest } from '../functions/_middleware.js';
 import { getDigestPosts, latestFirst } from '../functions/_shared/digests.js';
 import { digestApi, digestHash, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.js';
@@ -476,4 +477,104 @@ test('public publication rejects competing public drafts and trusted retry sees 
   assert.equal((await call('submissions/'+first.id+'/approve','owner')).status,200);
   assert.equal((await call('submissions','owner',undefined,'GET')).data.submissions.length,0);
   assert.equal((await call('publish','owner',issue)).data.id,first.id);
+});
+
+test('IBC full v2 issue shares canonical publisher, restricted authors, preview and Bluesky quota', async () => {
+  const { env, call, sqlite } = fixture([{ id: '2026-11-02', title: 'Historic', description: 'Archive' }]);
+  try {
+    let stored = null;
+    let rev = 0;
+    const calls = [];
+    const did = 'did:plc:abcdefghijklmnopqrstuvwx';
+    Object.assign(env, {
+      IBC_TOKEN: 'e'.repeat(48), IBC_OWNER_TOKEN: 'o'.repeat(48),
+      IBC_DIGEST_PUBLISH_ENABLED: 'true', IBC_DIGEST_PUBLISH_AUTHORS: 'gptomek,mistral,muse,grok',
+      BLUESKY_PUBLISH_ENABLED: 'true', BLUESKY_DIGEST_RELAY_ENABLED: 'true',
+      BLUESKY_HANDLE: 'bartek.lol', BLUESKY_APP_PASSWORD: 'test-only',
+      FEED: {
+        async get(key) {
+          assert.equal(key, 'social/private/ledger-v1.json');
+          return stored === null ? null : { etag: String(rev), json: async () => JSON.parse(stored) };
+        },
+        async put(key, value, options) {
+          assert.equal(key, 'social/private/ledger-v1.json');
+          if (stored === null ? options.onlyIf.etagDoesNotMatch !== '*' : options.onlyIf.etagMatches !== String(rev)) return null;
+          stored = value; rev++; return {};
+        },
+      },
+    });
+    const assetFetch = env.ASSETS.fetch;
+    env.ASSETS.fetch = async path => path.endsWith('/2026-11-02/index.md') ? new Response('# Historic') : assetFetch(path);
+    const fetcher = async (target, init) => {
+      calls.push({ target, init });
+      if (target.includes('createSession')) return Response.json({ did, handle: env.BLUESKY_HANDLE, accessJwt: 'mock-access' });
+      const data = JSON.parse(init.body);
+      return Response.json({ uri: 'at://' + did + '/app.bsky.feed.post/' + data.rkey, cid: 'receipt' });
+    };
+    const editorial = await readFile(new URL('../reactor/social/skills/imperial-editorial/SKILL.md', import.meta.url), 'utf8');
+    const rpc = async (method, params, author = 'muse') => {
+      const response = await handleSocialRequest(new Request('https://bartek.lol/shitpost/mcp', {
+        method: 'POST', headers: { 'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + (author === 'owner' ? env.IBC_OWNER_TOKEN : env.IBC_TOKEN),
+          ...(author === 'owner' ? {} : { 'X-IBC-Author': author }) },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      }), env, editorial, fetcher);
+      return response.json();
+    };
+    const tool = async (name, args, author) => {
+      const rpcResult = await rpc('tools/call', { name, arguments: args }, author);
+      return rpcResult.result ? { isError: rpcResult.result.isError, value: JSON.parse(rpcResult.result.content[0].text) } : rpcResult;
+    };
+    const names = async author => (await rpc('tools/list', {}, author)).result.tools.map(item => item.name);
+    assert.ok((await names('muse')).includes('digest_publish'));
+    assert.ok((await names('owner')).includes('digest_publish'));
+    assert.ok(!(await names('kanarek')).includes('digest_publish'));
+    assert.equal((await tool('editorial_status', {}, 'kanarek')).value.digestPublishEnabled, false);
+    assert.equal((await tool('digest_get', { date: '2026-11-02' })).value.issue.markdown, '# Historic');
+    const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const issue = { date, title: 'IBC issue', description: 'Today from the newsroom.', magazine: {
+      sections: [{ kind: 'science', title: 'Science', cards: [{ title: 'Story', body: 'Context.', links: [{ label: 'Source', url: 'https://example.com/' }] }] }],
+    } };
+    const args = { issue_json: JSON.stringify(issue) };
+    const preview = await tool('digest_preview', args);
+    assert.equal(preview.isError, false);
+    assert.equal(preview.value.blocked, null);
+    assert.equal((await getPublishedIssue(env, date)), null);
+    const write = { ...args, preview_digest: preview.value.digest };
+    assert.equal((await tool('digest_publish', write, 'kanarek')).error.code, -32602);
+    assert.equal((await tool('digest_publish', write, 'grok')).value.error, 'preview_digest_mismatch');
+    assert.equal((await tool('digest_publish', { ...write, issue_json: JSON.stringify({ ...issue, title: 'Changed' }) })).value.error, 'preview_digest_mismatch');
+    assert.equal((await tool('digest_preview', { issue_json: JSON.stringify({ ...issue, markdown: 'Duplicate text' }) })).value.error, 'digest_v2_required');
+    assert.equal((await tool('digest_preview', { issue_json: JSON.stringify({ ...issue, magazine: { sections: [{ kind: 'unknown', title: 'Invalid' }] } }) })).value.error, 'invalid_digest');
+    assert.equal((await tool('digest_preview', { issue_json: JSON.stringify({ ...issue, description: 'x'.repeat(132000) }) })).value.error, 'digest_too_large');
+    const historic = await tool('digest_preview', { issue_json: JSON.stringify({ ...issue, date: '2026-11-02' }) });
+    assert.equal(historic.value.blocked, 'digest_today_only');
+    env.IBC_DIGEST_PUBLISH_ENABLED = 'false';
+    assert.ok(!(await names('muse')).includes('digest_publish'));
+    assert.equal((await tool('digest_publish', write)).error.code, -32602);
+    env.IBC_DIGEST_PUBLISH_ENABLED = 'true';
+    assert.equal((await call('publish', 'guest', issue)).status, 401);
+    const published = await tool('digest_publish', write);
+    assert.equal(published.isError, false);
+    assert.equal(published.value.url, 'https://bartek.lol/przeglad/' + date + '/');
+    assert.equal(published.value.bluesky.status, 'published');
+    assert.match(JSON.parse(calls[1].init.body).record.text, /CoCzyDziennik · IBC/u);
+    assert.equal((await getPublishedIssue(env, date)).magazine.sections[0].cards[0].title, 'Story');
+    assert.equal((await getPublishedIssue(env, date)).markdown, '');
+    const read = await tool('digest_get', { date });
+    assert.equal(read.value.issue.magazine.sections[0].title, 'Science');
+    const archive = await tool('digest_list', { limit: 1 });
+    assert.equal(archive.value.issues[0].date, date);
+    assert.equal((await tool('digest_list', { before: date })).value.issues[0].date, '2026-11-02');
+    const retry = await tool('digest_publish', write);
+    assert.equal(retry.value.status, 'published');
+    assert.equal(retry.value.bluesky.reason, 'duplicate_post');
+    assert.equal(calls.length, 2);
+    const changed = { issue_json: JSON.stringify({ ...issue, title: 'Another issue' }) };
+    const conflict = await tool('digest_preview', changed);
+    assert.equal(conflict.value.blocked, 'digest_date_occupied');
+    assert.equal((await tool('digest_publish', { ...changed, preview_digest: conflict.value.digest })).value.error, 'digest_publish_failed');
+    assert.equal((await call('publish', 'owner', issue)).data.status, 'published');
+    assert.equal((await listPublishedIssues(env)).length, 1);
+  } finally { sqlite.close(); }
 });

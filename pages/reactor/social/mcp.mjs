@@ -8,6 +8,7 @@ import { AUTHORS, LANES, preparePost, DAILY_LIMIT, MIN_INTERVAL_MS } from './pol
 import { imageDigest, MAX_IMAGE_BYTES } from './media.mjs';
 import { eligibility, socialHistory, publishPost, reconcilePost } from './ledger.mjs';
 import { relayDigest } from './relay.mjs';
+import { canPublishDigest, callDigestTool, DIGEST_READ_TOOLS, DIGEST_WRITE_TOOL } from './digest.mjs';
 import { withMcpApp } from '../../../gh-apps/core/mcp-app.ts';
 import { consoleHtml } from './console.mjs';
 import { BADGE_ORIGIN } from './authors.mjs';
@@ -114,7 +115,13 @@ async function skillManifest(text) {
 }
 
 async function makeSurface(env, author, editorial, url, fetcher) {
-  const tools = [...READ, ...(author === 'owner' ? OWNER : WRITE)];
+  const digestTools = DIGEST_READ_TOOLS.map(([name, description, inputSchema]) => tool(name, description, inputSchema, true));
+  if (canPublishDigest(env, author)) {
+    const [name, description, inputSchema] = DIGEST_WRITE_TOOL;
+    digestTools.push({ ...tool(name, description, inputSchema, false),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } });
+  }
+  const tools = [...READ, ...(author === 'owner' ? OWNER : WRITE), ...digestTools];
   const manifest = await skillManifest(editorial);
   const surface = {
     serverInfo: SERVER, instructions: INSTRUCTIONS, tools: () => tools,
@@ -126,7 +133,12 @@ async function makeSurface(env, author, editorial, url, fetcher) {
           return result({ author, enabled: env.BLUESKY_PUBLISH_ENABLED === 'true',
             maxPer24h: DAILY_LIMIT, minimumIntervalMs: MIN_INTERVAL_MS,
             hubPublishEnabled: env.IBC_HUB_PUBLISH_ENABLED === 'true', hubEditEnabled: env.IBC_HUB_EDIT_ENABLED === 'true',
+            digestPublishEnabled: canPublishDigest(env, author),
             recent: await socialHistory(env.FEED, author === 'owner') });
+        }
+        if (name.startsWith('digest_')) {
+          const value = await callDigestTool(env, author, name, input, fetcher);
+          return { ...result(value), isError: value.ok === false };
         }
         if (name === 'reactor_list') return result(await reactorList(env, author, input));
         if (name === 'reactor_get') return result(await reactorGet(env, author, input));

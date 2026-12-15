@@ -5,7 +5,7 @@ import { digestTopics } from "../../astro/src/lib/digest-topics.mjs";
 import { magazineSchema } from "../../astro/src/lib/digest-schema.mjs";
 import { magazineToMarkdown } from "../../astro/src/lib/digest-render.mjs";
 
-const MAX_REQUEST_BYTES = 128 * 1024;
+export const MAX_REQUEST_BYTES = 128 * 1024;
 const MAX_MARKDOWN_BYTES = 100 * 1024;
 const MAX_PENDING = 100;
 const MAX_PUBLIC_PENDING = 10;
@@ -317,14 +317,26 @@ async function submit(context, direct) {
   return json(receipt({ id, date: value.date, status: direct ? "published" : "pending" }), 201);
 }
 
+function publishingAvailable(env) {
+  return Boolean(env.DIGEST_DB && env.DIGEST_PUBLISH_TOKEN &&
+    (!env.DIGEST_SUBMIT_TOKEN || env.DIGEST_SUBMIT_TOKEN !== env.DIGEST_PUBLISH_TOKEN));
+}
+
+// Internal direct publisher. Caller must authenticate and authorize publication.
+// HTTP owner API and IBC use the same validation, date locks and D1 write.
+export async function publishDigestIssue(context) {
+  if (!publishingAvailable(context.env)) return json({ error: "Publishing unavailable." }, 503);
+  try { return await submit(context, true); }
+  catch { return json({ error: "Publishing unavailable." }, 503); }
+}
+
 export async function digestApi(context) {
   const { request, env } = context;
   const path = new URL(request.url).pathname;
   const token = /^Bearer ([^\s]+)$/i.exec(request.headers.get("authorization") || "")?.[1] || "";
   const owner = secureCompare(token, env.DIGEST_PUBLISH_TOKEN);
   const guest = secureCompare(token, env.DIGEST_SUBMIT_TOKEN);
-  if (!env.DIGEST_DB || !env.DIGEST_PUBLISH_TOKEN
-    || (env.DIGEST_SUBMIT_TOKEN && env.DIGEST_SUBMIT_TOKEN === env.DIGEST_PUBLISH_TOKEN)) {
+  if (!publishingAvailable(env)) {
     return json({ error: "Publishing unavailable." }, 503);
   }
   try {
@@ -334,7 +346,7 @@ export async function digestApi(context) {
       return await submitPublic(context);
     }
     if (!owner) return json({ error: "Unauthorized." }, 401);
-    if (request.method === "POST" && path === "/api/przeglad/publish") return await submit(context, true);
+    if (request.method === "POST" && path === "/api/przeglad/publish") return await publishDigestIssue(context);
     const db = env.DIGEST_DB;
     if (request.method === "GET" && path === "/api/przeglad/submissions") {
       const { results } = await db.prepare("SELECT " + META + " FROM digest_submissions WHERE status='pending' ORDER BY created_at DESC LIMIT 100").all();

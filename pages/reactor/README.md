@@ -69,7 +69,7 @@ TypeScript runtime: `worker.ts` owns routing, storage, authentication and
 feeds. `src/worker.ts` delegates HTML to Astro SSR. `src/components/` owns
 the layout and post cards. Hub Worker and existing R2. No standalone deployment, session KV or Images.
 `npm run check`: tests, Astro build, strict type check. Hub CI owns the compiled Workerd smoke (`pages/tests/production/reactor-runtime.test.mjs`).
-Generated Astro config: compiler only, derived from Hub settings. Deploy via `pages/worker` only.
+Generated `cloudflare.config.ts`: Astro Cloudflare v15 compiler input, derived from Hub settings. `cf` + Vite plugin v2 for compilation only. Hub build resolves the compiler's Build Output v1 manifest (`mainModule`) into a generated import. Deploy via `pages/worker` only.
 
 `icons.mjs`: one generator for SVG, PNG, ICO, Apple touch and manifest icons.
 `POST /api/publish`: pinned GitHub Actions OIDC identity on `main`.

@@ -1,2 +1,4 @@
 .astro/
 /wrangler.jsonc
+/cloudflare.config.ts
+/.cloudflare/

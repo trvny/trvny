@@ -11,7 +11,7 @@ const ROOT = REACTOR_HOME_PATH.slice(0, -1);
 const FREE_ORIGIN = 'https://bartek.travny.workers.dev';
 
 async function runReactor(request, env, ctx) {
-  const { default: reactor } = await import('../reactor/dist/server/entry.mjs');
+  const { default: reactor } = await import('./dist/reactor-entry.mjs');
   // Reactor SSR owns its HTML, icons and inline CSS. Do not resolve
   // unprefixed Astro routes against unrelated Hub static assets.
   const ASSETS = { fetch: async () => new Response(null, { status: 404 }) };

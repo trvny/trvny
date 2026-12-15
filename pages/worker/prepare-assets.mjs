@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { argv, env } from 'node:process';
 
@@ -38,6 +38,18 @@ async function prepare() {
   const sha = env.WORKERS_CI_COMMIT_SHA;
   if (sha && /^[a-f0-9]{40}$/u.test(sha)) config.vars = { ...config.vars, DEPLOY_COMMIT: sha };
   await writeFile(new URL('wrangler.json', output), JSON.stringify(config, null, 2) + '\n');
+  // Vite plugin v2 emits Build Output v1. Resolve its declared main module;
+  // keep the Hub as sole deployment, without guessing a generated filename.
+  const worker = new URL('../reactor/.cloudflare/output/v1/workers/default/', import.meta.url);
+  const { manifest } = JSON.parse(await readFile(new URL('worker.config.json', worker), 'utf8'));
+  const entry = manifest?.mainModule;
+  if (typeof entry !== 'string' || !/^[\w./-]+\.(?:mjs|js)$/u.test(entry) ||
+      entry.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw new Error('Invalid Reactor Build Output main module');
+  }
+  await access(new URL('bundle/' + entry, worker));
+  await writeFile(new URL('reactor-entry.mjs', output),
+    'export { default } from ' + JSON.stringify('../../reactor/.cloudflare/output/v1/workers/default/bundle/' + entry) + ';\n');
   const editorial = await readFile(new URL('../reactor/social/skills/imperial-editorial/SKILL.md', import.meta.url), 'utf8');
   await writeFile(new URL('ibc-skill.mjs', output), 'export default ' + JSON.stringify(editorial) + ';\n');
 }

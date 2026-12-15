@@ -159,6 +159,21 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     await run({project:"tvpi",detail:true}, modern, "tools/call", spying);
     assert.equal(signals.size, 1, "all nine master probes share one deadline");
     assert.ok([...signals][0] instanceof AbortSignal);
+    const hung = [];
+    const started = [];
+    const stalled = {...healthyEnv, TVPI: {fetch: input => {
+      const path = new URL(input).pathname;
+      if (!path.endsWith(".m3u8")) return healthyEnv.TVPI.fetch(input);
+      started.push(path);
+      if (started.length <= 4) return new Promise(resolve => hung.push(() => resolve(new Response("", {status:503}))));
+      return Promise.resolve(new Response("#EXTM3U", {headers:{"X-Source":"relay"}}));
+    }}};
+    const sweep = run({project:"tvpi",detail:true,deep:true}, modern, "tools/call", stalled);
+    for (let i = 0; i < 200 && started.length < 9; i += 1) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(started.length, 9, "probes behind hung ones must start while those hang");
+    hung.forEach(release => release());
+    const partial = (await sweep).result.structuredContent.projects.tvpi;
+    assert.match(partial.headline, /relay 5\/9 ok \(down: tvp1, tvp2, tvpinfo, tvpsport\)/);
     const oneDown = {...healthyEnv, TVPI: bound(path => path === "/tvpsport.m3u8"
       ? new Response("Relay unavailable.\n", {status:503})
       : path.endsWith(".m3u8") ? new Response("#EXTM3U", {headers:{"X-Source":"relay"}}) : new Response("#EXTM3U"))};

@@ -102,7 +102,9 @@ async function checkTvpi(env: Env): Promise<ProjectResult> {
     const [catalog, ci, channels] = await Promise.all([
       env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) }).then((r) => r.ok, () => false),
       badgeStatus("trvny", "tvpi", "worker-ci.yml"),
-      mapWithConcurrency(slugs, 4, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug, sweepDeadline) })),
+      // All at once: with a shared deadline, probes queued behind hung ones would start already aborted
+      // and be reported down without ever being tried.
+      mapWithConcurrency(slugs, slugs.length, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug, sweepDeadline) })),
     ]);
 
     const up = channels.filter((c) => c.relay).length;

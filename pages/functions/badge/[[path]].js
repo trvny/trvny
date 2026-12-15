@@ -1,6 +1,7 @@
 // GET /badge/<slug>.svg               brand or ecosystem badge (cloudflare, claude, feedseek, kanarek, twojstar, ...)
 // GET /badge/model/<model-id>.svg     icon picked from the model id (lobe-icons ModelIcon rules)
 // GET /badge/o/<octicon>.svg          any Primer Octicon; ?label= text, ?color= palette name or hex
+// GET /badge/selfhst/<slug>.svg        selfh.st icon in the same badge style
 // GET /badge/feedseek/feeds.svg       live counters (COUNTERS in _shared/eco.js)
 // GET /badge/status/<slug>.svg        live up/down (STATUS in _shared/eco.js)
 // GET /badge/mark/<slug>.svg          bare square mark; ?size=16..512 (default 64)
@@ -12,19 +13,20 @@ import { BRANDS, cleanLabel, iconParts, iconUrl, modelStyle, placeIcon, renderBa
 import { COUNTERS, ECO, MARKS, OCTICONS_VERSION, OCTICON_NAME, PALETTE, STATUS, fetchText, octiconUrl, paletteColour, textFor } from "../_shared/eco.js";
 import { LOBE_VERSION } from "../_shared/model-icons.js";
 import { forwardHubRequest, hubHead } from "../_shared/hub-backend.js";
+import { SELFHOSTED, selfhstCredit, selfhstParts, selfhstSpec } from "../_shared/selfhst-icons.js";
 
 const MAX_LABEL = 40;
 const MAX_ID = 120;
 const DAY = 86400;
 const SHORT = 300;
 
-function svgResponse(svg, { status = 200, ttl = DAY } = {}) {
+function svgResponse(svg, { status = 200, ttl = DAY, embeddedImage = false } = {}) {
   return new Response(svg, {
     status,
     headers: {
       "content-type": "image/svg+xml; charset=utf-8",
       "cache-control": `public, max-age=${Math.min(ttl, 3600)}, s-maxage=${ttl}`,
-      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" + (embeddedImage ? "; img-src data:" : ""),
       "x-content-type-options": "nosniff",
       "access-control-allow-origin": "*",
     },
@@ -41,9 +43,10 @@ function lookup(slug) {
 async function loadParts(fetchImpl, spec, id) {
   const ink = spec.ink ?? "#111111";
   if (spec.src === "inline") return { keep: "", body: MARKS[spec.icon], viewBox: "0 0 24 24" };
-  const urls = spec.src === "oct" ? [octiconUrl(spec.icon, 24), octiconUrl(spec.icon, 16)] : [iconUrl(spec.icon, spec.color)];
   // One 4s budget for all attempts, body read included.
   const signal = AbortSignal.timeout(4000);
+  if (spec.src === "selfhst") return selfhstParts(fetchImpl, spec.icon, signal).catch(() => null);
+  const urls = spec.src === "oct" ? [octiconUrl(spec.icon, 24), octiconUrl(spec.icon, 16)] : [iconUrl(spec.icon, spec.color)];
   for (const url of urls) {
     try {
       const res = await fetchImpl(url, { signal, cf: { cacheTtl: 2592000, cacheEverything: true } });
@@ -86,6 +89,11 @@ export function resolve(segments, params) {
     const base = { src: "oct", icon: rest[0], c1: PALETTE.navy[0], c2: PALETTE.navy[1], ink: PALETTE.navy[0], label: label ?? rest[0], value };
     return { kind: "badge", spec: recolour(base, params) };
   }
+  if (head === "selfhst" && rest.length === 1) {
+    const base = selfhstSpec(rest[0]);
+    if (!base) return null;
+    return { kind: "badge", spec: recolour({ ...base, label: label ?? base.label, value }, params) };
+  }
   if (head === "mark" && rest.length === 1) {
     const spec = lookup(rest[0]);
     if (!spec) return null;
@@ -113,6 +121,9 @@ export function catalogue() {
   const rows = [];
   for (const [slug, s] of Object.entries(ECO)) rows.push({ group: s.group, slug, label: s.label, path: `/badge/${slug}.svg` });
   for (const [slug, s] of Object.entries(BRANDS)) rows.push({ group: "AI & infra", slug, label: s.label, path: `/badge/${slug}.svg` });
+  for (const [icon, [label, href]] of Object.entries(SELFHOSTED)) {
+    rows.push({ group: "Self-hosted", slug: `selfhst-${icon}`, icon, label, href, path: `/badge/selfhst/${icon}.svg` });
+  }
   for (const key of Object.keys(COUNTERS)) rows.push({ group: "Live", slug: key, label: key, path: `/badge/${key}.svg` });
   for (const key of Object.keys(STATUS)) rows.push({ group: "Live", slug: `status/${key}`, label: `status ${key}`, path: `/badge/status/${key}.svg` });
   return { canonical: "https://bartek.lol", octicons: OCTICONS_VERSION, lobe: LOBE_VERSION, palette: Object.keys(PALETTE), badges: rows };
@@ -145,7 +156,9 @@ export async function badgeResponse(context, fetchImpl = fetch) {
     return svgResponse(renderMark(parts, hit.size, hit.spec.label), { ttl });
   }
 
+  const embeddedImage = hit.spec.src === "selfhst" && Boolean(parts);
   const spec = { ...hit.spec, icon: placeIcon(parts), id: "b" };
+  if (embeddedImage) spec.credit = selfhstCredit(hit.spec.icon);
   if (hit.kind === "counter") {
     try {
       spec.value = await hit.counter.probe(fetchImpl);
@@ -165,7 +178,7 @@ export async function badgeResponse(context, fetchImpl = fetch) {
     Object.assign(spec, up ? { value: "up", valueBg: "#dafbe1", valueText: "#1a7f37" } : { value: "down", valueBg: "#ffebe9", valueText: "#cf222e" });
     ttl = 120;
   }
-  return svgResponse(renderBadge(spec), { ttl });
+  return svgResponse(renderBadge(spec), { ttl, embeddedImage });
 }
 
 export function onRequestHead(context) {

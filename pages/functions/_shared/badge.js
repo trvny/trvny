@@ -187,6 +187,7 @@ export function renderBadge({
   value = null,
   valueBg = "#f6f8fa",
   valueText = null,
+  credit = "",
 }) {
   const safe = escapeXml(label);
   const val = value == null ? "" : cleanLabel(value);
@@ -207,7 +208,7 @@ export function renderBadge({
     ? `\n  <text x="${tileW + labelW + valueW / 2}" y="18.5" text-anchor="middle" fill="${valueText ?? defaultValueText(c2)}" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" font-weight="700" text-rendering="geometricPrecision">${safeVal}</text>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" role="img" aria-label="${title}">
-  <title>${title}</title>
+  <title>${title}</title>${credit ? `\n  <metadata>${escapeXml(credit)}</metadata>` : ""}
   <defs>
     <linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
     <linearGradient id="${id}-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".14"/><stop offset=".55" stop-color="#ffffff" stop-opacity="0"/></linearGradient>

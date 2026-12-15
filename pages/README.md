@@ -17,7 +17,7 @@
 | Token Worldcup | [`token-worldcup/*.qmd`](token-worldcup/README.md); Quarto HTML copied into `site/teksty/token-worldcup/` |
 | Papagenerator | `astro/src/pages/papagenerator/index.astro`, `astro/public/papagenerator/brainrot.js`; static output, [demos](papagenerator/README.md) |
 | Hub Worker | `worker/`; `bartek`, Static Assets + shared API handlers; radio API logic in `functions/api/radio-*.js` |
-| Badges | `astro/src/pages/badges/index.astro`, `functions/badge/[[path]].js`; public [/badges/](https://bartek.lol/badges/) catalog, `/badge/<slug>.svg`, `/badge/o/<octicon>.svg`, `/badge/model/<model-id>.svg`, live status badges |
+| Badges | `astro/src/pages/badges/index.astro`, `functions/badge/[[path]].js`; public [/badges/](https://bartek.lol/badges/) catalog, `/badge/<slug>.svg`, `/badge/o/<octicon>.svg`, `/badge/selfhst/<slug>.svg`, `/badge/model/<model-id>.svg`, live status badges |
 
 ## Edit / validate
 
@@ -56,6 +56,10 @@ Retired cross-site sitemap paths redirect to canonical hub or Feedseek XML.
 
 Keep this rule while static paths bypass middleware. `tvpi.pages.dev` uses
 its own Pages project. Worker previews disabled.
+
+Self-hosted badges use [selfh.st/icons](https://selfh.st/icons/) (CC BY 4.0).
+The pinned revision and catalogue examples live in `functions/_shared/selfhst-icons.js`.
+The builder also accepts other upstream slugs. The organization catalogue snapshots the listed examples.
 
 Submit `https://bartek.lol/sitemap.xml` in Google Search Console and Bing
 Webmaster Tools. Google domain property: DNS verification. Google HTTPS prefix

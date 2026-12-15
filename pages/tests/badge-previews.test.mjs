@@ -14,6 +14,11 @@ test("build emits static previews without replacing public badge paths or live p
   const data = await writeBadgePreviews(dir, async url => {
     calls.push(url);
     if (url.includes("@primer/octicons")) return new Response("missing", { status: 404 });
+    if (url.includes("/gh/selfhst/icons@")) {
+      return new Response(Buffer.from("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA", "base64"), {
+        headers: { "content-type": "image/webp" },
+      });
+    }
     return new Response('<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>');
   });
   const bySlug = new Map(data.badges.map(row => [row.slug, row]));
@@ -27,6 +32,10 @@ test("build emits static previews without replacing public badge paths or live p
   assert.equal(bySlug.get("feedseek").preview, undefined);
   assert.equal(bySlug.get("status/kanarek").preview, undefined);
   assert.equal(bySlug.get("tvpi/channels").preview, undefined);
-  assert.ok(calls.every(url => url.startsWith("https://cdn.jsdelivr.net/npm/")));
+  const fresh = bySlug.get("selfhst-freshrss");
+  assert.equal(fresh.preview, "/assets/badge-previews/selfhst-freshrss.svg");
+  assert.equal(fresh.path, "/badge/selfhst/freshrss.svg");
+  assert.match(await readFile(new URL("selfhst-freshrss.svg", dir), "utf8"), /data:image\/webp;base64,/);
+  assert.ok(calls.every(url => url.startsWith("https://cdn.jsdelivr.net/npm/") || url.startsWith("https://cdn.jsdelivr.net/gh/selfhst/icons@")));
   assert.deepEqual(JSON.parse(await readFile(new URL("catalogue.json", dir), "utf8")), data);
 });

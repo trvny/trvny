@@ -7,6 +7,7 @@ import { catalogue, onRequestGet, resolve } from "../functions/badge/[[path]].js
 
 const ICON = '<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24"><title>X</title><path d="M0 0h24v24H0z"></path></svg>';
 const OCTICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M1 1h22v22H1z"></path></svg>';
+const WEBP = "UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA";
 
 function context(path, query = "") {
   return { request: new Request(`https://bartek.lol/badge/${path}${query}`), params: { path: path.split("/") } };
@@ -126,6 +127,35 @@ test("octicon badge fetches pinned octicons and fills them", async () => {
   assert.match(calls[0], /@primer\/octicons@[\d.]+\/build\/svg\/rocket-24\.svg$/);
   const svg = await res.text();
   assert.ok(svg.includes('fill="#8250df"') && svg.includes(">launch</text>") && svg.includes(">v2</text>"));
+});
+
+test("selfh.st badges embed pinned WebP and carry credit", async () => {
+  const calls = [];
+  const fetchIcon = async (url, init) => {
+    calls.push(url);
+    assert.equal(init.redirect, "error");
+    return new Response(Buffer.from(WEBP, "base64"), { headers: { "content-type": "image/webp" } });
+  };
+  const res = await onRequestGet(context("selfhst/freshrss.svg", "?color=green&value=RSS"), fetchIcon);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-security-policy"), /img-src data:/);
+  assert.match(calls[0], /^https:\/\/cdn\.jsdelivr\.net\/gh\/selfhst\/icons@[a-f0-9]{40}\/sizes\/webp-160\/freshrss\.webp$/);
+  const svg = await res.text();
+  assert.ok(svg.includes(`href="data:image/webp;base64,${WEBP}"`));
+  assert.ok(svg.includes("CC BY 4.0") && svg.includes(">FreshRSS</text>") && svg.includes(">RSS</text>"));
+  assert.ok(catalogue().badges.some(row => row.slug === "selfhst-freshrss" && row.path === "/badge/selfhst/freshrss.svg"));
+  assert.equal(resolve(["selfhst", "vaultwarden.svg"], q()).spec.icon, "vaultwarden");
+  assert.equal(resolve(["selfhst", "../foo.svg"], q()), null);
+});
+
+test("selfh.st badge degrades on invalid or oversized upstream image", async () => {
+  for (const body of [Buffer.from("<svg/>"), new Uint8Array(64 * 1024 + 1)]) {
+    const res = await onRequestGet(context("selfhst/unknown.svg"), async () =>
+      new Response(body, { headers: { "content-type": "image/webp" } }));
+    assert.match(res.headers.get("cache-control"), /s-maxage=300/);
+    assert.doesNotMatch(res.headers.get("content-security-policy"), /img-src data:/);
+    assert.doesNotMatch(await res.text(), /<image\b/);
+  }
 });
 
 test("16px-only octicons fall back and keep their viewBox", async () => {

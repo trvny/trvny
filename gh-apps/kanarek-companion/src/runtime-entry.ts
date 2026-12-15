@@ -11,6 +11,7 @@ import {
   type BotekEngramStoreInput,
 } from './specialists/botek-specialists.ts';
 import { createAppJwt, createInstallationClient, repositoryInstallationId } from '../../core/github-app.ts';
+import { runAnchorCollectorClock } from './gptomek/anchor-collector-clock.ts';
 import { githubReadAllowed } from './gptomek/github-gateway.ts';
 import { requestGrokReview, requestGrokReviewOnce } from './companion/xai-review-rpc.ts';
 import runtime, { actionFetch, type RuntimeEnv } from './runtime.ts';
@@ -174,4 +175,9 @@ export class KanarekReviewWorkflowControl extends WorkerEntrypoint<RuntimeEnv> {
 
 export { GptomekWebhookJob } from './gptomek/gptomek-webhook.ts';
 
-export default runtime;
+export default {
+  ...runtime,
+  async scheduled(controller: ScheduledController, env: RuntimeEnv): Promise<void> {
+    await runAnchorCollectorClock(controller, env);
+  },
+};

@@ -1,4 +1,8 @@
 name: Anchor CI
+run-name: >-
+  ${{ github.event_name == 'repository_dispatch' &&
+  format('Anchor Collector {0}', github.event.client_payload.slot) ||
+  github.event.head_commit.message || 'Anchor CI' }}
 
 on: # yamllint disable-line rule:truthy
   push:
@@ -31,8 +35,8 @@ on: # yamllint disable-line rule:truthy
         required: false
         type: boolean
         default: false
-  schedule:
-    - cron: "17 4 * * 2,5"
+  repository_dispatch:
+    types: [anchor-collector]
 
 permissions:
   contents: read
@@ -45,7 +49,12 @@ concurrency:
 
 jobs:
   test:
-    if: github.event_name != 'workflow_dispatch' || (inputs.operation != 'publish' && !inputs.verify_only && inputs.issue_date == '')
+    if: >-
+      (github.event_name != 'repository_dispatch' ||
+      (github.repository == 'trvny/trvny' && github.ref == 'refs/heads/main' &&
+      github.event.sender.login == 'gptomek[bot]')) &&
+      (github.event_name != 'workflow_dispatch' ||
+      (inputs.operation != 'publish' && !inputs.verify_only && inputs.issue_date == ''))
     runs-on: ubuntu-slim
     timeout-minutes: 15
     steps:

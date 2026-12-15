@@ -34,7 +34,7 @@ kept as the compatibility key for **Feedseek** after the repository rename.
 
 - **tvpi** — `/playlist.m3u` must answer and a master playlist (`/<slug>.m3u8`) must come
   from the relay (`X-Source: relay`). Default probes one channel (the relay is shared);
-  `deep` probes all. 503 = the Polish home relay is offline; CI badge not passing = degraded.
+  `deep` probes all. Any failure (500, 503, timeout, missing header) reads as down; the cause is not diagnosed. CI badge not passing = degraded.
 - **Feedseek** (`feeds`) — pipeline pass/fail from the `update-feeds.yml` badge
   SVG in `trvny/feedseek`; published Pages catalog, generated index metadata (6h freshness threshold for 3h pipeline), and bound proxy health. No Git contents API.
 - **Kanarek** — bound `/health`, Android and Worker CI. Device state is not checked.

@@ -167,7 +167,7 @@ Project: https://github.com/trvny/tvpi
 
 - TV player: Open the TVP channels from the TRAVNY hub. https://bartek.lol/tv/
 - Stable playlist: A saveable M3U with Worker endpoints for each channel. https://tvpi.bartek.lol/playlist.m3u
-- Residential relay: A Polish home connection serves the TVP streams. Continuous availability is not guaranteed. https://github.com/trvny/tvpi
+- Residential refresh: A Polish home connection can refresh upstream manifests. Continuous availability is not guaranteed. https://github.com/trvny/tvpi
 
 ### twojstar workshop
 

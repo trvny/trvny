@@ -31,7 +31,9 @@ export function selfhstCredit(slug) {
 
 export async function selfhstParts(fetchImpl, slug, signal) {
   const res = await fetchImpl(`${BASE}/${slug}.webp`, {
-    signal, redirect: "error", cf: { cacheTtl: 2592000, cacheEverything: true },
+    signal,
+    redirect: "error",
+    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 2592000, "400-599": -1 } },
   });
   if (!res.ok || res.headers.get("content-type")?.split(";")[0] !== "image/webp" || !res.body) return null;
 

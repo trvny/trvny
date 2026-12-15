@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 
 import { iconMarkup, matchModel, renderBadge } from "../functions/_shared/badge.js";
 import { ECO, MARKS, paletteColour } from "../functions/_shared/eco.js";

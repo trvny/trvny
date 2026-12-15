@@ -121,7 +121,7 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     match(key) { return Promise.resolve(cached.get(key.url)?.clone()); },
     put(key,value) { cached.set(key.url,value.clone()); return Promise.resolve(); },
   }}});
-  const run = async (args, version = modern, methodHeader = "tools/call") => {
+  const run = async (args, version = modern, methodHeader = "tools/call", targetEnv = healthyEnv) => {
     const req = new Request("https://status.example/mcp", {
       method:"POST",
       headers:{authorization:`Bearer ${token}`,"content-type":"application/json","mcp-protocol-version":version,
@@ -131,7 +131,7 @@ test("morning sweep returns all services; details and protocol cache stay isolat
         name:"status",arguments:args,
       }}),
     });
-    const res = await entry.fetch(req,healthyEnv,ctx);
+    const res = await entry.fetch(req,targetEnv,ctx);
     return res.json();
   };
   try {
@@ -150,6 +150,13 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     assert.equal(detail.structuredContent.projects.feeds.verdict,"ok");
     assert.equal(detail.structuredContent.projects.kanarek.deviceWidget,"not checked");
     assert.ok(workerCalls>firstCalls);
+    assert.match(summary.structuredContent.projects.tvpi.headline, /relay 9\/9 ok; CI passing/);
+    const oneDown = {...healthyEnv, TVPI: bound(path => path === "/tvpsport.m3u8"
+      ? new Response("Relay unavailable.\n", {status:503})
+      : path.endsWith(".m3u8") ? new Response("#EXTM3U", {headers:{"X-Source":"relay"}}) : new Response("#EXTM3U"))};
+    const degraded = (await run({project:"tvpi"}, modern, "tools/call", oneDown)).result.structuredContent.projects.tvpi;
+    assert.equal(degraded.verdict, "degraded");
+    assert.match(degraded.headline, /relay 8\/9 ok \(down: tvpsport\)/);
     const legacy = (await run({},"2025-11-25")).result;
     assert.ok(!Object.hasOwn(legacy,"resultType"));
     assert.equal(legacy.structuredContent.overall,"ok");

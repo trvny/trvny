@@ -17,7 +17,14 @@ mkdir -p site/assets/vendor
 cp astro/node_modules/hls.js/dist/hls.min.js site/assets/vendor/hls.min.js
 cp astro/node_modules/hls.js/LICENSE site/assets/vendor/hls.LICENSE
 cp astro/node_modules/animejs/LICENSE.md site/assets/vendor/animejs.LICENSE
-cat astro/node_modules/sigma/LICENSE.txt astro/node_modules/graphology/LICENSE.txt \
+# Sigma 4.1.0 omits its MIT license from npm; fallback to the exact release source.
+# https://github.com/jacomyal/sigma.js/blob/63815008698cc7fd2d6a3e0f25a5fdc986ea7ed7/LICENSE.txt
+sigma_license=astro/node_modules/sigma/LICENSE.txt
+if [ ! -f "$sigma_license" ]; then
+  sigma_version=$(node -p "require('./astro/node_modules/sigma/package.json').version")
+  sigma_license="astro/licenses/sigma-$sigma_version.LICENSE"
+fi
+cat "$sigma_license" astro/node_modules/graphology/LICENSE.txt \
   astro/node_modules/graphology-utils/LICENSE.txt astro/node_modules/events/LICENSE \
   > site/assets/vendor/universe-webgl.LICENSE
 cp astro/dist/universe-webgl.1.js site/assets/vendor/universe-webgl.1.js

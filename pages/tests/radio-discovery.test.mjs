@@ -44,9 +44,10 @@ test("Radio Bartek has one indexed canonical landing page and linked machine gui
   assert.equal(graph.find(node => node["@type"] === "WebPage").mainEntity["@id"], service["@id"]);
 });
 
-test("Radio Bartek branding resolves to published static assets on both hub hosts", async () => {
+test("Radio Bartek branding resolves to assets that bypass the Worker router", async () => {
   const [html, manifestSource, routesSource] = await Promise.all([
-    source("radio/index.html"), source("radio/site.webmanifest"), source("_routes.json"),
+    readFile(new URL("../astro/dist/radio/index.html", import.meta.url), "utf8"),
+    source("radio/site.webmanifest"), source("_routes.json"),
   ]);
   assert.match(html, /<link rel="icon" href="\/radio\/favicon\.ico">/);
   assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\/radio\/apple-touch-icon\.png">/);

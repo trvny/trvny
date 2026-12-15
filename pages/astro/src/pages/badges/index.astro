@@ -9,7 +9,7 @@
 <link rel="canonical" href="https://bartek.lol/badges/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Badges · TRAVNY">
-<meta property="og:description" content="Copy Markdown and HTML badges or build your own with Octicons.">
+<meta property="og:description" content="Copy Markdown and HTML badges or build your own with Octicons and selfh.st icons.">
 <meta property="og:url" content="https://bartek.lol/badges/">
 <meta property="og:image" content="https://bartek.lol/assets/og.png">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -33,6 +33,7 @@
   button.ok{border-color:var(--g);color:var(--g)}
   .builder{display:grid;gap:10px;background:var(--panel);border:1px solid var(--line);padding:14px}
   .builder label{display:grid;gap:4px;color:var(--dim);font-size:13px}
+  .builder [hidden]{display:none}
   .builder input,.builder select{font:inherit;background:#05080d;color:var(--w);border:1px solid var(--line);padding:7px 8px;width:100%}
   .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr));gap:10px}
   .preview{min-height:34px}
@@ -48,10 +49,12 @@
     <p>Marki, boty, AI i liczniki na żywo dla ekosystemu TRAVNY / twojstar. Klik = kopiuj Markdown albo HTML.</p>
   </header>
 
-  <h2>Własny badge (Octicons)</h2>
+  <h2>Badge builder</h2>
   <div class="builder">
     <div class="fields">
-      <label><span>Ikona (<a href="https://primer.style/octicons/" target="_blank" rel="noopener">nazwa Octicon</a>)</span><input id="b-icon" value="rss" autocomplete="off"></label>
+      <label>Icon source<select id="b-source"><option value="o">Primer Octicons</option><option value="selfhst">selfh.st/icons</option></select></label>
+      <label id="b-o-field"><span>Icon (<a href="https://primer.style/octicons/">Octicon name</a>)</span><input id="b-icon" value="rss" maxlength="40" autocomplete="off"></label>
+      <label id="b-selfhst-field" hidden><span>Icon (<a href="https://selfh.st/icons/">selfh.st slug</a>)</span><input id="b-selfhst" value="docker" maxlength="80" list="selfhst-icons" autocomplete="off"><datalist id="selfhst-icons"></datalist></label>
       <label>Tekst<input id="b-label" value="feeds" maxlength="40"></label>
       <label>Wartość (opcjonalnie)<input id="b-value" value="" maxlength="40"></label>
       <label>Kolor (nazwa albo hex)<input id="b-color" value="orange" list="palette"><datalist id="palette"></datalist></label>
@@ -66,9 +69,11 @@
   <h2>Parametry</h2>
   <p class="note">
     <code>?label=</code> zmienia tekst · <code>?value=</code> dokłada prawy segment · <code>?color=</code> przemalowuje (nazwa z palety albo hex) ·
-    <code>/badge/model/&lt;id&gt;.svg</code> ikona z ID modelu · <code>/badge/mark/&lt;slug&gt;.svg?size=128</code> sam znak (logo).
+    <code>/badge/model/&lt;id&gt;.svg</code> ikona z ID modelu · <code>/badge/mark/&lt;slug&gt;.svg?size=128</code> sam znak (logo) ·
+    <code>/badge/selfhst/&lt;slug&gt;.svg</code> selfh.st icon.
     Liczniki odświeżają się co godzinę, statusy co 2 min. Ikony: <a href="https://github.com/primer/octicons">Primer Octicons</a> (MIT), <a href="https://github.com/lobehub/lobe-icons">lobe-icons</a> (MIT), znaki własne, <a href="https://docs.mistral.ai/models">Mistral AI model artwork</a>.
   </p>
+  <p class="note">Self-hosted icons by <a href="https://selfh.st/icons/">selfh.st</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · composed into badges.</p>
 </main>
 <script is:inline data-astro-rerun>
 (() => {
@@ -111,7 +116,7 @@ async function copy(btn, textValue) {
 function card(row) {
   const el = document.createElement("div");
   el.className = "card";
-  const href = links[row.slug] ?? "";
+  const href = row.href ?? links[row.slug] ?? "";
   el.innerHTML = `<img loading="lazy" alt="${esc(row.label)}"><code>${esc(row.path)}</code>
     <div class="row"><button type="button" data-copy="md">MD</button><button type="button" data-copy="html">HTML</button></div>`;
   const img = el.querySelector("img");
@@ -123,16 +128,22 @@ function card(row) {
 
 function builderPath() {
   const v = (id) => document.getElementById(id).value.trim();
+  const selfHosted = v("b-source") === "selfhst";
+  const icon = selfHosted ? v("b-selfhst") || "docker" : v("b-icon") || "star";
   const p = new URLSearchParams();
   if (v("b-label")) p.set("label", v("b-label"));
   if (v("b-value")) p.set("value", v("b-value"));
   if (v("b-color")) p.set("color", v("b-color"));
-  return `/badge/o/${encodeURIComponent(v("b-icon").toLowerCase() || "star")}.svg?${p}`;
+  return `/badge/${selfHosted ? "selfhst" : "o"}/${encodeURIComponent(icon.toLowerCase())}.svg?${p}`;
 }
 function refreshBuilder() {
+  const selfHosted = document.getElementById("b-source").value === "selfhst";
+  document.getElementById("b-o-field").hidden = selfHosted;
+  document.getElementById("b-selfhst-field").hidden = !selfHosted;
   document.getElementById("b-preview").innerHTML = `<img src="${esc(builderPath())}" alt="preview" height="28">`;
 }
-["b-icon", "b-label", "b-value", "b-color", "b-href"].forEach((id) => document.getElementById(id).addEventListener("input", refreshBuilder));
+["b-icon", "b-selfhst", "b-label", "b-value", "b-color"].forEach((id) => document.getElementById(id).addEventListener("input", refreshBuilder));
+document.getElementById("b-source").addEventListener("change", refreshBuilder);
 document.querySelectorAll(".builder button").forEach((b) => b.addEventListener("click", () =>
   copy(b, snippet(b.dataset.copy, CANON + builderPath(), document.getElementById("b-label").value || "badge", document.getElementById("b-href").value.trim()))));
 
@@ -152,7 +163,10 @@ loadCatalogue().then((data) => {
   if (!groups.isConnected) return;
   palette.innerHTML = data.palette.map((c) => `<option value="${c}">`).join("");
   groups.innerHTML = "";
-  const order = ["Brand", "Apps", "Workshop", "Bots", "Reviewers", "Mistral models", "Live", "AI & infra"];
+  const order = ["Brand", "Apps", "Workshop", "Bots", "Reviewers", "Mistral models", "Live", "AI & infra", "Self-hosted"];
+  document.getElementById("selfhst-icons").innerHTML = data.badges
+    .filter((row) => row.group === "Self-hosted")
+    .map((row) => `<option value="${esc(row.icon)}">${esc(row.label)}</option>`).join("");
   const byGroup = {};
   for (const row of data.badges) (byGroup[row.group] ??= []).push(row);
   for (const name of order.filter((g) => byGroup[g])) {

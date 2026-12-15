@@ -18,10 +18,10 @@ export async function writeBadgePreviews(dir, fetchImpl = fetch) {
         ...init,
         signal: AbortSignal.any([deadline, ...(init.signal ? [init.signal] : [])]),
       });
-      return { status: response.status, body: await response.text() };
+      return { status: response.status, headers: response.headers, body: await response.arrayBuffer() };
     })());
-    const { status, body } = await responses.get(url);
-    return new Response(body, { status });
+    const { status, headers, body } = await responses.get(url);
+    return new Response(body, { status, headers });
   };
 
   const rows = data.badges.filter(row => /^[a-z0-9-]+$/.test(row.slug));
@@ -30,7 +30,7 @@ export async function writeBadgePreviews(dir, fetchImpl = fetch) {
     while (cursor < rows.length) {
       const row = rows[cursor++];
       const request = new Request(data.canonical + row.path);
-      const params = { path: [row.slug + ".svg"] };
+      const params = { path: new URL(request.url).pathname.slice("/badge/".length).split("/") };
       if (resolve(params.path, new URLSearchParams())?.kind !== "badge") continue;
       const response = await onRequestGet({ request, params }, iconFetch);
       if (!response.ok || !response.headers.get("cache-control")?.includes("s-maxage=86400")) continue;

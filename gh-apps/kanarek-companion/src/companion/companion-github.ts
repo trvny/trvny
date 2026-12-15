@@ -4,7 +4,7 @@ import {
   type GitHubInstallationClient,
 } from '../../../core/github-app.ts';
 import { MARKER } from './companion-view.ts';
-import { CompanionEvidenceIncomplete, completeEvidence } from './companion-budget.ts';
+import { CompanionEvidenceIncomplete, checkEvidenceFailures, completeEvidence } from './companion-budget.ts';
 import type {
   BranchState,
   CheckRun,
@@ -31,6 +31,34 @@ const MAX_PAGES = 20;
 const MERGEABILITY_RETRY_DELAYS_MS = [400, 800, 1_600] as const;
 const CHECK_STATES = new Set(['queued', 'in_progress', 'completed', 'requested', 'waiting', 'pending']);
 const COMMIT_STATES = new Set(['error', 'failure', 'pending', 'success']);
+type PageClient = Pick<GitHubInstallationClient, 'jsonPage'>;
+
+// Keep only the fields used by Companion, preserving the original page length.
+export function projectEvidencePage(operation: string, data: unknown): unknown {
+  switch (operation) {
+    case 'list_pull_request_files':
+      return Array.isArray(data) ? data.map(item => ({ filename: item?.filename })) : null;
+    case 'list_pull_request_reviews':
+      return Array.isArray(data) ? data.map(item => ({
+        state: item?.state, user: { login: item?.user?.login },
+      })) : null;
+    case 'list_issue_comments':
+      return Array.isArray(data) ? data.map(item => {
+        if (item?.user?.type !== 'Bot' || typeof item.body !== 'string' || !item.body.includes(MARKER)) return {};
+        return { id: item.id, body: item.body, updated_at: item.updated_at, user: { login: item.user.login, type: 'Bot' } };
+      }) : null;
+    case 'list_check_runs': {
+      const { check_runs: runs } = (data ?? {}) as { check_runs?: unknown };
+      return { check_runs: Array.isArray(runs) ? runs.map(item => ({ status: item?.status, conclusion: item?.conclusion })) : null };
+    }
+    case 'list_commit_statuses': {
+      const { statuses } = (data ?? {}) as { statuses?: unknown };
+      return { statuses: Array.isArray(statuses) ? statuses.map(item => ({ state: item?.state })) : null };
+    }
+    default:
+      throw new CompanionEvidenceIncomplete(operation);
+  }
+}
 
 function lastPage(count: number, link: string | null): boolean {
   return link !== null ? !/rel="next"/u.test(link) : count < PAGE_SIZE;
@@ -45,7 +73,7 @@ export function repoParts(repository: string): [string, string] {
 }
 
 async function paginateArray<T>(
-  client: GitHubInstallationClient,
+  client: PageClient,
   path: string,
   operation: string,
 ): Promise<T[]> {
@@ -67,10 +95,12 @@ export async function pull(
   client: GitHubInstallationClient,
   repository: string,
   number: number,
+  waitForMergeability = true,
 ): Promise<PullRequest> {
   const [owner, repo] = repoParts(repository);
   const path = `/repos/${owner}/${repo}/pulls/${number}`;
   let result = await client.json<PullRequest>(path, 'get_pull_request');
+  if (!waitForMergeability) return result;
   for (const delay of MERGEABILITY_RETRY_DELAYS_MS) {
     if (result.state !== 'open' || result.mergeable !== null) break;
     await new Promise((resolve) => setTimeout(resolve, delay));
@@ -98,7 +128,7 @@ export async function comparison(
 }
 
 async function checkRuns(
-  client: GitHubInstallationClient,
+  client: PageClient,
   repository: string,
   sha: string,
 ): Promise<CheckRun[]> {
@@ -121,7 +151,7 @@ async function checkRuns(
 }
 
 async function commitStatuses(
-  client: GitHubInstallationClient,
+  client: PageClient,
   repository: string,
   sha: string,
 ): Promise<CommitStatus[]> {
@@ -143,7 +173,7 @@ async function commitStatuses(
 }
 
 export async function checks(
-  client: GitHubInstallationClient,
+  client: PageClient,
   repository: string,
   sha: string,
 ): Promise<CiState> {
@@ -151,6 +181,7 @@ export async function checks(
     checkRuns(client, repository, sha),
     commitStatuses(client, repository, sha),
   ]);
+  checkEvidenceFailures([runResult, statusResult]);
   const runs = completeEvidence(runResult);
   const statuses = completeEvidence(statusResult);
   const pending: Array<CheckRun | CommitStatus> = [
@@ -182,7 +213,7 @@ export async function checks(
 }
 
 export async function reviews(
-  client: GitHubInstallationClient,
+  client: PageClient,
   repository: string,
   number: number,
 ): Promise<ReviewState> {
@@ -210,7 +241,7 @@ export async function reviews(
 }
 
 export async function comments(
-  client: GitHubInstallationClient,
+  client: PageClient,
   repository: string,
   number: number,
 ): Promise<IssueComment[]> {
@@ -249,7 +280,7 @@ export async function clearCompanionComments(
 }
 
 export async function files(
-  client: GitHubInstallationClient,
+  client: PageClient,
   repository: string,
   number: number,
 ): Promise<string[]> {

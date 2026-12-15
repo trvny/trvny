@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
-import type { EvidenceScanState } from '../src/companion/companion-evidence-scan.ts';
+import { EVIDENCE_READ_PATH, companionEvidenceReader, readCompanionEvidence } from '../src/companion/companion-evidence-read.ts';
 import { MARKER, refreshCompanion } from '../src/companion/companion.ts';
 
 const head = 'a'.repeat(40);
@@ -19,18 +19,18 @@ function fixture() {
       get: () => ({ fetch: async () => Response.json({ outcome: { headSha: head, reviewed: true, findingCount: 1 } }) }),
     } as unknown as DurableObjectNamespace,
   };
-  let saved: EvidenceScanState | undefined;
+  let partitioned = false;
+  const readers = new Map<string, string[][]>();
   const replies: string[] = [];
   const mutations: string[] = [];
   const requests: string[][] = [];
   const scenario = {
-    fault: '', failing: true, resolved: true, generation: 'first', updatedAt: '2026-12-15T00:00:00Z',
-    requests, replies, mutations,
-    checkpoint: () => structuredClone(saved),
+    fault: '', failing: false, resolved: true, updatedAt: '2026-12-15T00:00:00Z',
+    requests, replies, mutations, readers,
     async refresh() {
       const calls: string[] = [];
       requests.push(calls);
-      return await refreshCompanion(target, env, async (input, init) => {
+      const upstream = (calls: string[]): typeof fetch => async (input, init) => {
         const url = new URL(String(input));
         assert.equal(url.hostname, 'api.github.com');
         const method = init?.method ?? 'GET';
@@ -72,7 +72,7 @@ function fixture() {
         switch (route) {
           case 'files': return list([{ filename: 'src/index.ts' }], 1);
           case 'check-runs': return list({ check_runs: [{
-            status: 'completed', conclusion: page === 19 && scenario.failing ? 'failure' : 'success',
+            status: 'completed', conclusion: page === 1 && scenario.failing ? 'failure' : 'success',
           }] }, 19);
           case 'status': return list({ statuses: [{ state: 'success' }] }, 2);
           case 'reviews': return list([{ state: 'COMMENTED', user: { login: 'reviewer' } }], 18);
@@ -82,78 +82,67 @@ function fixture() {
           case 'reactions': return Response.json([]);
           default: throw new Error(`Unexpected request: ${url}`);
         }
-      }, undefined, {
-        generation: scenario.generation,
-        load: async () => structuredClone(saved),
-        save: async (state) => { saved = structuredClone(state); },
-        clear: async () => { saved = undefined; },
+      };
+      const lock = {
+        idFromName: (name: string) => name,
+        get: (name: string) => ({
+          fetch: async (url: string, init?: RequestInit) => {
+            assert.equal(new URL(url).pathname, EVIDENCE_READ_PATH);
+            const body = JSON.parse(String(init?.body));
+            assert.ok(name.endsWith(':' + body.kind));
+            const group = readers.get(body.kind) ?? [];
+            const reads: string[] = [];
+            group.push(reads);
+            readers.set(body.kind, group);
+            try {
+              return await readCompanionEvidence(env, body.target, body.head, body.kind, upstream(reads));
+            } catch {
+              return Response.json({}, { status: 502 });
+            }
+          },
+        }),
+      } as unknown as DurableObjectNamespace;
+      const result = await refreshCompanion(target, env, upstream(calls), undefined, {
+        read: partitioned ? companionEvidenceReader(lock, target) : undefined,
       });
+      if (result.state === 'evidence-pending') partitioned = true;
+      return result;
     },
   };
   return scenario;
 }
 
-async function drain(scenario: ReturnType<typeof fixture>) {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const result = await scenario.refresh();
-    assert.ok(scenario.requests.at(-1)!.length <= 30 + (result.changed ? 3 : 0));
-    if (result.state !== 'evidence-pending') return result;
-    assert.deepEqual(scenario.mutations, []);
-  }
-  assert.fail('Evidence scan exceeded the continuation limit');
-}
-
-test('resumes oversized evidence, rechecks every page, and patches the existing status comment', async () => {
+test('oversized refresh resumes with complete fresh evidence inside bounded invocations', async () => {
   const scenario = fixture();
   assert.equal((await scenario.refresh()).state, 'evidence-pending');
-  assert.ok(scenario.checkpoint()?.pages);
-  assert.ok(!JSON.stringify(scenario.checkpoint()).includes('Unrelated comment'));
-  assert.equal((await drain(scenario)).state, 'blocked');
+  assert.equal(scenario.requests[0].length, 30);
+  assert.deepEqual(scenario.mutations, []);
+  assert.equal(scenario.readers.size, 0);
+  // The PR timestamp and head are unchanged. Page 1 read before the yield is stale.
+  scenario.failing = true;
+  const completed = await scenario.refresh();
+  assert.equal(completed.state, 'blocked');
   assert.deepEqual(scenario.mutations, ['17', 'reactions']);
   assert.match(scenario.replies[0], /AI review ✅ resolved/u);
-  assert.equal(scenario.requests.flat().filter(key => key === 'check-runs:19').length, 2);
-  assert.equal(scenario.requests.flat().filter(key => key === 'graphql:1').length, 4);
-  assert.equal(scenario.checkpoint(), undefined);
+  assert.ok(scenario.requests[1].length < 30);
+  assert.equal(scenario.requests[1].filter(key => key === 'graphql:1').length, 2);
+  assert.deepEqual([...scenario.readers.values()].map(group => group[0].length).sort((a, b) => a - b), [3, 4, 19, 20]);
+  assert.ok(scenario.readers.get('checkRuns')?.[0].includes('check-runs:1'));
 });
 
-test('a transient page failure saves progress and a changed page invalidates verification', async () => {
+test('transient reader failure defers every write and retries all mutable reads', async () => {
   const scenario = fixture();
+  assert.equal((await scenario.refresh()).state, 'evidence-pending');
   scenario.fault = 'reviews:7';
-  await assert.rejects(() => scenario.refresh(), /list_pull_request_reviews/u);
-  assert.ok(scenario.checkpoint()?.pages);
+  await assert.rejects(() => scenario.refresh(), /companion_evidence_read_failed:reviews:502/u);
   assert.deepEqual(scenario.mutations, []);
   scenario.fault = '';
-  for (let step = 0; scenario.checkpoint()?.verified === null && step < 6; step += 1) {
-    assert.equal((await scenario.refresh()).state, 'evidence-pending');
-  }
-  assert.deepEqual(scenario.checkpoint()?.verified, []);
-  scenario.resolved = false;
-  const result = await drain(scenario);
-  assert.equal(result.state, 'blocked');
-  assert.match(scenario.replies[0], /AI review 🐤 findings/u);
-  assert.equal(scenario.requests.flat().filter(key => key === 'check-runs:19').length, 4);
-});
-
-test('new webhook deliveries discard cached pages before scanning a new snapshot', async () => {
-  const scenario = fixture();
-  assert.equal((await scenario.refresh()).state, 'evidence-pending');
-  const previous = scenario.checkpoint()?.revision;
-  scenario.generation = 'next';
-  assert.equal((await scenario.refresh()).state, 'evidence-pending');
-  assert.notEqual(scenario.checkpoint()?.revision, previous);
-  assert.ok(scenario.requests.at(-1)?.includes('check-runs:1'));
-  assert.deepEqual(scenario.mutations, []);
-});
-
-test('a late CI failure with no PR timestamp change prevents a branch update', async () => {
-  const scenario = fixture();
-  scenario.failing = false;
-  assert.equal((await scenario.refresh()).state, 'evidence-pending');
-  for (let step = 0; scenario.checkpoint()?.verified === null && step < 6; step += 1) {
-    assert.equal((await scenario.refresh()).state, 'evidence-pending');
-  }
-  assert.deepEqual(scenario.checkpoint()?.verified, []);
   scenario.failing = true;
-  assert.equal((await drain(scenario)).state, 'blocked');
+  scenario.resolved = false;
+  assert.equal((await scenario.refresh()).state, 'blocked');
+  assert.match(scenario.replies[0], /AI review 🐤 findings/u);
   assert.deepEqual(scenario.mutations, ['17', 'reactions']);
+  const checks = scenario.readers.get('checkRuns');
+  assert.equal(checks?.length, 2);
+  assert.deepEqual(checks?.[0], checks?.[1]);
 });

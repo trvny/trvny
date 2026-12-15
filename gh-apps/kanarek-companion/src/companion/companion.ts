@@ -1,11 +1,8 @@
 import { createInstallationClient } from '../../../core/github-app.ts';
 import { handleGptomekControl } from '../gptomek/gptomek.ts';
 import { isGptomekFallbackPullRequest } from '../gptomek/gptomek-control.ts';
-import {
-  CompanionEvidenceIncomplete, CompanionRequestBudget, CompanionRequestLimit, EvidenceScanPending,
-  checkEvidenceFailures, completeEvidence,
-} from './companion-budget.ts';
-import { EvidenceScan, type EvidenceScanStore } from './companion-evidence-scan.ts';
+import { CompanionEvidenceIncomplete, CompanionRequestBudget, CompanionRequestLimit, completeEvidence } from './companion-budget.ts';
+import type { ReadCompanionEvidence } from './companion-evidence-read.ts';
 import { FILE_SCAN_THRESHOLD, sameFileEvidence, scanFileAreas, type FileScanStore } from './companion-file-scan.ts';
 import {
   archiveQuip,
@@ -31,9 +28,9 @@ import {
   comparison,
   files,
   pull,
-  projectEvidencePage,
   reviews,
   checks,
+  summarizeChecks,
   upsert,
 } from './companion-github.ts';
 import {
@@ -151,14 +148,6 @@ export function isCompanionDisabled(pr: Pick<PullRequest, 'labels'>): boolean {
   );
 }
 
-function evidenceRevision(pr: PullRequest, generation: string): string {
-  return JSON.stringify([
-    generation, pr.head.sha, pr.base.sha, pr.base.ref, pr.updated_at, pr.changed_files,
-    pr.state, pr.draft, pr.merged, pr.mergeable, pr.mergeable_state, pr.auto_merge?.merge_method,
-    isCompanionDisabled(pr),
-  ]);
-}
-
 // A new PR head gets a new rollout opportunity; repeated webhook events do not.
 export function reuseQuipForHead(
   previousKey: string | undefined,
@@ -208,7 +197,7 @@ export async function refreshCompanion(
   env: CompanionEnv,
   fetcher: typeof fetch = (input, init) => fetch(input, init),
   fileScan?: FileScanStore,
-  evidenceStore?: EvidenceScanStore,
+  partition?: { read?: ReadCompanionEvidence },
 ): Promise<CompanionResult> {
   // The fallback mailbox executes guarded GPTomek commands, not ordinary quips.
   if (isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber)) {
@@ -217,15 +206,16 @@ export async function refreshCompanion(
   const budget = new CompanionRequestBudget(fetcher);
   let state = 'failed';
   try {
-    const result = await refreshWithBudget(target, env, budget.fetch, budget, fileScan, evidenceStore);
+    const result = await refreshWithBudget(target, env, budget.fetch, budget, fileScan, partition?.read);
     state = result.state;
     return result;
   } catch (error) {
-    if (error instanceof EvidenceScanPending) {
+    if (!(error instanceof CompanionEvidenceIncomplete) && !(error instanceof CompanionRequestLimit)) throw error;
+    if (error instanceof CompanionRequestLimit && error.phase === 'evidence' && partition && !partition.read) {
+      // The next alarm starts fresh with a separate request budget for each mutable list.
       state = 'evidence-pending';
       return { changed: false, commentId: null, quipSource: 'preset', state };
     }
-    if (!(error instanceof CompanionEvidenceIncomplete) && !(error instanceof CompanionRequestLimit)) throw error;
     state = error instanceof CompanionRequestLimit && error.phase === 'mutation'
       ? 'subrequest-budget-exhausted'
       : 'evidence-incomplete';
@@ -246,6 +236,7 @@ export async function refreshCompanion(
       repository: target.repository,
       pullRequestNumber: target.pullRequestNumber,
       state,
+      partitioned: Boolean(partition?.read),
       ...budget.snapshot(),
     }));
   }
@@ -257,7 +248,7 @@ async function refreshWithBudget(
   fetcher: typeof fetch,
   budget?: CompanionRequestBudget,
   fileScan?: FileScanStore,
-  evidenceStore?: EvidenceScanStore,
+  read?: ReadCompanionEvidence,
 ): Promise<CompanionResult> {
   const client = await createInstallationClient(
     env.GITHUB_APP_ID,
@@ -266,7 +257,6 @@ async function refreshWithBudget(
     fetcher,
   );
   const pr = await pull(client, target.repository, target.pullRequestNumber);
-  const { repository, pullRequestNumber } = target;
   const gptomek = await handleGptomekControl(target, pr, env, fetcher);
   if (gptomek.control) {
     return {
@@ -276,23 +266,13 @@ async function refreshWithBudget(
       state: 'gptomek-control',
     };
   }
-  const revision = evidenceRevision(pr, evidenceStore?.generation ?? '');
-  const scan = budget && evidenceStore ? await EvidenceScan.open(evidenceStore, budget, revision) : undefined;
-  const pageClient = scan?.pageClient(client, projectEvidencePage) ?? client;
-  const confirmRevision = async () => {
-    const latest = await pull(client, repository, pullRequestNumber, false);
-    if (!sameFileEvidence(pr, latest) || evidenceRevision(latest, evidenceStore?.generation ?? '') !== revision) {
-      await fileScan?.clear();
-      await evidenceStore?.clear();
-      throw new EvidenceScanPending();
-    }
-    if (scan?.resumed) await evidenceStore?.clear();
-  };
   if (isCompanionDisabled(pr)) {
     await fileScan?.clear();
-    const readComments = () => comments(pageClient, repository, pullRequestNumber);
-    const oldComments = scan ? await scan.collect(readComments) : await readComments();
-    if (scan?.resumed) await confirmRevision();
+    const oldComments = await comments(
+      client,
+      target.repository,
+      target.pullRequestNumber,
+    );
     budget?.allowMutations();
     const [commentChanged, reactionChanged] = await Promise.all([
       clearCompanionComments(
@@ -328,38 +308,56 @@ async function refreshWithBudget(
     await fileScan?.clear();
   }
   const ciRequired = requireCi(env, target.repository);
-  const readEvidence = async () => {
-    const evidence = await Promise.allSettled([
-      comparison(client, repository, pr),
-      scannedAreas !== undefined ? Promise.resolve(null) : files(pageClient, repository, pullRequestNumber),
-      checks(pageClient, repository, pr.head.sha),
-      reviews(pageClient, repository, pullRequestNumber),
-      comments(pageClient, repository, pullRequestNumber),
-    ]);
-    checkEvidenceFailures(evidence);
-    const [branchResult, fileResult, ciResult, reviewResult, commentResult] = evidence;
-    const changedFiles = completeEvidence(fileResult);
-    const branch = completeEvidence(branchResult);
-    const ci = completeEvidence(ciResult);
-    const review = completeEvidence(reviewResult);
-    const oldComments = completeEvidence(commentResult);
-    if (changedFiles !== null && changedFiles.length !== pr.changed_files) {
-      throw new CompanionEvidenceIncomplete('list_pull_request_files');
-    }
-    const reviewJobState = isDependabotPullRequest(pr)
-      ? { settled: true, badge: null }
-      : await webhookReviewState(env, repository, pullRequestNumber, pr.head.sha);
-    const aiReviewBadge = pr.merged || pr.state === 'closed'
-      ? reviewJobState.badge
-      : await liveReviewBadge(
-          client, repository, pullRequestNumber, pr.head.sha, env.GITHUB_APP_SLUG, reviewJobState.badge, scan,
-        );
-    return { changedFiles, branch, ci, review, oldComments, reviewJobState, aiReviewBadge };
+  const head = pr.head.sha;
+  const readChecks = async () => {
+    if (!read) return await checks(client, target.repository, head);
+    const [runs, statuses] = await Promise.allSettled([read('checkRuns', head), read('commitStatuses', head)]);
+    return summarizeChecks(completeEvidence(runs), completeEvidence(statuses));
   };
-  const { changedFiles, branch, ci, review, oldComments, reviewJobState, aiReviewBadge } = scan
-    ? await scan.collect(readEvidence)
-    : await readEvidence();
-  if (scannedAreas !== undefined || scan?.resumed) await confirmRevision();
+  const [fileResult, branchResult, ciResult, reviewResult, commentResult] = await Promise.allSettled([
+    scannedAreas !== undefined ? Promise.resolve(null) : files(client, target.repository, target.pullRequestNumber),
+    comparison(client, target.repository, pr),
+    readChecks(),
+    read ? read('reviews', head) : reviews(client, target.repository, target.pullRequestNumber),
+    read ? read('comments', head) : comments(client, target.repository, target.pullRequestNumber),
+  ]);
+  const changedFiles = completeEvidence(fileResult);
+  const branch = completeEvidence(branchResult);
+  const ci = completeEvidence(ciResult);
+  const review = completeEvidence(reviewResult);
+  const oldComments = completeEvidence(commentResult);
+  if (changedFiles !== null && changedFiles.length !== pr.changed_files) {
+    throw new CompanionEvidenceIncomplete('list_pull_request_files');
+  }
+  const reviewJobState = isDependabotPullRequest(pr)
+    ? { settled: true, badge: null }
+    : await webhookReviewState(
+        env,
+        target.repository,
+        target.pullRequestNumber,
+        pr.head.sha,
+      );
+  const aiReviewBadge = pr.merged || pr.state === 'closed'
+    ? reviewJobState.badge
+    : await liveReviewBadge(
+        client,
+        target.repository,
+        target.pullRequestNumber,
+        pr.head.sha,
+        env.GITHUB_APP_SLUG,
+        reviewJobState.badge,
+      );
+  if (scannedAreas !== undefined || read) {
+    const currentPr = await pull(client, target.repository, target.pullRequestNumber, false);
+    if (!sameFileEvidence(pr, currentPr) || currentPr.base.ref !== pr.base.ref || currentPr.state !== pr.state ||
+        currentPr.merged !== pr.merged || currentPr.draft !== pr.draft ||
+        currentPr.mergeable !== pr.mergeable || currentPr.mergeable_state !== pr.mergeable_state ||
+        currentPr.auto_merge?.merge_method !== pr.auto_merge?.merge_method ||
+        isCompanionDisabled(currentPr)) {
+      await fileScan?.clear();
+      return { changed: false, commentId: null, quipSource: 'preset', state: read ? 'evidence-pending' : 'file-evidence-pending' };
+    }
+  }
   budget?.allowMutations();
   const bankMaintenance = maintainBank(env);
   const projectAreas = scannedAreas ?? areas(changedFiles ?? [], target.repository);

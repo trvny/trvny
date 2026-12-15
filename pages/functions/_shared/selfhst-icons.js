@@ -1,6 +1,9 @@
 // Source: https://github.com/selfhst/icons (CC BY 4.0).
 const REVISION = "0932d7275c8f0b12a8f07fcf699b0fa6a99ab251";
-const BASE = `https://cdn.jsdelivr.net/gh/selfhst/icons@${REVISION}/sizes/webp-160`;
+const BASES = [
+  `https://raw.githubusercontent.com/selfhst/icons/${REVISION}/sizes/webp-160`,
+  `https://cdn.jsdelivr.net/gh/selfhst/icons@${REVISION}/sizes/webp-160`,
+];
 const MAX_BYTES = 64 * 1024;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -30,15 +33,22 @@ export function selfhstCredit(slug) {
 }
 
 export async function selfhstParts(fetchImpl, slug, signal) {
-  const res = await fetchImpl(`${BASE}/${slug}.webp`, {
-    signal,
-    redirect: "error",
-    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 2592000, "400-599": -1 } },
-  });
-  if (!res.ok || res.headers.get("content-type")?.split(";")[0] !== "image/webp" || !res.body) return null;
+  for (const base of BASES) {
+    try {
+      const res = await fetchImpl(`${base}/${slug}.webp`, { signal, redirect: "error" });
+      if (!res.ok || !res.body) continue;
+      const parts = await readWebp(res.body);
+      if (parts) return parts;
+    } catch {
+      if (signal.aborted) break;
+    }
+  }
+  return null;
+}
 
+async function readWebp(stream) {
   // Embed image bytes only. The upstream response never supplies SVG markup or attributes.
-  const reader = res.body.getReader();
+  const reader = stream.getReader();
   const data = new Uint8Array(MAX_BYTES);
   let length = 0;
   try {

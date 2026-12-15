@@ -15,7 +15,7 @@ test("build emits static previews without replacing public badge paths or live p
   const data = await writeBadgePreviews(dir, async url => {
     calls.push(url);
     if (url.includes("@primer/octicons")) return new Response("missing", { status: 404 });
-    if (url.includes("/gh/selfhst/icons@")) {
+    if (url.includes("/selfhst/icons/")) {
       return new Response(Buffer.from("UklGRhwAAABXRUJQVlA4TA8AAAAvAAAAAAcQ/Y/+ByKi/wEA", "base64"), {
         headers: { "content-type": "image/webp" },
       });
@@ -37,6 +37,6 @@ test("build emits static previews without replacing public badge paths or live p
   assert.equal(fresh.preview, "/assets/badge-previews/selfhst-freshrss.svg");
   assert.equal(fresh.path, "/badge/selfhst/freshrss.svg");
   assert.match(await readFile(new URL("selfhst-freshrss.svg", dir), "utf8"), /data:image\/webp;base64,/);
-  assert.ok(calls.every(url => url.startsWith("https://cdn.jsdelivr.net/npm/") || url.startsWith("https://cdn.jsdelivr.net/gh/selfhst/icons@")));
+  assert.ok(calls.every(url => url.startsWith("https://cdn.jsdelivr.net/npm/") || url.startsWith("https://raw.githubusercontent.com/selfhst/icons/")));
   assert.deepEqual(JSON.parse(await readFile(new URL("catalogue.json", dir), "utf8")), data);
 });

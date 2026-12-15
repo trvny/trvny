@@ -26,14 +26,15 @@ roll-up — a morning check in a single invocation.
 | arg | type | default | meaning |
 | --- | --- | --- | --- |
 | `project` | string | — | scope to one; omit for all services |
-| `deep` | boolean | `false` | probe TVPI channel redirects |
+| `deep` | boolean | `false` | probe every TVPI channel master (default: one) |
 | `detail` | boolean | `false` | include bounded per-service diagnostics |
 
 `project` accepts `tvpi`, `feeds`, `weather`, `autka`, or `kanarek`. The `feeds` selector is
 kept as the compatibility key for **Feedseek** after the repository rename.
 
-- **tvpi** — reads `/playlist.m3u`'s `X-Source-*` headers: `live`/`cache` = ok,
-  `kv`/`raw`/`r2` = degraded, absent = down.
+- **tvpi** — `/playlist.m3u` must answer and a master playlist (`/<slug>.m3u8`) must come
+  from the relay (`X-Source: relay`). Default probes one channel (the relay is shared);
+  `deep` probes all. 503 = the Polish home relay is offline; CI badge not passing = degraded.
 - **Feedseek** (`feeds`) — pipeline pass/fail from the `update-feeds.yml` badge
   SVG in `trvny/feedseek`; published Pages catalog, generated index metadata (6h freshness threshold for 3h pipeline), and bound proxy health. No Git contents API.
 - **Kanarek** — bound `/health`, Android and Worker CI. Device state is not checked.

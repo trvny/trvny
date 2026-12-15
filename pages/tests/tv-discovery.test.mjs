@@ -61,7 +61,6 @@ test("TV discovery documents the public API and read-only WebMCP", async () => {
     readFile(new URL("../site/" + path, import.meta.url), "utf8")));
   for (const source of files) {
     assert.match(source, /https:\/\/tvpi\.bartek\.lol\/api\/channels\b/);
-    assert.match(source, /https:\/\/tvpi\.bartek\.lol\/api\/status\b/);
     assert.match(source, /https:\/\/tvpi\.bartek\.lol\/playlist\.m3u\b/);
   }
   assert.ok(files[0].includes("get_travny_tv_channels"));

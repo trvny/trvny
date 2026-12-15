@@ -27,12 +27,21 @@ function allowedPds(value) {
   return url.origin;
 }
 
+// Workers' native fetch requires its global receiver; injected mocks do not.
+async function pdsFetch(fetcher, url, init, failureCode) {
+  try {
+    return await (fetcher === globalThis.fetch ? globalThis.fetch(url, init) : fetcher(url, init));
+  } catch {
+    throw new Error(failureCode);
+  }
+}
+
 async function xrpc(fetcher, origin, method, data, token) {
-  const response = await fetcher(origin + '/xrpc/' + method, {
+  const response = await pdsFetch(fetcher, origin + '/xrpc/' + method, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: JSON.stringify(data),
-  });
+  }, method === 'com.atproto.server.createSession' ? 'bluesky_login_network' : 'bluesky_write_network');
   // Never expose upstream bodies, login credentials, or tokens in errors/logs.
   if (!response.ok) throw new Error('bluesky_http_' + response.status);
   return response.json();
@@ -65,11 +74,11 @@ export async function publishRecord(env, reservation, fetcher = fetch, beforeWri
   const { session, origin } = await loginSession(env, fetcher);
   let embed;
   if (image) {
-    const response = await fetcher(origin + '/xrpc/com.atproto.repo.uploadBlob', {
+    const response = await pdsFetch(fetcher, origin + '/xrpc/com.atproto.repo.uploadBlob', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
       headers: { 'Content-Type': image.mimeType, Authorization: 'Bearer ' + session.accessJwt },
       body: image.bytes,
-    });
+    }, 'bluesky_upload_network');
     if (!response.ok) throw new Error('bluesky_upload_http_' + response.status);
     const { blob } = await response.json();
     if (!blob || blob.$type !== 'blob' || typeof blob.ref?.$link !== 'string' || !blob.ref.$link ||
@@ -92,10 +101,10 @@ export async function readReservedRecord(env, entry, fetcher = fetch) {
   const { session, origin } = await loginSession(env, fetcher);
   if (!entry.did || session.did !== entry.did) throw new Error('reconciliation_account_mismatch');
   const query = new URLSearchParams({ repo: entry.did, collection: COLLECTION, rkey: entry.rkey });
-  const response = await fetcher(origin + '/xrpc/com.atproto.repo.getRecord?' + query, {
+  const response = await pdsFetch(fetcher, origin + '/xrpc/com.atproto.repo.getRecord?' + query, {
     method: 'GET', redirect: 'error', signal: AbortSignal.timeout(10_000),
     headers: { Authorization: 'Bearer ' + session.accessJwt },
-  });
+  }, 'bluesky_lookup_network');
   const value = await response.json();
   if (!response.ok) {
     if ([400, 404].includes(response.status) && value.error === 'RecordNotFound') return null;

@@ -81,6 +81,6 @@ export function scheduleSocialRelay(kind, response, env, ctx) {
   // No body/token logging. The original verified publication is unaffected.
   ctx.waitUntil(relayPublishedReceipt(kind, response.clone(), env).catch(error => {
     const code = safeCode(error);
-    if (!harmlessDigest.has(code)) console.warn('ibc_relay', code);
+    if (!harmlessDigest.has(code)) console.warn('ibc_relay', code, code === 'publication_failed_before_write' ? error.reason : undefined);
   }));
 }

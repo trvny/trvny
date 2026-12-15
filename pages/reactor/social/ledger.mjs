@@ -71,6 +71,20 @@ async function releaseUnstarted(bucket, reservation) {
   return true;
 }
 
+const prewriteCodes = new Set([
+  'bluesky_not_configured', 'unsupported_pds', 'unexpected_bluesky_account',
+  'bluesky_login_network', 'bluesky_upload_network', 'unexpected_bluesky_blob',
+  'invalid_reservation', 'invalid_reservation_image', 'invalid_image', 'image_format_mismatch',
+  'social_reservation_missing', 'social_ledger_conflict',
+]);
+
+function prewriteFailure(error) {
+  const code = error instanceof Error ? error.message : '';
+  const reason = prewriteCodes.has(code) || /^bluesky_(?:upload_)?http_[1-5][0-9]{2}$/u.test(code)
+    ? code : 'bluesky_prewrite_unknown';
+  return Object.assign(new Error('publication_failed_before_write'), { reason });
+}
+
 export async function publishPost(env, post, fetcher = fetch, now = Date.now()) {
   if (env.BLUESKY_PUBLISH_ENABLED !== 'true') throw new Error('publication_disabled');
   const reservation = await reservePost(env.FEED, post, now);
@@ -82,12 +96,12 @@ export async function publishPost(env, post, fetcher = fetch, now = Date.now()) 
     });
     await confirmPost(env.FEED, reservation, receipt);
     return receipt;
-  } catch {
+  } catch (failure) {
     // Only a durable checkpoint can authorize createRecord. Never remove an
     // entry after that checkpoint, even if its own response was lost.
     if (!attempted) {
       try {
-        if (await releaseUnstarted(env.FEED, reservation)) throw new Error('publication_failed_before_write');
+        if (await releaseUnstarted(env.FEED, reservation)) throw prewriteFailure(failure);
       } catch (error) {
         if (error.message === 'publication_failed_before_write') throw error;
       }

@@ -1,5 +1,4 @@
-// Origin issuer (Claudiusz/Gremlin convention); legacy path issuer remains compatible.
-// Same signer, grants and author credentials; no separate Worker/KV.
+// Path-scoped OAuth issuer; no separate Worker/KV/provider credentials.
 import { b64url, sign, verify } from '../../../gh-apps/core/signed-token.ts';
 import { boundedText, isObject } from '../../../gh-apps/core/http-response.ts';
 import { timingSafeEqual } from '../../../gh-apps/core/auth.ts';
@@ -8,17 +7,11 @@ import { EDITORS, acceptsCredential, credentialFor } from './identity.mjs';
 import { AUTHORS, AUTHOR_LABELS } from './authors.mjs';
 import { handshakeReceipt } from './handshake.mjs';
 
-const ROOT = '/oauth';
-const LEGACY_ROOT = HUB_REACTOR_PATH + ROOT;
-const ISSUER = HUB_ORIGIN;
-const LEGACY_ISSUER = HUB_ORIGIN + LEGACY_ROOT;
+const ROOT = HUB_REACTOR_PATH + '/oauth';
+const ISSUER = HUB_ORIGIN + ROOT;
 const RESOURCE = HUB_ORIGIN + HUB_REACTOR_PATH + '/mcp';
-const PRM_ROOT = '/.well-known/oauth-protected-resource';
-const PRM = PRM_ROOT + HUB_REACTOR_PATH + '/mcp';
-const AS_META = '/.well-known/oauth-authorization-server';
-const LEGACY_AS_META = AS_META + LEGACY_ROOT;
-const oauthRoutes = new Set([PRM_ROOT, PRM, AS_META, LEGACY_AS_META,
-  ...[ROOT, LEGACY_ROOT].flatMap(root => ['/register', '/authorize', '/token'].map(path => root + path))]);
+const PRM = '/.well-known/oauth-protected-resource' + HUB_REACTOR_PATH + '/mcp';
+const AS_META = '/.well-known/oauth-authorization-server' + ROOT;
 const SCOPE = 'mcp';
 const ACCESS_TTL = 3600;
 const REFRESH_TTL = 30 * 86400;
@@ -32,7 +25,7 @@ const random = () => b64url(crypto.getRandomValues(new Uint8Array(24)));
 const json = (value, status = 200) => Response.json(value, { status, headers: {
   'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff',
 } });
-const error = (code, status = 400, description) => json({ error: code, ...(description ? { error_description: description } : {}) }, status);
+const error = (code, status = 400) => json({ error: code }, status);
 const prefix = (kind, author) => 'ibc_' + kind + '_' + author;
 
 function master(env) {
@@ -45,7 +38,7 @@ export function oauthChallenge(env) {
 }
 
 export function isOAuthRoute(path) {
-  return oauthRoutes.has(path);
+  return [PRM, AS_META, ROOT + '/register', ROOT + '/authorize', ROOT + '/token'].includes(path);
 }
 
 // Author-bound keys; shared credential rotation revokes all editorial tokens.
@@ -135,7 +128,7 @@ async function register(request, secret) {
 }
 
 const escape = text => String(text).replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
-function login(env, pending, nonce, endpointRoot, failed = false, selected = '') {
+function login(env, pending, nonce, failed = false, selected = '') {
   const callback = new URL(pending.redirect);
   const choices = [...AUTHORS, ...(credentialFor(env, 'owner') ? ['owner'] : [])];
   const options = choices.map(author => '<option value="' + escape(author) + '"' +
@@ -143,7 +136,7 @@ function login(env, pending, nonce, endpointRoot, failed = false, selected = '')
   return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize IBC</title><style>body{font:16px system-ui;max-width:36rem;margin:10vh auto;padding:1rem;color-scheme:light dark}input,button,select{box-sizing:border-box;font:inherit;width:100%;padding:.75rem;margin:.5rem 0}</style><h1>Authorize IBC</h1><p>Connect editorial tools to ' +
     escape(callback.origin) + '. Select the intended author and enter the editorial access code. Administrator requires a separate code.</p>' +
     (failed ? '<p role="alert">Invalid access code.</p>' : '') +
-    '<form method="post" action="' + endpointRoot + '/authorize" autocomplete="off"><input type="hidden" name="nonce" value="' +
+    '<form method="post" action="' + ROOT + '/authorize" autocomplete="off"><input type="hidden" name="nonce" value="' +
     escape(nonce) + '"><label>Author<select name="author" required><option value="">Choose author</option>' + options +
     '</select></label><label>Access code<input type="password" name="access_code" required autocomplete="off"></label><button>Authorize</button></form></html>', {
     status: failed ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
@@ -156,20 +149,18 @@ function login(env, pending, nonce, endpointRoot, failed = false, selected = '')
 }
 
 function scopeValid(value) { return value === null || value.trim() === '' || value.trim() === SCOPE; }
-async function authorization(request, env, secret, endpointRoot) {
-  const issuer = endpointRoot === ROOT ? ISSUER : LEGACY_ISSUER;
+async function authorization(request, env, secret) {
   if (request.method === 'GET') {
     const p = new URL(request.url).searchParams;
     const clientId = p.get('client_id'), redirect = p.get('redirect_uri'), challenge = p.get('code_challenge');
     const resource = p.get('resource') ?? RESOURCE, state = p.get('state');
     const registered = await client(clientId, secret);
-    if (!registered) return error('invalid_client', 400, 'Unknown client ID. Register a public PKCE client first.');
-    if (!registered.redirect_uris.includes(redirect) || !validRedirect(redirect)) return error('invalid_client', 400, 'Redirect URI does not match the client registration.');
+    if (!registered || !registered.redirect_uris.includes(redirect) || !validRedirect(redirect)) return error('invalid_client');
     if (p.get('response_type') !== 'code' || p.get('code_challenge_method') !== 'S256' ||
         !/^[A-Za-z0-9_-]{43}$/u.test(challenge ?? '') || !scopeValid(p.get('scope')) ||
         !validResource(resource) || (state !== null && state.length > 1024)) return error('invalid_request');
-    const pending = { clientId, redirect, challenge, resource, state, issuer, exp: now() + FORM_TTL };
-    return login(env, pending, await sign('ibc_form', pending, secret), endpointRoot);
+    const pending = { clientId, redirect, challenge, resource, state, exp: now() + FORM_TTL };
+    return login(env, pending, await sign('ibc_form', pending, secret));
   }
   if (request.method !== 'POST') return error('invalid_request', 405);
   const origin = request.headers.get('origin');
@@ -179,18 +170,18 @@ async function authorization(request, env, secret, endpointRoot) {
   const p = new URLSearchParams(await body(request, 'application/x-www-form-urlencoded'));
   const nonce = p.get('nonce');
   const pending = await timed(nonce, 'ibc_form', secret);
-  if (!pending || !validRedirect(pending.redirect) || (pending.issuer ?? LEGACY_ISSUER) !== issuer) return error('expired_or_invalid_authorization');
+  if (!pending || !validRedirect(pending.redirect)) return error('expired_or_invalid_authorization');
   const author = p.get('author');
-  if (!EDITORS.includes(author) || !acceptsCredential(env, author, p.get('access_code'))) return login(env, pending, nonce, endpointRoot, true, author);
+  if (!EDITORS.includes(author) || !acceptsCredential(env, author, p.get('access_code'))) return login(env, pending, nonce, true, author);
   const key = await roleKey(env, author);
-  if (!key) return login(env, pending, nonce, endpointRoot, true, author);
+  if (!key) return login(env, pending, nonce, true, author);
   // State belongs in the callback, not the signed code. Keep code payload compact.
   const { clientId, redirect: redirectUri, challenge, resource } = pending;
   const code = await sign(prefix('code', author), { clientId, redirect: redirectUri, challenge, resource,
-    sub: author, aud: RESOURCE, scope: SCOPE, issuer, grant: random(), exp: now() + CODE_TTL }, key);
+    sub: author, aud: RESOURCE, scope: SCOPE, grant: random(), exp: now() + CODE_TTL }, key);
   const redirect = new URL(pending.redirect);
   redirect.searchParams.set('code', code);
-  redirect.searchParams.set('iss', issuer);
+  redirect.searchParams.set('iss', ISSUER);
   if (pending.state !== null) redirect.searchParams.set('state', pending.state);
   await handshakeReceipt(env, author, 'authorize', 303);
   // 303 guarantees a GET to the callback, never forwards the password POST.
@@ -227,11 +218,11 @@ async function rotateGrant(env, auth, fromCode) {
   return json(tokens);
 }
 
-async function exchange(request, env, secret, endpointRoot) {
+async function exchange(request, env, secret) {
   if (request.method !== 'POST') return error('invalid_request', 405);
   const p = new URLSearchParams(await body(request, 'application/x-www-form-urlencoded'));
   const clientId = p.get('client_id');
-  if (!await client(clientId, secret)) return error('invalid_client', 401, 'Unknown client ID at token exchange.');
+  if (!await client(clientId, secret)) return error('invalid_client', 401);
   if (!validResource(p.get('resource') ?? RESOURCE) || !scopeValid(p.get('scope'))) return error('invalid_target');
   const fromCode = p.get('grant_type') === 'authorization_code';
   if (!fromCode && p.get('grant_type') !== 'refresh_token') return error('unsupported_grant_type');
@@ -239,8 +230,7 @@ async function exchange(request, env, secret, endpointRoot) {
   if (!auth || auth.claims.clientId !== clientId) return error('invalid_grant');
   if (fromCode) {
     const verifier = p.get('code_verifier') ?? '';
-    if ((auth.claims.issuer ?? LEGACY_ISSUER) !== (endpointRoot === ROOT ? ISSUER : LEGACY_ISSUER) ||
-        auth.claims.redirect !== p.get('redirect_uri') ||
+    if (auth.claims.redirect !== p.get('redirect_uri') ||
         auth.claims.resource !== (p.get('resource') ?? auth.claims.resource) ||
         !/^[A-Za-z0-9._~-]{43,128}$/u.test(verifier) ||
         !timingSafeEqual(b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(verifier)))), auth.claims.challenge)) return error('invalid_grant');
@@ -253,29 +243,23 @@ export async function handleOAuth(request, env) {
   if (url.origin !== HUB_ORIGIN || !isOAuthRoute(url.pathname)) return error('invalid_request', 404);
   const secret = master(env);
   if (!secret) return error('temporarily_unavailable', 503);
-  if ([PRM_ROOT, PRM, AS_META, LEGACY_AS_META].includes(url.pathname)) {
+  if (url.pathname === PRM || url.pathname === AS_META) {
     if (request.method !== 'GET') return error('invalid_request', 405);
-    if (url.pathname === PRM || url.pathname === PRM_ROOT) return json({
+    return url.pathname === PRM ? json({
       resource: RESOURCE, resource_name: 'IBC editorial MCP', authorization_servers: [ISSUER],
       scopes_supported: [SCOPE], bearer_methods_supported: ['header'],
-    });
-    const legacy = url.pathname === LEGACY_AS_META;
-    const issuer = legacy ? LEGACY_ISSUER : ISSUER;
-    const endpoint = HUB_ORIGIN + (legacy ? LEGACY_ROOT : ROOT);
-    return json({
-      issuer, authorization_endpoint: endpoint + '/authorize', token_endpoint: endpoint + '/token',
-      registration_endpoint: endpoint + '/register', scopes_supported: [SCOPE],
+    }) : json({
+      issuer: ISSUER, authorization_endpoint: ISSUER + '/authorize', token_endpoint: ISSUER + '/token',
+      registration_endpoint: ISSUER + '/register', scopes_supported: [SCOPE],
       response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
       code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'],
       authorization_response_iss_parameter_supported: true,
-      client_id_metadata_document_supported: false,
     });
   }
-  const endpointRoot = url.pathname.startsWith(LEGACY_ROOT + '/') ? LEGACY_ROOT : ROOT;
   try {
-    if (url.pathname === endpointRoot + '/register') return await register(request, secret);
-    if (url.pathname === endpointRoot + '/authorize') return await authorization(request, env, secret, endpointRoot);
-    return await exchange(request, env, secret, endpointRoot);
+    if (url.pathname === ROOT + '/register') return await register(request, secret);
+    if (url.pathname === ROOT + '/authorize') return await authorization(request, env, secret);
+    return await exchange(request, env, secret);
   } catch {
     return error('invalid_request');
   }

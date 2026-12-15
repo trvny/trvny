@@ -38,12 +38,7 @@ export function acceptsCredential(env, author, input) {
 export function machineIdentity(request, env) {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '');
   if (!match) return null;
-  const header = request.headers.get('X-IBC-Author');
-  const selectors = new URL(request.url).searchParams.getAll('author');
-  // Explicit bearer mode for clients that cannot set custom headers.
-  // Author is public metadata, never a credential or privileged identity.
-  if (selectors.length > 1 || (selectors.length && header !== null && header !== selectors[0])) return null;
-  const selected = selectors.length ? selectors[0] : header;
+  const selected = request.headers.get('X-IBC-Author');
   if (selected !== null) {
     return AUTHORS.includes(selected) && acceptsCredential(env, selected, match[1]) ? selected : null;
   }

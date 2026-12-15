@@ -11,9 +11,9 @@
             "client": {
               "mode": "dcr"
             },
-            "authorizationUrl": "https://bartek.lol/oauth/authorize",
-            "tokenUrl": "https://bartek.lol/oauth/token",
-            "registrationUrl": "https://bartek.lol/oauth/register",
+            "authorizationUrl": "https://bartek.lol/shitpost/oauth/authorize",
+            "tokenUrl": "https://bartek.lol/shitpost/oauth/token",
+            "registrationUrl": "https://bartek.lol/shitpost/oauth/register",
             "defaultScopes": [
               "mcp"
             ]

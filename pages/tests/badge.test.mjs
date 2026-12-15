@@ -140,13 +140,25 @@ test("selfh.st badges embed pinned WebP and carry credit", async () => {
   const res = await onRequestGet(context("selfhst/freshrss.svg", "?color=green&value=RSS"), fetchIcon);
   assert.equal(res.status, 200);
   assert.match(res.headers.get("content-security-policy"), /img-src data:/);
-  assert.match(calls[0], /^https:\/\/cdn\.jsdelivr\.net\/gh\/selfhst\/icons@[a-f0-9]{40}\/sizes\/webp-160\/freshrss\.webp$/);
+  assert.match(calls[0], /^https:\/\/raw\.githubusercontent\.com\/selfhst\/icons\/[a-f0-9]{40}\/sizes\/webp-160\/freshrss\.webp$/);
   const svg = await res.text();
   assert.ok(svg.includes(`href="data:image/webp;base64,${WEBP}"`));
   assert.ok(svg.includes("CC BY 4.0") && svg.includes(">FreshRSS</text>") && svg.includes(">RSS</text>"));
   assert.ok(catalogue().badges.some(row => row.slug === "selfhst-freshrss" && row.path === "/badge/selfhst/freshrss.svg"));
   assert.equal(resolve(["selfhst", "vaultwarden.svg"], q()).spec.icon, "vaultwarden");
   assert.equal(resolve(["selfhst", "../foo.svg"], q()), null);
+});
+
+test("selfh.st supports pinned CDN fallback and validates bytes independent of MIME", async () => {
+  const calls = [];
+  const res = await onRequestGet(context("selfhst/miniflux.svg"), async url => {
+    calls.push(url);
+    if (url.startsWith("https://raw.githubusercontent.com/")) return new Response("missing", { status: 404 });
+    return new Response(Buffer.from(WEBP, "base64"), { headers: { "content-type": "application/octet-stream" } });
+  });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /^https:\/\/cdn\.jsdelivr\.net\/gh\/selfhst\/icons@[a-f0-9]{40}\/sizes\/webp-160\/miniflux\.webp$/);
+  assert.match(await res.text(), /data:image\/webp;base64,/);
 });
 
 test("selfh.st badge degrades on invalid or oversized upstream image", async () => {

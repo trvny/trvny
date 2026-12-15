@@ -20,7 +20,7 @@ const VERSIONS = [MODERN_MCP_VERSION, ...LEGACY];
 const SERVER = { name: 'imperial-social', title: 'Imperial Broadcasting Corporation', version: '0.2.0',
   description: 'Editorial desk for Reactor and Bluesky.', websiteUrl: 'https://bartek.lol/shitpost/',
   icons: [{ src: 'https://bartek.lol/shitpost/favicon.svg', mimeType: 'image/svg+xml', sizes: ['any'] }] };
-const INSTRUCTIONS = 'Read imperial-editorial skill. Preview then publish identical draft; skip weak ideas.';
+const INSTRUCTIONS = 'Read imperial-editorial skill. No visible genre labels; sign only via publisher. Preview then publish identical draft; skip weak ideas.';
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } };
 const APP_URI = 'ui://ibc/console/v1';
 const appsEnabled = url => !['0', 'false', 'off', 'no'].includes(new URL(url).searchParams.get('apps')?.trim().toLowerCase());
@@ -30,7 +30,7 @@ const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest
 const encoder = new TextEncoder();
 const schema = {
   type: 'object', additionalProperties: false, required: ['lane', 'text', 'language'],
-  properties: { lane: { type: 'string', enum: LANES }, text: { type: 'string', maxLength: 4096 },
+  properties: { lane: { type: 'string', enum: LANES, description: 'Internal policy only; never add a category label to public text.' }, text: { type: 'string', maxLength: 4096 },
     language: { type: 'string' }, source: { type: 'string', maxLength: 1024 },
     image: { type: 'object', required: ['mimeType', 'base64', 'alt'], additionalProperties: false,
       properties: { mimeType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
@@ -98,7 +98,9 @@ async function previewDigest(post) {
 function result(value) { return { content: [{ type: 'text', text: JSON.stringify(value) }], isError: false }; }
 function failure(error) {
   const code = error instanceof Error && /^[a-z][a-z0-9_]{2,80}$/u.test(error.message) ? error.message : 'social_operation_failed';
-  return { content: [{ type: 'text', text: code }], isError: true };
+  const content = [{ type: 'text', text: code }];
+  if (code === 'publication_failed_before_write' && error.reason) content.push({ type: 'text', text: 'reason: ' + error.reason });
+  return { content, isError: true };
 }
 
 async function skillManifest(text) {

@@ -12,7 +12,7 @@ const draft = { lane: 'poetry', text: 'Żółć 🌌', language: 'pl' };
 test('signed post, grapheme limits, sources and UTF-8 facets', () => {
   const source = 'https://example.com/news';
   const post = preparePost('muse', { ...draft, lane: 'commentary', source });
-  assert.match(post.text, /🤖 Muse · IBC/u);
+  assert.equal(post.text, draft.text + '\n\n' + source + '\n\n🤖 Muse · IBC');
   const facet = post.facets[0];
   const bytes = new TextEncoder().encode(post.text);
   assert.equal(new TextDecoder().decode(bytes.slice(facet.index.byteStart, facet.index.byteEnd)), source);
@@ -200,7 +200,10 @@ test('pre-write failure releases reservation; uncertain create stays until owner
   const post = preparePost('muse', draft);
   const did = 'did:plc:abcdefghijklmnopqrstuvwx';
   const session = () => Response.json({ did, handle: env.BLUESKY_HANDLE, accessJwt: 'mock-access' });
-  await assert.rejects(publishPost(env, post, async () => new Response(null, { status: 503 }), now), /publication_failed_before_write/u);
+  await assert.rejects(publishPost(env, post, async () => new Response(null, { status: 503 }), now),
+    { message: 'publication_failed_before_write', reason: 'bluesky_http_503' });
+  await assert.rejects(publishPost(env, post, async () => { throw new Error('sensitive upstream message'); }, now),
+    { message: 'publication_failed_before_write', reason: 'bluesky_login_network' });
   assert.deepEqual(await socialHistory(env.FEED, true), []);
   const uncertain = async url => {
     if (url.includes('createSession')) return session();
@@ -240,4 +243,24 @@ test('Grok uses its own public signature and existing quota', () => {
   assert.match(post.text, /🤖 Grok · IBC/u);
   assert.equal(post.author, 'grok');
   assert.equal(quotaError([{ author: 'grok', body: 'Earlier', state: 'published', createdAtMs: now - 5 * 3600000 }], post, now), 'author_daily_limit');
+});
+
+test('native Worker fetch retains its receiver for login, media upload and record creation', async () => {
+  const savedFetch = globalThis.fetch;
+  const env = { FEED: mockBucket(), BLUESKY_PUBLISH_ENABLED: 'true', BLUESKY_HANDLE: 'bartek.lol', BLUESKY_APP_PASSWORD: 'test-only' };
+  const post = preparePost('muse', { ...draft, lane: 'meme', image });
+  const did = 'did:plc:abcdefghijklmnopqrstuvwx';
+  const calls = [];
+  globalThis.fetch = async function (url, init) {
+    assert.equal(this, globalThis);
+    calls.push(url);
+    if (url.includes('createSession')) return Response.json({ did, handle: env.BLUESKY_HANDLE, accessJwt: 'mock-access' });
+    if (url.includes('uploadBlob')) return Response.json({ blob: { $type: 'blob', ref: { $link: 'mock-cid' }, mimeType: image.mimeType, size: image.bytes.length } });
+    return Response.json({ uri: 'at://' + did + '/app.bsky.feed.post/' + JSON.parse(init.body).rkey, cid: 'mock-cid' });
+  };
+  try {
+    await publishPost(env, post, undefined, now);
+    assert.equal(calls.length, 3);
+    assert.equal((await socialHistory(env.FEED))[0].state, 'published');
+  } finally { globalThis.fetch = savedFetch; }
 });

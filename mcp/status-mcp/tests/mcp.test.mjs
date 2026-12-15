@@ -121,7 +121,7 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     match(key) { return Promise.resolve(cached.get(key.url)?.clone()); },
     put(key,value) { cached.set(key.url,value.clone()); return Promise.resolve(); },
   }}});
-  const run = async (args, version = modern, methodHeader = "tools/call") => {
+  const run = async (args, version = modern, methodHeader = "tools/call", targetEnv = healthyEnv) => {
     const req = new Request("https://status.example/mcp", {
       method:"POST",
       headers:{authorization:`Bearer ${token}`,"content-type":"application/json","mcp-protocol-version":version,
@@ -131,7 +131,7 @@ test("morning sweep returns all services; details and protocol cache stay isolat
         name:"status",arguments:args,
       }}),
     });
-    const res = await entry.fetch(req,healthyEnv,ctx);
+    const res = await entry.fetch(req,targetEnv,ctx);
     return res.json();
   };
   try {
@@ -150,6 +150,36 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     assert.equal(detail.structuredContent.projects.feeds.verdict,"ok");
     assert.equal(detail.structuredContent.projects.kanarek.deviceWidget,"not checked");
     assert.ok(workerCalls>firstCalls);
+    assert.match(summary.structuredContent.projects.tvpi.headline, /relay 9\/9 ok; CI passing/);
+    const signals = new Set();
+    const spying = {...healthyEnv, TVPI: {fetch: (input, init) => {
+      if (new URL(input).pathname.endsWith(".m3u8")) signals.add(init?.signal);
+      return healthyEnv.TVPI.fetch(input);
+    }}};
+    await run({project:"tvpi",detail:true}, modern, "tools/call", spying);
+    assert.equal(signals.size, 1, "all nine master probes share one deadline");
+    assert.ok([...signals][0] instanceof AbortSignal);
+    const hung = [];
+    const started = [];
+    const stalled = {...healthyEnv, TVPI: {fetch: input => {
+      const path = new URL(input).pathname;
+      if (!path.endsWith(".m3u8")) return healthyEnv.TVPI.fetch(input);
+      started.push(path);
+      if (started.length <= 4) return new Promise(resolve => hung.push(() => resolve(new Response("", {status:503}))));
+      return Promise.resolve(new Response("#EXTM3U", {headers:{"X-Source":"relay"}}));
+    }}};
+    const sweep = run({project:"tvpi",detail:true,deep:true}, modern, "tools/call", stalled);
+    for (let i = 0; i < 200 && started.length < 9; i += 1) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(started.length, 9, "probes behind hung ones must start while those hang");
+    hung.forEach(release => release());
+    const partial = (await sweep).result.structuredContent.projects.tvpi;
+    assert.match(partial.headline, /relay 5\/9 ok \(down: tvp1, tvp2, tvpinfo, tvpsport\)/);
+    const oneDown = {...healthyEnv, TVPI: bound(path => path === "/tvpsport.m3u8"
+      ? new Response("Relay unavailable.\n", {status:503})
+      : path.endsWith(".m3u8") ? new Response("#EXTM3U", {headers:{"X-Source":"relay"}}) : new Response("#EXTM3U"))};
+    const degraded = (await run({project:"tvpi"}, modern, "tools/call", oneDown)).result.structuredContent.projects.tvpi;
+    assert.equal(degraded.verdict, "degraded");
+    assert.match(degraded.headline, /relay 8\/9 ok \(down: tvpsport\)/);
     const legacy = (await run({},"2025-11-25")).result;
     assert.ok(!Object.hasOwn(legacy,"resultType"));
     assert.equal(legacy.structuredContent.overall,"ok");

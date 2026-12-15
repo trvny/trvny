@@ -14,7 +14,7 @@ const APP = {
   description: "Open the read-only service health dashboard.", readTools: ["status"],
   html: readDashboard({ title: "Service health", kind: "status", projects: PROJECTS }),
 };
-const INSTRUCTIONS = "Read-only morning check: status without arguments. detail for diagnostics; deep for requested TVPI probes. Skill: trvny-service-health (fallback status_skill).";
+const INSTRUCTIONS = "Read-only morning check: status without arguments. detail for per-channel diagnostics; deep for deeper, cached-longer checks. Skill: trvny-service-health (fallback status_skill).";
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } };
 const FETCH_TIMEOUT_MS = 9_000;
 
@@ -81,9 +81,11 @@ const TVPI_SLUGS = ["tvp1", "tvp2", "tvpinfo", "tvpsport", "tvpdokument", "tvpna
 
 // The relay (Polish home laptop) is one shared dependency: a master playlist
 // with X-Source: relay means it answers; 503 means it is offline.
-async function probeTvpiMaster(env: Env, slug: string): Promise<boolean> {
+// All probes share one deadline: a relay that hangs instead of answering 503
+// must cost one timeout for the whole sweep, not one per round of probes.
+async function probeTvpiMaster(env: Env, slug: string, signal: AbortSignal): Promise<boolean> {
   try {
-    const r = await env.TVPI.fetch(`https://tvpi/${slug}.m3u8`, { method: "GET", redirect: "manual", signal: timeout(FETCH_TIMEOUT_MS) });
+    const r = await env.TVPI.fetch(`https://tvpi/${slug}.m3u8`, { method: "GET", redirect: "manual", signal });
     await r.body?.cancel();
     return r.status === 200 && r.headers.get("X-Source") === "relay";
   } catch {
@@ -91,24 +93,31 @@ async function probeTvpiMaster(env: Env, slug: string): Promise<boolean> {
   }
 }
 
-async function checkTvpi(env: Env, deep: boolean): Promise<ProjectResult> {
+async function checkTvpi(env: Env): Promise<ProjectResult> {
   try {
-    // Default: one master probe (the relay is shared); deep: every channel.
-    const slugs = deep ? TVPI_SLUGS : TVPI_SLUGS.slice(0, 1);
+    // Every channel, always: a stale id or CDN move breaks one channel while the
+    // shared relay stays up, and a one-channel probe never saw it (tvpsport, 6 days).
+    const slugs = TVPI_SLUGS;
+    const sweepDeadline = timeout(FETCH_TIMEOUT_MS);
     const [catalog, ci, channels] = await Promise.all([
       env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) }).then((r) => r.ok, () => false),
       badgeStatus("trvny", "tvpi", "worker-ci.yml"),
-      mapWithConcurrency(slugs, 4, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug) })),
+      // All at once: with a shared deadline, probes queued behind hung ones would start already aborted
+      // and be reported down without ever being tried.
+      mapWithConcurrency(slugs, slugs.length, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug, sweepDeadline) })),
     ]);
 
     const up = channels.filter((c) => c.relay).length;
     const verdict: Verdict = !catalog || up === 0 ? "down" : up < channels.length || ci !== "passing" ? "degraded" : "ok";
 
     const lines = channels.map((c) => `    ${c.slug.padEnd(12)} ${c.relay ? "ok (relay)" : "down (no relay)"}`);
+    // Name the failures: the morning summary shows only the headline.
+    const failed = channels.filter((c) => !c.relay).map((c) => c.slug);
+    const failedNote = failed.length === 0 ? "" : up === 0 ? " (down: all)" : ` (down: ${failed.join(", ")})`;
     return {
       project: "tvpi",
       verdict,
-      headline: `catalog ${catalog ? "ok" : "down"}, relay ${up}/${channels.length} ok; CI ${ci}`,
+      headline: `catalog ${catalog ? "ok" : "down"}, relay ${up}/${channels.length} ok${failedNote}; CI ${ci}`,
       lines,
       data: { catalog, channels, ci },
     };
@@ -328,7 +337,7 @@ function errorResult(project: string, e: unknown): ProjectResult {
 async function runStatus(env: Env, project: Project | undefined, deep: boolean, detail: boolean): Promise<{ text: string; structured: object }> {
   const wanted: Project[] = project ? [project] : [...PROJECTS];
   const runners: Record<Project, () => Promise<ProjectResult>> = {
-    tvpi: () => checkTvpi(env, deep),
+    tvpi: () => checkTvpi(env),
     feeds: () => checkFeeds(env),
     weather: () => checkWeather(env),
     autka: () => checkAutka(env),
@@ -359,12 +368,12 @@ const TOOLS = [
   {
     name: "status",
     title: "TRAVNY health",
-    description: "Read-only health roll-up. Omit project for all services. detail adds diagnostics; deep probes every TVPI channel master (default: one).",
+    description: "Read-only health roll-up. Omit project for all services. detail adds diagnostics; deep is the long-cached variant. TVPI always probes every channel master.",
     inputSchema: {
       type: "object",
       properties: {
         project: { type: "string", enum: PROJECTS, description: "One service; omit for all." },
-        deep: { type: "boolean", description: "Probe every TVPI channel master playlist (default: one channel)." },
+        deep: { type: "boolean", description: "Longer-cached variant of the sweep (5 min instead of 1); includes per-channel lines." },
         detail: { type: "boolean", description: "Include bounded diagnostics." },
       },
       additionalProperties: false,

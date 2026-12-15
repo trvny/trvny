@@ -32,6 +32,19 @@
     "/badges",
     "/badges/index.html",
     "/radio/logo.png",
+    "/radio/logo-primary.webp",
+    "/radio/favicon.ico",
+    "/radio/favicon-16x16.png",
+    "/radio/favicon-32x32.png",
+    "/radio/favicon-48x48.png",
+    "/radio/favicon-96x96.png",
+    "/radio/apple-touch-icon.png",
+    "/radio/site.webmanifest",
+    "/radio/android-chrome-192x192.png",
+    "/radio/android-chrome-512x512.png",
+    "/radio/maskable-192x192.png",
+    "/radio/maskable-512x512.png",
+    "/radio/og-radio-bartek.png",
     "/pagefind/*"
   ]
 }

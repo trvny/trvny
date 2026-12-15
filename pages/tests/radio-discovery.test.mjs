@@ -19,15 +19,15 @@ test("Radio Bartek has one indexed canonical landing page and linked machine gui
   assert.match(home, /id="radio" class="panel radio"/);
   assert.match(home, /<h2 id="radio-heading"><a href="\/radio\/">Radio<\/a><\/h2>/);
   assert.match(home, /<a class="radio-art" data-radio-art href="https:\/\/radio\.bartek\.lol\/" target="_blank" rel="noopener noreferrer"/);
-  assert.match(html, /<h1>Radio Bartek<\/h1>/);
+  assert.match(html, /<h1><img src="\/radio\/logo-primary\.webp" alt="Radio Bartek" width="937" height="495"><\/h1>/);
   assert.match(html, /<main>[\s\S]*?<section id="radio" class="panel radio"[\s\S]*?<\/main>/);
   assert.equal(html.match(/<audio\b/g)?.length, 1);
   assert.doesNotMatch(html, /data-radio-dock(?:\s|=|>)/);
   assert.match(html, /Original source · CBR\/VBR/);
   assert.match(html, /No live transcoding or normalization/);
   assert.doesNotMatch(html, /A continuous experimental music stream/);
-  assert.match(html, /src="\/radio\/logo\.png"/);
   assert.match(home, /selected>Radio Bartek<\/option>/);
+  assert.match(home, /data-logo="https:\/\/bartek\.lol\/radio\/logo\.png"/);
   assert.match(home, /data-radio-open href="https:\/\/radio\.bartek\.lol\/" target="_blank" rel="noopener noreferrer" aria-label="Open full player/);
   assert.doesNotMatch(home, /About Radio Bartek ↗/);
   assert.match(md, /https:\/\/bartek\.lol\/api\/radio-station\?station=travny/);
@@ -40,7 +40,43 @@ test("Radio Bartek has one indexed canonical landing page and linked machine gui
   assert.equal(service.isAccessibleForFree, true);
   assert.equal(service.name, "Radio Bartek");
   assert.equal(service.broadcastDisplayName, "Radio Bartek");
+  assert.equal(service.logo, "https://bartek.lol/radio/logo.png");
   assert.equal(graph.find(node => node["@type"] === "WebPage").mainEntity["@id"], service["@id"]);
+});
+
+test("Radio Bartek branding resolves to published static assets on both hub hosts", async () => {
+  const [html, manifestSource, routesSource] = await Promise.all([
+    source("radio/index.html"), source("radio/site.webmanifest"), source("_routes.json"),
+  ]);
+  assert.match(html, /<link rel="icon" href="\/radio\/favicon\.ico">/);
+  assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\/radio\/apple-touch-icon\.png">/);
+  assert.match(html, /<link rel="manifest" href="\/radio\/site\.webmanifest">/);
+  const socialImage = "https://bartek.lol/radio/og-radio-bartek.png";
+  assert.ok(html.includes(`<meta property="og:image" content="${socialImage}">`));
+  assert.ok(html.includes(`<meta name="twitter:image" content="${socialImage}">`));
+  assert.match(html, /property="og:image:width" content="1200"/);
+  assert.match(html, /property="og:image:height" content="630"/);
+
+  const manifest = JSON.parse(manifestSource);
+  assert.equal(manifest.id, "/radio/");
+  assert.equal(manifest.scope, "/radio/");
+  assert.equal(manifest.start_url, "/radio/");
+  assert.deepEqual(manifest.icons.map(({ purpose, sizes }) => [purpose, sizes]), [
+    ["any", "192x192"], ["maskable", "192x192"], ["any", "512x512"], ["maskable", "512x512"],
+  ]);
+  const assets = new Set([
+    ...Array.from(html.matchAll(/(?:href|src)="(\/radio\/[^"\s]+\.(?:png|webp|ico|webmanifest))"/g), match => match[1]),
+    ...manifest.icons.map(icon => icon.src),
+    new URL(socialImage).pathname,
+    "/radio/logo.png",
+  ]);
+  const { exclude } = JSON.parse(routesSource);
+  for (const asset of assets) {
+    assert.ok(exclude.includes(asset), asset);
+    const bytes = await readFile(new URL(`../site${asset}`, import.meta.url));
+    assert.ok(bytes.length > 0, asset);
+  }
+  assert.ok(!exclude.includes("/radio/*"));
 });
 
 test("Radio Bartek discovery links to the existing public metadata API without a new backend", async () => {

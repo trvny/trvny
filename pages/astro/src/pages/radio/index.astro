@@ -14,24 +14,36 @@ import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shel
 <link rel="canonical" href="https://bartek.lol/radio/">
 <link rel="alternate" type="text/markdown" href="/radio/index.md" title="Radio Bartek documentation">
 <link rel="describedby" href="/radio/index.md">
-<link rel="icon" href="/radio/logo.png" type="image/png">
+<link rel="icon" href="/radio/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="/radio/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/radio/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/radio/favicon-48x48.png">
+<link rel="icon" type="image/png" sizes="96x96" href="/radio/favicon-96x96.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/radio/apple-touch-icon.png">
+<link rel="manifest" href="/radio/site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TRAVNY">
 <meta property="og:title" content="Radio Bartek | Live Internet Radio">
 <meta property="og:description" content="Live MP3 at source bitrate (CBR/VBR), AutoDJ, track metadata and album artwork.">
 <meta property="og:url" content="https://bartek.lol/radio/">
-<meta property="og:image" content="https://bartek.lol/assets/og.png">
+<meta property="og:image" content="https://bartek.lol/radio/og-radio-bartek.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Radio Bartek logo">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bartek.lol/radio/og-radio-bartek.png">
+<meta name="twitter:image:alt" content="Radio Bartek logo">
 <meta name="theme-color" content="#04060a">
-<script is:inline type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://bartek.lol/radio/#webpage","url":"https://bartek.lol/radio/","name":"Radio Bartek | Live MP3 Internet Radio","description":"Live MP3 stream with original source bitrate, AutoDJ, track metadata and album artwork.","inLanguage":"en","mainEntity":{"@id":"https://bartek.lol/radio/#service"}},{"@type":"RadioBroadcastService","@id":"https://bartek.lol/radio/#service","name":"Radio Bartek","broadcastDisplayName":"Radio Bartek","description":"Internet-only AutoDJ station. Original MP3 audio, CBR/VBR, no live transcoding.","url":"https://radio.bartek.lol/","isAccessibleForFree":true,"mainEntityOfPage":{"@id":"https://bartek.lol/radio/#webpage"},"potentialAction":{"@type":"ListenAction","target":"https://radio.bartek.lol/radio.mp3"}}]}</script>
+<script is:inline type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://bartek.lol/radio/#webpage","url":"https://bartek.lol/radio/","name":"Radio Bartek | Live MP3 Internet Radio","description":"Live MP3 stream with original source bitrate, AutoDJ, track metadata and album artwork.","inLanguage":"en","image":"https://bartek.lol/radio/og-radio-bartek.png","mainEntity":{"@id":"https://bartek.lol/radio/#service"}},{"@type":"RadioBroadcastService","@id":"https://bartek.lol/radio/#service","name":"Radio Bartek","broadcastDisplayName":"Radio Bartek","logo":"https://bartek.lol/radio/logo.png","description":"Internet-only AutoDJ station. Original MP3 audio, CBR/VBR, no live transcoding.","url":"https://radio.bartek.lol/","isAccessibleForFree":true,"mainEntityOfPage":{"@id":"https://bartek.lol/radio/#webpage"},"potentialAction":{"@type":"ListenAction","target":"https://radio.bartek.lol/radio.mp3"}}]}</script>
 <style is:inline>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#04060a;color:#f4f0e6}
 *{box-sizing:border-box}body{margin:0}main{max-width:760px;margin:auto;padding:58px 22px 64px}
 .eyebrow{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.15em;color:#46e0e0;text-transform:uppercase}
-h1{font-size:clamp(34px,7vw,64px);line-height:1.02;letter-spacing:-.045em;margin:6px 0 8px}
-.station-heading{display:flex;align-items:center;gap:18px}
-.station-heading img{width:96px;height:96px;object-fit:contain;flex:none}
-.station-heading>div{min-width:0}
+.station-heading{display:flex;align-items:center;gap:clamp(16px,4vw,36px)}
+.station-heading h1{flex:0 1 300px;min-width:0;margin:0}
+.station-heading img{display:block;width:100%;height:auto}
+.station-heading .eyebrow{margin:0 0 8px}
 .stream-summary{margin:0;color:#bdc9d0;font:13px/1.5 ui-monospace,monospace}
 .radio-page-player{--m:#e85ad0;--w:#e6e8ea;--dim:#aab1bb;--faint:#354252;--y:#f5e94e;--c:#46e0e0}
 .radio-page-player .radio{background:#0b111b;border:1px solid var(--faint);border-top:3px solid var(--m);padding:18px;min-width:0;margin-top:22px}
@@ -48,7 +60,7 @@ dd{margin:5px 0 0;font-weight:600;font-size:15px}
 h2{font-size:20px;margin:24px 0 12px}p,li{line-height:1.6}code{font:14px ui-monospace,monospace;overflow-wrap:anywhere;color:#f5e94e}
 ul{padding-left:22px}.muted,footer{color:#aab1b5}
 footer{border-top:1px solid #35414a;padding-top:20px;margin-top:52px}
-@media(max-width:450px){main{padding:42px 14px 44px}.station-heading{gap:12px}.station-heading img{width:72px;height:72px}.radio-page-player .radio{padding:12px}.actions a{flex:1;text-align:center}}
+@media(max-width:450px){main{padding:42px 14px 44px}.station-heading{flex-direction:column;align-items:flex-start;gap:12px}.station-heading h1{flex:auto;width:min(100%,280px)}.radio-page-player .radio{padding:12px}.actions a{flex:1;text-align:center}}
 </style>
   <RadioRouter />
   <Fragment set:html={pageShellHead('/radio/')} />
@@ -56,10 +68,9 @@ footer{border-top:1px solid #35414a;padding-top:20px;margin-top:52px}
 <body>
 <main>
 <header class="station-heading">
-<img src="/radio/logo.png" alt="Radio Bartek logo" width="160" height="160" decoding="async">
+<h1><img src="/radio/logo-primary.webp" alt="Radio Bartek" width="937" height="495"></h1>
 <div>
 <p class="eyebrow">ON AIR // INTERNET RADIO</p>
-<h1>Radio Bartek</h1>
 <p class="stream-summary">MP3 · source bitrate (CBR/VBR) · live AutoDJ</p>
 </div>
 </header>

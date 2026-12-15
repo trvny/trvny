@@ -283,7 +283,7 @@
     },
     {
       "identifier": "urn:air:bartek.lol:api:radio",
-      "displayName": "TRAVNY radio metadata",
+      "displayName": "Radio Bartek metadata",
       "type": "application/json",
       "url": "https://bartek.lol/api/radio-station?station=travny",
       "description": "Read-only current station metadata.",
@@ -291,7 +291,7 @@
         "radio-metadata"
       ],
       "representativeQueries": [
-        "What is playing on TRAVNY Radio?",
+        "What is playing on Radio Bartek?",
         "Find current song and stream metadata"
       ]
     },

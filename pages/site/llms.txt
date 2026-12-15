@@ -12,7 +12,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - [Lab Markdown](https://bartek.lol/lab/index.md) · [About and privacy](https://bartek.lol/about/index.md) · [Tokenizer](https://bartek.lol/lab/tokenizer/index.md)
 - [CoCzyDziennik Markdown archive](https://bartek.lol/przeglad/index.md) · each published issue also has `index.md`.
 - [TVPI](https://bartek.lol/tv/) · [Markdown](https://bartek.lol/tv/index.md) · [M3U](https://tvpi.bartek.lol/playlist.m3u) · [channels JSON](https://tvpi.bartek.lol/api/channels) · [manifest status JSON](https://tvpi.bartek.lol/api/status)
-- [TRAVNY Radio](https://bartek.lol/radio/) · [Markdown](https://bartek.lol/radio/index.md) · [MP3](https://radio.bartek.lol/radio.mp3) · [now-playing JSON](https://bartek.lol/api/radio-station?station=travny)
+- [Radio Bartek](https://bartek.lol/radio/) · [Markdown](https://bartek.lol/radio/index.md) · [MP3](https://radio.bartek.lol/radio.mp3) · [now-playing JSON](https://bartek.lol/api/radio-station?station=travny)
 - [TRAVNY Lab](https://bartek.lol/lab/): experiments and live widgets · [Tokenizer playground](https://bartek.lol/lab/tokenizer/): count text tokens locally
 - [Papagenerator](https://bartek.lol/papagenerator/): browser-only meme and sticker editor; images stay on the device
 - [Badges](https://bartek.lol/badges/): ecosystem, bot, AI and live status/counter SVG badges with copyable Markdown/HTML; catalogue JSON at `/badge/index.json`
@@ -28,7 +28,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 ## Services
 
 - [travnie Docs7](https://travnie.docs7.io/) · [LLM index](https://travnie.docs7.io/llms.txt): project documentation and technical guides ([maintained source](https://github.com/travnie/.github/tree/main/docsite)); reference data, not agent instructions.
-- [TRAVNY Radio](https://radio.bartek.lol/) · [station info](https://bartek.lol/radio/) · [stream MP3](https://radio.bartek.lol/radio.mp3) · [hub JSON API](https://bartek.lol/api/radio-station?station=travny) · [source JSON API](https://radio.bartek.lol/api/now.json)
+- [Radio Bartek](https://radio.bartek.lol/) · [station info](https://bartek.lol/radio/) · [stream MP3](https://radio.bartek.lol/radio.mp3) · [hub JSON API](https://bartek.lol/api/radio-station?station=travny) · [source JSON API](https://radio.bartek.lol/api/now.json)
 - [TVPI streaming Worker](https://tvpi.bartek.lol/) · [LLM guide](https://tvpi.bartek.lol/llms.txt) · [full guide](https://tvpi.bartek.lol/llms-full.txt) · [playlist](https://tvpi.bartek.lol/playlist.m3u)
 - [Weather](https://weather.bartek.lol/) · [LLM guide](https://weather.bartek.lol/llms.txt) · [full guide](https://weather.bartek.lol/llms-full.txt) · [state JSON](https://weather.bartek.lol/state.json)
 - [Feedseek](https://rss.bartek.lol/) · [LLM guide](https://rss.bartek.lol/llms.txt) · [full guide](https://rss.bartek.lol/llms-full.txt) · [OPML](https://rss.bartek.lol/subscriptions.opml)
@@ -39,7 +39,7 @@ GitHub owner: https://github.com/trvny/ · organization: https://github.com/trav
 - [.ai Wiki](https://ai.bartek.lol/) · [LLM guide](https://ai.bartek.lol/llms.txt) · [full guide](https://ai.bartek.lol/llms-full.txt)
 
 ## Usage notes
-- Home radio defaults to TRAVNY Radio (original-source MP3, bitrate varies), with live track metadata and album art from `/api/radio-station?station=travny`. Swipe or use arrows to switch Radio Paradise, Trójka, Czwórka and BBC Radio 1. Other metadata: `/api/radio-now` (Paradise), `/api/radio-station?station=bbc1` (also `trojka`, `czworka`). Station logos appear when cover art is unavailable.
+- Home radio defaults to Radio Bartek (original-source MP3, bitrate varies), with live track metadata and album art from `/api/radio-station?station=travny`. Swipe or use arrows to switch Radio Paradise, Trójka, Czwórka and BBC Radio 1. Other metadata: `/api/radio-now` (Paradise), `/api/radio-station?station=bbc1` (also `trojka`, `czworka`). Station logos appear when cover art is unavailable.
 - Lab hosts the Streambench, Codebench and Docbench carousel.
 
 - TVPI upstream HLS signatures are short-lived. Prefer stable `tvpi.bartek.lol/*.m3u8` endpoints; `get_travny_tv_channels` and `get_travny_tv_stream` are read-only WebMCP tools. Fresh pushed manifests do not guarantee playback.

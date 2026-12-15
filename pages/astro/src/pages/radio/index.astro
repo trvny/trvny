@@ -1,6 +1,6 @@
 ---
 import RadioRouter from '../../components/RadioRouter.astro';
-import RadioDock from '../../components/RadioDock.astro';
+import RadioPanel from '../../components/RadioPanel.astro';
 import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shell.js';
 ---
 <!doctype html>
@@ -8,74 +8,81 @@ import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shel
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TRAVNY Radio | Live MP3 Stream &amp; Now Playing</title>
-<meta name="description" content="Listen to TRAVNY Radio live. Experimental internet music station streaming original-source MP3, with current track, artist, album artwork and public JSON metadata.">
+<title>Radio Bartek | Live MP3 Stream &amp; Now Playing</title>
+<meta name="description" content="Radio Bartek: live MP3, original source bitrate (CBR/VBR), AutoDJ, current track and album artwork.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://bartek.lol/radio/">
-<link rel="alternate" type="text/markdown" href="/radio/index.md" title="TRAVNY Radio documentation">
+<link rel="alternate" type="text/markdown" href="/radio/index.md" title="Radio Bartek documentation">
 <link rel="describedby" href="/radio/index.md">
 <link rel="icon" href="/radio/logo.png" type="image/png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TRAVNY">
-<meta property="og:title" content="TRAVNY Radio | Live Internet Radio">
-<meta property="og:description" content="A live MP3 stream at the original source bitrate. Listen on the TRAVNY hub or your preferred audio player; live track metadata and artwork are public.">
+<meta property="og:title" content="Radio Bartek | Live Internet Radio">
+<meta property="og:description" content="Live MP3 at source bitrate (CBR/VBR), AutoDJ, track metadata and album artwork.">
 <meta property="og:url" content="https://bartek.lol/radio/">
 <meta property="og:image" content="https://bartek.lol/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04060a">
-<script is:inline type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://bartek.lol/radio/#webpage","url":"https://bartek.lol/radio/","name":"TRAVNY Radio | Live MP3 Internet Radio","description":"Listen to TRAVNY Radio, a continuous experimental online MP3 music station with live now-playing metadata and cover artwork.","inLanguage":"en","mainEntity":{"@id":"https://bartek.lol/radio/#service"}},{"@type":"RadioBroadcastService","@id":"https://bartek.lol/radio/#service","name":"TRAVNY Radio","broadcastDisplayName":"TRAVNY Radio","description":"Experimental internet-only music radio using a shuffled MP3 library and a continuously available live stream.","url":"https://radio.bartek.lol/","isAccessibleForFree":true,"mainEntityOfPage":{"@id":"https://bartek.lol/radio/#webpage"},"potentialAction":{"@type":"ListenAction","target":"https://radio.bartek.lol/radio.mp3"}}]}</script>
+<script is:inline type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://bartek.lol/radio/#webpage","url":"https://bartek.lol/radio/","name":"Radio Bartek | Live MP3 Internet Radio","description":"Live MP3 stream with original source bitrate, AutoDJ, track metadata and album artwork.","inLanguage":"en","mainEntity":{"@id":"https://bartek.lol/radio/#service"}},{"@type":"RadioBroadcastService","@id":"https://bartek.lol/radio/#service","name":"Radio Bartek","broadcastDisplayName":"Radio Bartek","description":"Internet-only AutoDJ station. Original MP3 audio, CBR/VBR, no live transcoding.","url":"https://radio.bartek.lol/","isAccessibleForFree":true,"mainEntityOfPage":{"@id":"https://bartek.lol/radio/#webpage"},"potentialAction":{"@type":"ListenAction","target":"https://radio.bartek.lol/radio.mp3"}}]}</script>
 <style is:inline>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#04060a;color:#f4f0e6}
-*{box-sizing:border-box}body{margin:0}main{max-width:880px;margin:auto;padding:72px 22px 80px}
+*{box-sizing:border-box}body{margin:0}main{max-width:760px;margin:auto;padding:58px 22px 64px}
 .eyebrow{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.15em;color:#46e0e0;text-transform:uppercase}
-h1{font-size:clamp(42px,8vw,86px);line-height:1.02;letter-spacing:-.055em;margin:12px 0 20px}
-.lead{font-size:clamp(18px,2.5vw,24px);line-height:1.5;max-width:680px;color:#bdc9d0}
+h1{font-size:clamp(34px,7vw,64px);line-height:1.02;letter-spacing:-.045em;margin:6px 0 8px}
+.station-heading{display:flex;align-items:center;gap:18px}
+.station-heading img{width:96px;height:96px;object-fit:contain;flex:none}
+.station-heading>div{min-width:0}
+.stream-summary{margin:0;color:#bdc9d0;font:13px/1.5 ui-monospace,monospace}
+.radio-page-player{--m:#e85ad0;--w:#e6e8ea;--dim:#aab1bb;--faint:#354252;--y:#f5e94e;--c:#46e0e0}
+.radio-page-player .radio{background:#0b111b;border:1px solid var(--faint);border-top:3px solid var(--m);padding:18px;min-width:0;margin-top:22px}
+.radio-page-player .radio-station select{max-width:75%;min-width:0}
+.radio-page-player .radio-track{min-width:0}
+.radio-page-player .radio-head h2{color:var(--y)}
 a{color:#46e0e0;text-underline-offset:4px}a:focus-visible{outline:3px solid #f5e94e;outline-offset:4px}
-.actions{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 40px}
-.actions a{border:1px solid #46e0e0;background:#0b2026;padding:14px 18px;text-decoration:none;font-weight:700}
-.actions a:first-child{background:#f5e94e;border-color:#f5e94e;color:#080a0e}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-dl div{border:1px solid #35414a;background:#10161d;padding:18px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 24px}
+.actions a{border:1px solid #35414a;background:#10161d;padding:10px 14px;text-decoration:none;font-weight:700;font-size:14px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 24px}
+dl div{border:1px solid #35414a;background:#10161d;padding:12px}
 dt{font:700 11px/1.5 ui-monospace,monospace;color:#aab1b5;text-transform:uppercase;letter-spacing:.07em}
-dd{margin:10px 0 0;font-weight:700;font-size:19px}
-h2{font-size:22px;margin:42px 0 12px}p,li{line-height:1.6}code{font:14px ui-monospace,monospace;overflow-wrap:anywhere;color:#f5e94e}
+dd{margin:5px 0 0;font-weight:600;font-size:15px}
+h2{font-size:20px;margin:24px 0 12px}p,li{line-height:1.6}code{font:14px ui-monospace,monospace;overflow-wrap:anywhere;color:#f5e94e}
 ul{padding-left:22px}.muted,footer{color:#aab1b5}
 footer{border-top:1px solid #35414a;padding-top:20px;margin-top:52px}
-@media(max-width:450px){main{padding-top:50px}.actions a{width:100%;text-align:center}}
+@media(max-width:450px){main{padding:42px 14px 44px}.station-heading{gap:12px}.station-heading img{width:72px;height:72px}.radio-page-player .radio{padding:12px}.actions a{flex:1;text-align:center}}
 </style>
   <RadioRouter />
   <Fragment set:html={pageShellHead('/radio/')} />
 </head>
 <body>
 <main>
-<p class="eyebrow">TRAVNY // on air // internet radio</p>
-<img src="/radio/logo.png" alt="TRAVNY Radio logo" width="160" height="160" style="display:block;width:160px;height:160px;object-fit:contain;margin:0 0 14px" decoding="async">
-<h1>TRAVNY Radio</h1>
-<p class="lead">A continuous experimental music stream from the TRAVNY hub. Shuffled MP3 tracks, live titles and album artwork. No FM frequency, no account required to listen.</p>
-<div class="actions">
-<a href="/#radio">Listen in the hub</a>
-<a href="https://radio.bartek.lol/">Open full player</a>
-<a href="https://radio.bartek.lol/radio.mp3">Direct MP3 stream</a>
+<header class="station-heading">
+<img src="/radio/logo.png" alt="Radio Bartek logo" width="160" height="160" decoding="async">
+<div>
+<p class="eyebrow">ON AIR // INTERNET RADIO</p>
+<h1>Radio Bartek</h1>
+<p class="stream-summary">MP3 · source bitrate (CBR/VBR) · live AutoDJ</p>
 </div>
+</header>
+<div class="radio-page-player"><RadioPanel /></div>
+<div class="actions">
+<a href="https://radio.bartek.lol/">Standalone player ↗</a>
+<a href="https://radio.bartek.lol/radio.mp3">Direct MP3 stream ↗</a>
+</div>
+<h2>Stream details</h2>
 <dl aria-label="Stream details">
-<div><dt>Audio</dt><dd>Original MP3 · source bitrate (CBR/VBR)</dd></div>
-<div><dt>Playout</dt><dd>Live AutoDJ</dd></div>
-<div><dt>Loudness</dt><dd>Unmodified source audio</dd></div>
-<div><dt>Now playing</dt><dd>Public JSON API</dd></div>
+<div><dt>Format</dt><dd>MP3 · audio/mpeg</dd></div>
+<div><dt>Bitrate</dt><dd>Original source · CBR/VBR</dd></div>
+<div><dt>Playout</dt><dd>Live shuffled AutoDJ · Icecast</dd></div>
+<div><dt>Processing</dt><dd>No live transcoding or normalization</dd></div>
+<div><dt>Metadata</dt><dd>Track, artist, album &amp; artwork</dd></div>
+<div><dt>Access</dt><dd>Internet-only · free · no account</dd></div>
 </dl>
-<section aria-labelledby="listen"><h2 id="listen">How to listen</h2>
-<p>Press Play in the <a href="/#radio">hub radio widget</a> or open the <a href="https://radio.bartek.lol/">standalone player</a>. For VLC, AIMP and other Internet radio players, add the <a href="https://radio.bartek.lol/radio.mp3">MP3 stream URL</a>. Playback starts with an explicit user action, as required by many browsers.</p>
-</section>
 <section aria-labelledby="metadata"><h2 id="metadata">Now-playing data &amp; agent access</h2>
 <p>Read the current song title, artist, album and cover artwork from the hub's <a href="/api/radio-station?station=travny">normalized JSON endpoint</a>. The <a href="https://radio.bartek.lol/api/now.json">source radio JSON</a> also exposes live playback details. Read-only WebMCP is available in browsers that implement the API.</p>
 <p>For response fields, limitations, error states and integration examples, see the <a href="/radio/index.md">radio machine-readable guide</a>, <a href="/llms.txt">llms.txt</a> and <a href="/llms-full.txt">full project guide</a>.</p>
 </section>
-<section aria-labelledby="about"><h2 id="about">About the station</h2>
-<p>TRAVNY Radio is an Internet-only continuous AutoDJ stream. Ezstream passes through the original MP3 frames without re-encoding, Icecast distributes the stream, and the hub shows synchronized metadata and embedded album art. Availability and the next song can change in real time.</p>
-</section>
 <footer><a href="/">TRAVNY Hub</a> · <a href="https://github.com/trvny/trvny/tree/main/pages">Site source</a> · <a href="/sitemap.xml">Sitemap</a></footer>
 </main>
-  <RadioDock />
   <Fragment set:html={NAV_BODY} />
 </body>
 </html>

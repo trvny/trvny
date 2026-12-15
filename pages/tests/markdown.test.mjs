@@ -69,12 +69,12 @@ test("radio aliases negotiate Markdown without duplicating the pre-rendered shel
     const path = "/radio" + suffix;
     const env = { ASSETS: { fetch: async req => {
       assert.equal(new URL(req.url).pathname, "/radio/index.md");
-      return new Response("# TRAVNY Radio");
+      return new Response("# Radio Bartek");
     } } };
     const md = await onRequest({
       request: new Request(origin + path, { headers: { accept: "text/markdown" } }), env,
     });
-    assert.equal(await md.text(), "# TRAVNY Radio");
+    assert.equal(await md.text(), "# Radio Bartek");
     assert.equal(md.headers.get("content-type"), "text/markdown; charset=utf-8");
 
     const html = await onRequest({

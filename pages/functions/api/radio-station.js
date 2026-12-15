@@ -33,7 +33,7 @@ async function travnyTrack() {
     if (data?.live !== true || !title) throw new Error('not live');
     return Response.json({
       title,
-      artist:clean(data.song.artist) || 'TRAVNY Radio',
+      artist:clean(data.song.artist) || 'Radio Bartek',
       album:clean(data.song.album),
       cover:travnyCover(data.song.cover),
       kind:'track',

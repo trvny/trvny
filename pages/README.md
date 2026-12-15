@@ -103,7 +103,7 @@ fixed limits and ordering, stable IDs. In-process Reactor runtime, existing R2 b
 Bound reads share one deadline with local fallback. Atom rendering stays
 beside static assets; no duplicate indexes or public-origin asset fetches.
 GET/HEAD only; existing JSON and cache headers preserved.
-The home radio defaults to TRAVNY Radio (direct MP3 from Tailscale Funnel).
+The home radio defaults to Radio Bartek (direct MP3 from Tailscale Funnel).
 Its live-track link and the shared menu open the standalone player at
 `radio.bartek.lol`; the info page remains canonical at `/radio/` and is
 linked from Lab. The root sitemap contains the canonical information page and

@@ -44,7 +44,7 @@ async function player({ deferredPause = false, nativeHls = false, stationMetadat
   const status = new Element();
   const station = new Select();
   station.items = {
-    travny: { textContent: "TRAVNY Radio", dataset: { url: "travny.mp3", kind: "direct", mark: "TR", quality: "SOURCE MP3" } },
+    travny: { textContent: "Radio Bartek", dataset: { url: "travny.mp3", kind: "direct", mark: "RB", quality: "SOURCE MP3" } },
     paradise: { textContent: "Radio Paradise", dataset: { url: "paradise.aac", kind: "direct", mark: "RP", quality: "320K AAC" } },
     trojka: { textContent: "Trójka", dataset: { url: "trojka.m3u8", kind: "hls", mark: "3", quality: "LIVE HLS" } },
     czworka: { textContent: "Czwórka", dataset: { url: "czworka.m3u8", kind: "hls", mark: "4", quality: "LIVE HLS" } },
@@ -54,13 +54,16 @@ async function player({ deferredPause = false, nativeHls = false, stationMetadat
     "[data-audio]": audio, "[data-controls]": new Element(), "[data-play]": play,
     "[data-volume]": new Input(), "[data-status]": status, "[data-cover]": new Image(),
     "[data-station-logo]": new Image(), "[data-kicker]": new Element(),
-    "[data-title]": new Element(), "[data-artist]": new Element(), "[data-album]": new Element(), "[data-radio-open]": new Element(),
+    "[data-title]": new Element(), "[data-artist]": new Element(), "[data-album]": new Element(), "[data-radio-open]": new Element(), "[data-radio-art]": new Element(),
     "[data-station-picker]": new Element(), "[data-station]": station,
     "[data-station-nav]": new Element(), "[data-previous]": new Button(), "[data-next]": new Button(),
     "[data-position]": new Element(), "[data-announcement]": new Element(), "[data-swipe-area]": new Element(), ".radio-fallback [data-mark]": new Element(),
     "[data-mark-label]": new Element(), ".radio-footer [data-quality]": new Element(),
     "[data-recent]": new Element(), "[data-recent-list]": new Element(),
   };
+  for (const key of ["[data-radio-open]", "[data-radio-art]"]) {
+    elements[key].setAttribute("href", "https://radio.bartek.lol/");
+  }
   const root = new Element();
   root.closest = () => dock?.closed ? dock : null;
   root.querySelector = (selector) => elements[selector];
@@ -306,7 +309,7 @@ test("swiping while playing switches the stream once", async () => {
 });
 
 
-test("TRAVNY Radio is the default MP3 station with live cover and metadata", async () => {
+test("Radio Bartek is the default MP3 station with live cover and metadata", async () => {
   const p = await player({ stationMetadata: {
     title:"Current title",artist:"Current artist",album:"Test album",
     cover:"https://travny-radio.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg",kind:"track",
@@ -405,4 +408,23 @@ test("cover fades in only when motion is allowed", async () => {
     cover.dispatch("load");
     assert.equal(animations, reducedMotion ? 0 : 1);
   }
+});
+
+test("cover links to Radio Bartek only; a swipe cancels link activation", async () => {
+  const p = await player();
+  const art = p.elements["[data-radio-art]"];
+  const area = p.elements["[data-swipe-area]"];
+  assert.equal(art.getAttribute("href"), "https://radio.bartek.lol/");
+  let prevented = false;
+  area.dispatch("touchstart", { touches:[{ clientX:200, clientY:30 }] });
+  area.dispatch("touchend", { changedTouches:[{ clientX:100, clientY:35 }], cancelable:true, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(art.getAttribute("href"), null);
+  p.select("travny");
+  assert.equal(art.getAttribute("href"), "https://radio.bartek.lol/");
+  prevented = false;
+  area.dispatch("touchstart", { touches:[{ clientX:100, clientY:30 }] });
+  area.dispatch("touchend", { changedTouches:[{ clientX:103, clientY:31 }], cancelable:true, preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  await p.flush();
 });

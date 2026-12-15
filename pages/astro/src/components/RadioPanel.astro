@@ -1,12 +1,12 @@
 <section id="radio" class="panel radio" lang="en" data-radio aria-labelledby="radio-heading" data-astro-transition-persist="hub-radio">
   <div class="radio-head">
-    <h2 id="radio-heading">Radio</h2>
+    <h2 id="radio-heading"><a href="/radio/">Radio</a></h2>
     <span class="radio-live"><span aria-hidden="true"></span> LIVE</span>
   </div>
   <div class="radio-tuning">
     <label class="radio-station" data-station-picker hidden><span>STATION</span>
       <select data-station aria-label="Radio station">
-        <option value="travny" data-url="https://travny-radio.taild44c6c.ts.net/radio.mp3" data-kind="direct" data-mark="TR" data-logo="https://bartek.lol/radio/logo.png" data-quality="SOURCE MP3" selected>TRAVNY Radio</option>
+        <option value="travny" data-url="https://travny-radio.taild44c6c.ts.net/radio.mp3" data-kind="direct" data-mark="RB" data-logo="https://bartek.lol/radio/logo.png" data-quality="SOURCE MP3" selected>Radio Bartek</option>
         <option value="paradise" data-logo="https://radioparadise.com/apple-touch-icon.png" data-url="https://stream.radioparadise.com/aac-320" data-kind="direct" data-mark="RP" data-quality="320K AAC">Radio Paradise</option>
         <option value="trojka" data-logo="https://player.polskieradio.pl/images/trojka-color-logo.png" data-url="https://stream13.polskieradio.pl/pr3/pr3.sdp/playlist.m3u8" data-kind="hls" data-mark="3" data-quality="LIVE HLS">Trójka</option>
         <option value="czworka" data-logo="https://player.polskieradio.pl/images/czworka-color-logo.png" data-url="https://stream14.polskieradio.pl/pr4/pr4.sdp/playlist.m3u8" data-kind="hls" data-mark="4" data-quality="LIVE HLS">Czwórka</option>
@@ -20,16 +20,16 @@
     </div>
   </div>
   <div class="radio-now" data-swipe-area>
-    <div class="radio-art" aria-hidden="true">
-      <span class="radio-fallback"><b data-mark>TR</b><small data-mark-label>TRAVNY RADIO</small><img data-station-logo alt="" referrerpolicy="no-referrer" hidden></span>
+    <a class="radio-art" data-radio-art href="https://radio.bartek.lol/" target="_blank" rel="noopener noreferrer" aria-label="Open Radio Bartek player in a new tab">
+      <span class="radio-fallback" aria-hidden="true"><b data-mark>RB</b><small data-mark-label>RADIO BARTEK</small><img data-station-logo alt="" referrerpolicy="no-referrer" hidden></span>
       <img data-cover alt="" hidden>
-    </div>
+    </a>
     <div class="radio-track">
       <span class="radio-kicker" data-kicker>ON AIR</span>
-      <p class="radio-title" data-title>TRAVNY Radio</p>
+      <p class="radio-title" data-title>Radio Bartek</p>
       <p class="radio-artist" data-artist>Loading track details…</p>
       <p class="radio-album" data-album></p>
-      <a class="radio-open" data-radio-open href="https://radio.bartek.lol/" target="_blank" rel="noopener noreferrer" aria-label="Open full player for TRAVNY Radio in a new tab">OPEN FULL PLAYER ↗</a>
+      <a class="radio-open" data-radio-open href="https://radio.bartek.lol/" target="_blank" rel="noopener noreferrer" aria-label="Open full player for Radio Bartek in a new tab">OPEN FULL PLAYER ↗</a>
     </div>
   </div>
   <audio data-audio controls preload="none" src="https://travny-radio.taild44c6c.ts.net/radio.mp3">

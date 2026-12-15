@@ -81,9 +81,11 @@ const TVPI_SLUGS = ["tvp1", "tvp2", "tvpinfo", "tvpsport", "tvpdokument", "tvpna
 
 // The relay (Polish home laptop) is one shared dependency: a master playlist
 // with X-Source: relay means it answers; 503 means it is offline.
-async function probeTvpiMaster(env: Env, slug: string): Promise<boolean> {
+// All probes share one deadline: a relay that hangs instead of answering 503
+// must cost one timeout for the whole sweep, not one per round of probes.
+async function probeTvpiMaster(env: Env, slug: string, signal: AbortSignal): Promise<boolean> {
   try {
-    const r = await env.TVPI.fetch(`https://tvpi/${slug}.m3u8`, { method: "GET", redirect: "manual", signal: timeout(FETCH_TIMEOUT_MS) });
+    const r = await env.TVPI.fetch(`https://tvpi/${slug}.m3u8`, { method: "GET", redirect: "manual", signal });
     await r.body?.cancel();
     return r.status === 200 && r.headers.get("X-Source") === "relay";
   } catch {
@@ -96,10 +98,11 @@ async function checkTvpi(env: Env): Promise<ProjectResult> {
     // Every channel, always: a stale id or CDN move breaks one channel while the
     // shared relay stays up, and a one-channel probe never saw it (tvpsport, 6 days).
     const slugs = TVPI_SLUGS;
+    const sweepDeadline = timeout(FETCH_TIMEOUT_MS);
     const [catalog, ci, channels] = await Promise.all([
       env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) }).then((r) => r.ok, () => false),
       badgeStatus("trvny", "tvpi", "worker-ci.yml"),
-      mapWithConcurrency(slugs, 4, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug) })),
+      mapWithConcurrency(slugs, 4, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug, sweepDeadline) })),
     ]);
 
     const up = channels.filter((c) => c.relay).length;

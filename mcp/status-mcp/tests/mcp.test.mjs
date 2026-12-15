@@ -151,6 +151,14 @@ test("morning sweep returns all services; details and protocol cache stay isolat
     assert.equal(detail.structuredContent.projects.kanarek.deviceWidget,"not checked");
     assert.ok(workerCalls>firstCalls);
     assert.match(summary.structuredContent.projects.tvpi.headline, /relay 9\/9 ok; CI passing/);
+    const signals = new Set();
+    const spying = {...healthyEnv, TVPI: {fetch: (input, init) => {
+      if (new URL(input).pathname.endsWith(".m3u8")) signals.add(init?.signal);
+      return healthyEnv.TVPI.fetch(input);
+    }}};
+    await run({project:"tvpi",detail:true}, modern, "tools/call", spying);
+    assert.equal(signals.size, 1, "all nine master probes share one deadline");
+    assert.ok([...signals][0] instanceof AbortSignal);
     const oneDown = {...healthyEnv, TVPI: bound(path => path === "/tvpsport.m3u8"
       ? new Response("Relay unavailable.\n", {status:503})
       : path.endsWith(".m3u8") ? new Response("#EXTM3U", {headers:{"X-Source":"relay"}}) : new Response("#EXTM3U"))};

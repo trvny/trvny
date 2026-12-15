@@ -6,7 +6,12 @@
   "preview_urls": false,
   "vars": {
     "BLUESKY_HANDLE": "bartek.lol",
-    "IBC_AUTH_DIAGNOSTICS": "true"
+    "IBC_AUTH_DIAGNOSTICS": "true",
+    "IBC_HUB_PUBLISH_ENABLED": "true",
+    "IBC_HUB_EDIT_ENABLED": "true",
+    "BLUESKY_PUBLISH_ENABLED": "true",
+    "BLUESKY_DIGEST_RELAY_ENABLED": "true",
+    "BLUESKY_KANAREK_RELAY_ENABLED": "true"
   },
   "d1_databases": [
     {

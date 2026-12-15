@@ -43,8 +43,8 @@ function matches(state: FileScanState, pr: PullRequest, now: number): boolean {
     state.expected === pr.changed_files && state.updatedAt === (pr.updated_at ?? null) && state.expiresAt > now;
 }
 
-// Diff summaries are guarded by head/base/count/updated_at. Mutable lists
-// have a separate scan with page-by-page revalidation before publication.
+// Only diff summaries cross invocations, guarded by head/base/count/updated_at. Mutable
+// CI/reviews/comments are collected again immediately before publication.
 export async function scanFileAreas(
   client: Pick<GitHubInstallationClient, 'jsonPage' | 'json'>,
   repository: string,

@@ -26,7 +26,9 @@ import { GPTOMEK_CONTROL_REPOSITORY, isGptomekFallbackPullRequest } from './gpto
 import { GPTOMEK_WEBHOOK_PATH, gptomekWebhookTarget, type GptomekWebhookEnv } from './gptomek/gptomek-webhook.ts';
 import { hasAiProvider, hash } from './companion/quip.ts';
 import type { FileScanState } from './companion/companion-file-scan.ts';
-import type { EvidenceScanState } from './companion/companion-evidence-scan.ts';
+import {
+  EVIDENCE_READ_PATH, companionEvidenceReader, isEvidenceKind, readCompanionEvidence,
+} from './companion/companion-evidence-read.ts';
 import { json } from './json-response.ts';
 import { repositoryListAllows } from './tools/common.ts';
 export { repositoryListAllows } from './tools/common.ts';
@@ -61,7 +63,7 @@ const COMMENT_WINDOW_MS = 10 * 60 * 1_000;
 const REVIEW_THREAD_WINDOW_MS = 15 * 1_000;
 const FILE_SCAN_RESUME_MS = 5 * 1_000;
 const FILE_SCAN_KEY = 'companion-file-scan-v1';
-const EVIDENCE_SCAN_KEY = 'companion-evidence-scan-v1';
+const PARTITION_EVIDENCE_KEY = 'companion-partition-evidence';
 const FILE_SCAN_ATTEMPTS_KEY = 'companion-file-scan-attempts';
 const FILE_SCAN_MAX_ATTEMPTS = 12;
 const REFRESH_ATTEMPTS_KEY = 'companion-refresh-attempts';
@@ -880,7 +882,20 @@ export class CommentProbeLock {
     if (request.method !== 'POST') {
       return json({ error: 'method_not_allowed' }, 405);
     }
-    if (new URL(request.url).pathname === '/grok-dispatch') {
+    const path = new URL(request.url).pathname;
+    if (path === EVIDENCE_READ_PATH) {
+      try {
+        const { target, head, kind } = await request.json<{ target?: unknown; head?: unknown; kind?: unknown }>();
+        if (!isCompanionTarget(target) || !repositoryAllowed(this.env, target.repository) ||
+            typeof head !== 'string' || !/^[0-9a-f]{40}$/i.test(head) || !isEvidenceKind(kind)) {
+          return json({ error: 'invalid_evidence_target' }, 400);
+        }
+        return await readCompanionEvidence(this.env, target, head, kind);
+      } catch (error) {
+        return json({ ok: false, failure: operationFailure(error) }, 502);
+      }
+    }
+    if (path === '/grok-dispatch') {
       return this.enqueue(async () => {
         let input: unknown;
         try {
@@ -1085,17 +1100,14 @@ export class CommentProbeLock {
       !isGptomekFallbackPullRequest(target.repository, target.pullRequestNumber);
   }
 
-  protected refresh(target: CompanionTarget, generation?: string): Promise<CompanionResult> {
+  protected refresh(target: CompanionTarget, partitioned = false): Promise<CompanionResult> {
     return refreshCompanion(target, this.env, undefined, {
       load: () => this.state.storage.get<FileScanState>(FILE_SCAN_KEY),
       save: (state) => this.state.storage.put(FILE_SCAN_KEY, state),
       clear: async () => { await this.state.storage.delete(FILE_SCAN_KEY); },
-    }, generation === undefined ? undefined : {
-      generation,
-      load: () => this.state.storage.get<EvidenceScanState>(EVIDENCE_SCAN_KEY),
-      save: (state) => this.state.storage.put(EVIDENCE_SCAN_KEY, state),
-      clear: async () => { await this.state.storage.delete(EVIDENCE_SCAN_KEY); },
-    });
+    }, this.ordinaryRefresh(target) ? {
+      read: partitioned ? companionEvidenceReader(this.env.COMPANION_LOCK, target) : undefined,
+    } : undefined);
   }
 
   private async scheduleContinuation(
@@ -1162,7 +1174,7 @@ export class CommentProbeLock {
         if (renew) {
           await Promise.all([
             this.state.storage.put(entries),
-            this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, FILE_SCAN_KEY, EVIDENCE_SCAN_KEY]),
+            this.state.storage.delete([FILE_SCAN_ATTEMPTS_KEY, FILE_SCAN_KEY, PARTITION_EVIDENCE_KEY]),
           ]);
         } else {
           await this.state.storage.put(entries);
@@ -1172,12 +1184,14 @@ export class CommentProbeLock {
         ? await handleGptomekIssueControl(target, this.env)
         : target.sourceEvent === 'gptomek_comment'
           ? await handleGptomekCommentControl(target, this.env)
-          : await this.refresh(target, ordinary ? JSON.stringify(fingerprints.sort()) : undefined);
+          : await this.refresh(target, ordinary && Boolean(await this.state.storage.get(PARTITION_EVIDENCE_KEY)));
     }
     if (result.state === 'file-evidence-pending' || result.state === 'evidence-pending') {
-      // A successful batch/yield does not consume transient retries.
+      const progress: Record<string, number | boolean> = { [FILE_SCAN_ATTEMPTS_KEY]: fileAttempts + 1 };
+      if (result.state === 'evidence-pending') progress[PARTITION_EVIDENCE_KEY] = true;
+      // Successful batch/yield is not a transient refresh failure.
       await Promise.all([
-        this.state.storage.put(FILE_SCAN_ATTEMPTS_KEY, fileAttempts + 1),
+        this.state.storage.put(progress),
         this.state.storage.delete(REFRESH_ATTEMPTS_KEY),
         this.scheduleContinuation(target, deliveries),
       ]);
@@ -1193,7 +1207,7 @@ export class CommentProbeLock {
       await Promise.all([
         this.state.storage.put(PROCESSED_DELIVERIES_KEY, completed),
         this.state.storage.delete([
-          FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, EVIDENCE_SCAN_KEY, ATTEMPTED_DELIVERIES_KEY,
+          FILE_SCAN_ATTEMPTS_KEY, REFRESH_ATTEMPTS_KEY, FILE_SCAN_KEY, PARTITION_EVIDENCE_KEY, ATTEMPTED_DELIVERIES_KEY,
         ]),
       ]);
     } else {

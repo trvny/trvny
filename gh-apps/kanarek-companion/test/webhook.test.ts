@@ -333,7 +333,7 @@ test('evidence continuations keep deliveries pending across alarm restarts', asy
   const values = new Map<string, unknown>();
   let alarm: number | null = null;
   let refreshes = 0;
-  const generations: Array<string | undefined> = [];
+  const partitionModes: boolean[] = [];
   const storage = {
     get: async (key: string) => values.get(key),
     put: async (entries: Record<string, unknown> | string, value?: unknown) => {
@@ -346,8 +346,8 @@ test('evidence continuations keep deliveries pending across alarm restarts', asy
     deleteAlarm: async () => { alarm = null; },
   };
   class TestLock extends CommentProbeLock {
-    protected override async refresh(_target: unknown, generation?: string) {
-      generations.push(generation);
+    protected override async refresh(_target: unknown, partitioned = false) {
+      partitionModes.push(partitioned);
       refreshes += 1;
       return refreshes < 3
         ? { changed: false, commentId: null, quipSource: 'preset' as const, state: refreshes === 1 ? 'file-evidence-pending' : 'evidence-pending' }
@@ -379,8 +379,8 @@ test('evidence continuations keep deliveries pending across alarm restarts', asy
   alarm = null;
   await lock().alarm();
   assert.equal(refreshes, 3);
-  assert.notEqual(generations[0], generations[1]);
-  assert.equal(generations[1], generations[2]);
+  assert.deepEqual(partitionModes, [false, false, true]);
+  assert.equal(values.has('companion-partition-evidence'), false);
   assert.equal(values.has('pending-target'), false);
   assert.equal(values.has('pending-deliveries'), false);
   assert.deepEqual(values.get('processed-deliveries'), ['thread', 'review', 'ci']);

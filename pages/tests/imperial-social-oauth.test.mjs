@@ -62,14 +62,22 @@ const bearer = value => new Request(resource, { headers: { Authorization: 'Beare
 function codeArgs(client_id, code) {
   return { grant_type: 'authorization_code', client_id, code, redirect_uri: redirect, code_verifier: verifier, resource };
 }
-test('path-scoped discovery and unauthorized MCP challenge', async () => {
+test('origin issuer discovery, legacy metadata and unauthorized MCP challenge', async () => {
   const env = fixture();
   const missing = await handleSocialRequest(new Request(resource), env, editorial);
   assert.equal(missing.status, 401);
   assert.match(missing.headers.get('WWW-Authenticate'), /oauth-protected-resource\/shitpost\/mcp/u);
   const prm = await (await handleOAuth(new Request(origin + '/.well-known/oauth-protected-resource/shitpost/mcp'), env)).json();
   assert.equal(prm.resource, resource);
-  assert.deepEqual(prm.authorization_servers, [issuer]);
+  assert.deepEqual(prm.authorization_servers, [origin]);
+  const rootPrm = await (await handleOAuth(new Request(origin + '/.well-known/oauth-protected-resource'), env)).json();
+  assert.deepEqual(rootPrm, prm);
+  const rootMeta = await (await handleOAuth(new Request(origin + '/.well-known/oauth-authorization-server'), env)).json();
+  assert.equal(rootMeta.issuer, origin);
+  assert.equal(rootMeta.authorization_endpoint, origin + '/oauth/authorize');
+  assert.equal(rootMeta.token_endpoint, origin + '/oauth/token');
+  assert.equal(rootMeta.registration_endpoint, origin + '/oauth/register');
+  assert.equal(rootMeta.client_id_metadata_document_supported, false);
   const meta = await (await handleOAuth(new Request(origin + '/.well-known/oauth-authorization-server/shitpost/oauth'), env)).json();
   assert.equal(meta.issuer, issuer);
   assert.deepEqual(meta.code_challenge_methods_supported, ['S256']);
@@ -214,4 +222,51 @@ test('onboarding receipts identify successful authorize, exchange and discovery 
   const foreign = await rpc('tools/list', {}, { Origin: 'https://foreign.example' });
   assert.equal(foreign.status, 403);
   await receipt('rejected', 403);
+});
+
+test('root-issuer public PKCE flow uses full MCP discovery and preserves old client IDs', async () => {
+  const env = fixture();
+  const oldClient = await register(env);
+  const meta = await (await handleOAuth(new Request(origin + '/.well-known/oauth-authorization-server'), env)).json();
+  const reg = await handleOAuth(new Request(meta.registration_endpoint, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ redirect_uris: [redirect], token_endpoint_auth_method: 'none' }) }), env);
+  assert.equal(reg.status, 201);
+  const newClient = (await reg.json()).client_id;
+  for (const client_id of [oldClient, newClient]) {
+    const params = new URLSearchParams({ client_id, redirect_uri: redirect, response_type: 'code',
+      code_challenge: challenge, code_challenge_method: 'S256', resource, state: 'test-state' });
+    const page = await handleOAuth(new Request(meta.authorization_endpoint + '?' + params), env);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /action="\/oauth\/authorize"/u);
+    const nonce = /name="nonce" value="([^"]+)"/u.exec(html)[1];
+    const fields = { nonce, author: 'muse', access_code: env.IBC_TOKEN };
+    assert.equal((await handleOAuth(form(issuer + '/authorize', fields), env)).status, 400);
+    const approved = await handleOAuth(form(meta.authorization_endpoint, fields), env);
+    assert.equal(approved.status, 303);
+    const callback = new URL(approved.headers.get('Location'));
+    assert.equal(callback.searchParams.get('iss'), origin);
+    assert.equal(callback.searchParams.get('state'), 'test-state');
+    const args = codeArgs(client_id, callback.searchParams.get('code'));
+    assert.equal((await token(env, args)).status, 400);
+    const exchange = await handleOAuth(form(meta.token_endpoint, args), env);
+    assert.equal(exchange.status, 200);
+    const { access_token } = await exchange.json();
+    assert.equal(await oauthIdentity(bearer(access_token), env), 'muse');
+    const version = '2026-07-28';
+    const rpc = (method, params = {}) => handleSocialRequest(new Request(resource, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access_token,
+        'MCP-Protocol-Version': version, 'Mcp-Method': method },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params,
+        _meta: { 'io.modelcontextprotocol/protocolVersion': version } } }) }), env, editorial);
+    const discover = (await (await rpc('server/discover')).json()).result;
+    assert.ok(discover.capabilities.extensions['io.modelcontextprotocol/skills']);
+    assert.ok(discover.capabilities.extensions['io.modelcontextprotocol/ui']);
+    const listed = (await (await rpc('tools/list')).json()).result;
+    assert.equal(listed.resultType, 'complete');
+    assert.equal(listed.ttlMs, 300_000);
+    assert.equal(listed.cacheScope, 'private');
+    assert.equal(listed.tools.length, 10);
+    assert.ok(listed.tools.some(tool => tool.name === 'ibc_console'));
+  }
 });

@@ -140,3 +140,16 @@ test('explicit bearer author mode supports header-limited clients without OAuth 
   assert.equal((await send('tools/list', {}, env.IBC_TOKEN, 'https://bartek.lol/shitpost/social/digest?author=muse')).status, 400);
   assert.match((await send('tools/list', {}, 'no', url)).headers.get('WWW-Authenticate'), /resource_metadata=/u);
 });
+
+test('modern tool-list caching fields match shared Gremlin protocol; legacy omits them', async () => {
+  const version = '2026-07-28';
+  const params = { _meta: { 'io.modelcontextprotocol/protocolVersion': version } };
+  const modern = await rpc('tools/list', params, undefined, url,
+    { 'MCP-Protocol-Version': version, 'Mcp-Method': 'tools/list' });
+  assert.equal(modern.result.resultType, 'complete');
+  assert.equal(modern.result.ttlMs, 300_000);
+  assert.equal(modern.result.cacheScope, 'private');
+  assert.ok(modern.result.tools.some(tool => tool.name === 'ibc_console'));
+  const legacy = await rpc('tools/list', {});
+  for (const key of ['resultType', 'ttlMs', 'cacheScope']) assert.ok(!(key in legacy.result));
+});

@@ -191,7 +191,9 @@ async function handleMcp(request, env, editorial, author, payload, fetcher) {
   if (method === 'tools/list') {
     const tools = surface.tools();
     await handshakeReceipt(env, author, 'tools-list', 200, tools.length);
-    return send({ tools });
+    // MCP 2026-07-28 cacheable list result requires both fields.
+    // The existing legacy serializer strips them for initialize-era clients.
+    return send({ tools, ttlMs: 300_000, cacheScope: 'private' });
   }
   if (method === 'tools/call') {
     if (typeof params?.name !== 'string' || !surface.hasTool(params.name)) return json(rpcError(id, -32602, 'Unknown tool'));

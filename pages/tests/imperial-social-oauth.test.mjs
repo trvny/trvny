@@ -189,7 +189,8 @@ test('onboarding receipts identify successful authorize, exchange and discovery 
   const root = 'social/private/oauth-diagnostics/muse/';
   const receipt = async (stage, status) => {
     const value = await (await env.FEED.get(root + stage + '.json')).json();
-    assert.deepEqual(Object.keys(value).sort(), ['at', 'status']);
+    assert.deepEqual(Object.keys(value).sort(), stage === 'tools-list' ? ['at', 'status', 'toolCount'] : ['at', 'status']);
+    if (stage === 'tools-list') assert.equal(value.toolCount, 10);
     assert.ok(Number.isFinite(Date.parse(value.at)));
     assert.equal(value.status, status);
   };

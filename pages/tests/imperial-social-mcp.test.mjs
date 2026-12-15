@@ -106,3 +106,37 @@ test('server icon and identity advertised in initialization and modern discovery
     { 'MCP-Protocol-Version': version, 'Mcp-Method': 'server/discover' });
   assert.deepEqual(discovered.result._meta['io.modelcontextprotocol/serverInfo'].icons, expected);
 });
+
+test('explicit bearer author mode supports header-limited clients without OAuth or privilege escalation', async () => {
+  const target = url + '?author=muse&skills=0&apps=0';
+  const request = (method, params, token = env.IBC_TOKEN, endpoint = target, header) => {
+    const r = req(method, params, token, endpoint);
+    r.headers.delete('X-IBC-Author');
+    if (header !== undefined) r.headers.set('X-IBC-Author', header);
+    return r;
+  };
+  const enabled = { ...env, IBC_OAUTH_SIGNING_KEY: 's'.repeat(48) };
+  const send = (method, params, token, endpoint, header) =>
+    handleSocialRequest(request(method, params, token, endpoint, header), enabled, editorial);
+  const invalid = await send('tools/list', {}, 'no');
+  assert.equal(invalid.status, 401);
+  assert.equal(invalid.headers.get('WWW-Authenticate'), 'Bearer');
+  const status = await send('tools/call', { name: 'editorial_status', arguments: {} });
+  assert.equal(JSON.parse((await status.json()).result.content[0].text).author, 'muse');
+  const listed = (await (await send('tools/list', {})).json()).result.tools;
+  assert.equal(listed.length, 9);
+  assert.ok(listed.some(tool => tool.name === 'read_skill'));
+  assert.ok(listed.every(tool => !tool._meta?.ui));
+  const initialized = (await (await send('initialize', { protocolVersion: '2025-11-25' })).json()).result;
+  assert.deepEqual(initialized.capabilities, { tools: {} });
+  assert.equal((await (await send('resources/list', {})).json()).error.code, -32601);
+  for (const token of [env.IBC_OWNER_TOKEN, env.IBC_DIGEST_TOKEN, 'no']) {
+    assert.equal((await send('tools/list', {}, token)).status, 401);
+  }
+  assert.equal((await send('tools/list', {}, env.IBC_TOKEN, target, 'grok')).status, 401);
+  for (const query of ['author=owner', 'author=digest', 'author=', 'author=muse&author=grok']) {
+    assert.equal((await send('tools/list', {}, env.IBC_TOKEN, url + '?' + query)).status, 400);
+  }
+  assert.equal((await send('tools/list', {}, env.IBC_TOKEN, 'https://bartek.lol/shitpost/social/digest?author=muse')).status, 400);
+  assert.match((await send('tools/list', {}, 'no', url)).headers.get('WWW-Authenticate'), /resource_metadata=/u);
+});

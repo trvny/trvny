@@ -25,7 +25,7 @@ const random = () => b64url(crypto.getRandomValues(new Uint8Array(24)));
 const json = (value, status = 200) => Response.json(value, { status, headers: {
   'Cache-Control': 'no-store', 'Pragma': 'no-cache', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff',
 } });
-const error = (code, status = 400) => json({ error: code }, status);
+const error = (code, status = 400, description) => json({ error: code, ...(description ? { error_description: description } : {}) }, status);
 const prefix = (kind, author) => 'ibc_' + kind + '_' + author;
 
 function master(env) {
@@ -155,7 +155,8 @@ async function authorization(request, env, secret) {
     const clientId = p.get('client_id'), redirect = p.get('redirect_uri'), challenge = p.get('code_challenge');
     const resource = p.get('resource') ?? RESOURCE, state = p.get('state');
     const registered = await client(clientId, secret);
-    if (!registered || !registered.redirect_uris.includes(redirect) || !validRedirect(redirect)) return error('invalid_client');
+    if (!registered) return error('invalid_client', 400, 'Unknown client ID. Register a public PKCE client first.');
+    if (!registered.redirect_uris.includes(redirect) || !validRedirect(redirect)) return error('invalid_client', 400, 'Redirect URI does not match the client registration.');
     if (p.get('response_type') !== 'code' || p.get('code_challenge_method') !== 'S256' ||
         !/^[A-Za-z0-9_-]{43}$/u.test(challenge ?? '') || !scopeValid(p.get('scope')) ||
         !validResource(resource) || (state !== null && state.length > 1024)) return error('invalid_request');
@@ -222,7 +223,7 @@ async function exchange(request, env, secret) {
   if (request.method !== 'POST') return error('invalid_request', 405);
   const p = new URLSearchParams(await body(request, 'application/x-www-form-urlencoded'));
   const clientId = p.get('client_id');
-  if (!await client(clientId, secret)) return error('invalid_client', 401);
+  if (!await client(clientId, secret)) return error('invalid_client', 401, 'Unknown client ID at token exchange.');
   if (!validResource(p.get('resource') ?? RESOURCE) || !scopeValid(p.get('scope'))) return error('invalid_target');
   const fromCode = p.get('grant_type') === 'authorization_code';
   if (!fromCode && p.get('grant_type') !== 'refresh_token') return error('unsupported_grant_type');

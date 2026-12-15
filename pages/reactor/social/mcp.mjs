@@ -33,7 +33,7 @@ const schema = {
   properties: { lane: { type: 'string', enum: LANES }, text: { type: 'string', maxLength: 4096 },
     language: { type: 'string' }, source: { type: 'string', maxLength: 1024 },
     image: { type: 'object', required: ['mimeType', 'base64', 'alt'], additionalProperties: false,
-      properties: { mimeType: { enum: ['image/png', 'image/jpeg', 'image/webp'] },
+      properties: { mimeType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
         base64: { type: 'string', maxLength: Math.ceil(MAX_IMAGE_BYTES / 3) * 4 },
         alt: { type: 'string', maxLength: 1000 } } } },
 };
@@ -44,13 +44,13 @@ function tool(name, description, inputSchema, readOnlyHint) {
 }
 const contentSchema = { oneOf: [
   { type: 'object', additionalProperties: false, required: ['kind', 'text'], properties: {
-    kind: { const: 'text' }, title: { type: 'string', maxLength: 120 }, text: { type: 'string', maxLength: 2400 } } },
+    kind: { type: 'string', const: 'text' }, title: { type: 'string', maxLength: 120 }, text: { type: 'string', maxLength: 2400 } } },
   { type: 'object', additionalProperties: false, required: ['kind', 'template', 'top_text', 'bottom_text'], properties: {
-    kind: { const: 'meme' }, title: { type: 'string', maxLength: 120 },
+    kind: { type: 'string', const: 'meme' }, title: { type: 'string', maxLength: 120 },
     template: { type: 'string', enum: MEME_TEMPLATES.map(item => item.id) },
     top_text: { type: 'string', maxLength: 220 }, bottom_text: { type: 'string', maxLength: 220 },
-    font: { enum: ['impact', 'notosans', 'kalam', 'titilliumweb'] }, color: { enum: ['white,black', 'yellow,black', 'black,white'] },
-    layout: { enum: ['default', 'top'] } } },
+    font: { type: 'string', enum: ['impact', 'notosans', 'kalam', 'titilliumweb'] }, color: { type: 'string', enum: ['white,black', 'yellow,black', 'black,white'] },
+    layout: { type: 'string', enum: ['default', 'top'] } } },
 ] };
 const hubSchema = { type: 'object', additionalProperties: false, required: ['content', 'language'], properties: {
   content: contentSchema, language: { type: 'string', enum: OUTPUT_LANGUAGES.map(item => item.code) },
@@ -183,11 +183,16 @@ async function handleMcp(request, env, editorial, author, payload, fetcher) {
     { 'MCP-Protocol-Version': version });
   const capabilities = skillsCapabilities({ ...CAPABILITIES, extensions: { ...CAPABILITIES.extensions,
     ...(appsEnabled(request.url) ? { 'io.modelcontextprotocol/ui': {} } : {}) } }, skillsExtensionEnabled(request.url));
+  if (!appsEnabled(request.url) && !skillsExtensionEnabled(request.url)) delete capabilities.resources;
   if (method === 'initialize') return send({ protocolVersion: version, capabilities, serverInfo: SERVER, instructions: INSTRUCTIONS });
   if (method === 'server/discover') return send(discoverResult({ supportedVersions: VERSIONS, capabilities, serverInfo: SERVER, instructions: INSTRUCTIONS }));
   if (method === 'ping') return send({});
   const surface = await makeSurface(env, author, editorial, request.url, fetcher);
-  if (method === 'tools/list') return send({ tools: surface.tools() });
+  if (method === 'tools/list') {
+    const tools = surface.tools();
+    await handshakeReceipt(env, author, 'tools-list', 200, tools.length);
+    return send({ tools });
+  }
   if (method === 'tools/call') {
     if (typeof params?.name !== 'string' || !surface.hasTool(params.name)) return json(rpcError(id, -32602, 'Unknown tool'));
     try { return send(await surface.callTool(params.name, params.arguments)); }
@@ -195,6 +200,7 @@ async function handleMcp(request, env, editorial, author, payload, fetcher) {
       return error instanceof InvalidToolArgumentsError ? json(rpcError(id, -32602, 'Invalid arguments')) : send(failure(error));
     }
   }
+  if (method.startsWith('resources/') && !appsEnabled(request.url) && !skillsExtensionEnabled(request.url)) return json(rpcError(id, -32601, 'Method not found'));
   const skill = surface.skills?.rpc(method, params);
   if (skill) return skill.error ? json({ jsonrpc: '2.0', id, ...skill }) : send(skill.result);
   return json(rpcError(id, -32601, 'Method not found'));
@@ -204,12 +210,15 @@ export async function handleSocialRequest(request, env, editorial, fetcher = fet
   const url = new URL(request.url);
   const digest = url.pathname === '/shitpost/social/digest';
   if (url.origin !== 'https://bartek.lol') return json({ error: 'forbidden' }, 403);
-  const author = machineIdentity(request, env) ?? (digest ? null : await oauthIdentity(request, env));
+  const selectors = url.searchParams.getAll('author');
+  const bearerOnly = selectors.length > 0;
+  if (bearerOnly && (digest || selectors.length !== 1 || !AUTHORS.includes(selectors[0]))) return json({ error: 'invalid_author' }, 400);
+  const author = machineIdentity(request, env) ?? (digest || bearerOnly ? null : await oauthIdentity(request, env));
   if (request.headers.has('origin') && request.headers.get('origin') !== url.origin) {
     if (!digest) await handshakeReceipt(env, author, 'rejected', 403);
     return json({ error: 'forbidden' }, 403);
   }
-  if (!author || (digest ? author !== 'digest' : author === 'digest')) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': digest ? 'Bearer' : oauthChallenge(env) });
+  if (!author || (digest ? author !== 'digest' : author === 'digest')) return json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': digest || bearerOnly ? 'Bearer' : oauthChallenge(env) });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' });
   if (!env.FEED) return json({ error: 'storage_unavailable' }, 503);
   if (!/^application\/json(?:\s*;|$)/iu.test(request.headers.get('Content-Type') || '')) return json({ error: 'unsupported_media_type' }, 415);
@@ -228,7 +237,8 @@ export async function handleSocialRequest(request, env, editorial, fetcher = fet
     const response = await handleMcp(request, env, editorial, author, payload, fetcher);
     const stage = payload?.method === 'initialize' ? 'initialize' :
       payload?.method === 'server/discover' ? 'discover' :
-      payload?.method === 'tools/list' ? 'tools-list' : null;
+      payload?.method === 'tools/list' && response.status !== 200 ? 'tools-list' :
+      payload?.method === 'tools/call' && payload?.params?.name === 'editorial_status' ? 'editorial-status' : null;
     if (stage) await handshakeReceipt(env, author, stage, response.status);
     return response;
   } catch (error) {

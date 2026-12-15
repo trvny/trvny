@@ -2,6 +2,15 @@
 export const EVIDENCE_REQUEST_LIMIT = 30;
 export const COMPANION_REQUEST_LIMIT = 44;
 
+export class EvidenceScanPending extends Error {}
+
+export function checkEvidenceFailures(results: PromiseSettledResult<unknown>[]): void {
+  // A sibling reaching the page allowance must not mask a transient failure.
+  for (const result of results) {
+    if (result.status === 'rejected' && !(result.reason instanceof EvidenceScanPending)) throw result.reason;
+  }
+}
+
 export class CompanionEvidenceIncomplete extends Error {
   readonly operation: string;
 
@@ -61,6 +70,11 @@ export class CompanionRequestBudget {
   allowMutations(): void {
     if (this.denied) throw new CompanionRequestLimit('evidence');
     this.phase = 'mutation';
+  }
+
+  canReadEvidencePage(): boolean {
+    // Reserve the last evidence request for a fresh PR revision check.
+    return this.count < EVIDENCE_REQUEST_LIMIT - 1;
   }
 
   snapshot() {

@@ -74,26 +74,18 @@ interface ProjectResult {
 }
 
 // ===========================================================================
-// tvpi — read the Worker's X-Source-* headers in one request (service binding)
+// tvpi — catalog answers + master playlist served by the relay (service binding)
 // ===========================================================================
 
 const TVPI_SLUGS = ["tvp1", "tvp2", "tvpinfo", "tvpsport", "tvpdokument", "tvpnauka", "tvprozrywka", "tvphistoria", "tvpmuzyka"];
-type TvpiSource = "cache" | "live" | "d1" | "kv" | "raw" | "r2" | "unknown";
 
-function parseTvpiHeaders(headers: Headers): Map<string, TvpiSource> {
-  const map = new Map<string, TvpiSource>();
-  for (const layer of ["cache", "live", "d1", "kv", "raw", "r2"] as TvpiSource[]) {
-    const raw = headers.get(`X-Source-${layer[0].toUpperCase()}${layer.slice(1)}`);
-    if (!raw || raw === "none") continue;
-    for (const slug of raw.split(",").map((s) => s.trim()).filter(Boolean)) map.set(slug, layer);
-  }
-  return map;
-}
-
-async function probeTvpi(env: Env, slug: string): Promise<boolean> {
+// The relay (Polish home laptop) is one shared dependency: a master playlist
+// with X-Source: relay means it answers; 503 means it is offline.
+async function probeTvpiMaster(env: Env, slug: string): Promise<boolean> {
   try {
     const r = await env.TVPI.fetch(`https://tvpi/${slug}.m3u8`, { method: "GET", redirect: "manual", signal: timeout(FETCH_TIMEOUT_MS) });
-    return r.status === 302 && !!r.headers.get("Location");
+    await r.body?.cancel();
+    return r.status === 200 && r.headers.get("X-Source") === "relay";
   } catch {
     return false;
   }
@@ -101,37 +93,24 @@ async function probeTvpi(env: Env, slug: string): Promise<boolean> {
 
 async function checkTvpi(env: Env, deep: boolean): Promise<ProjectResult> {
   try {
-    const [res, ci] = await Promise.all([
-      env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) }),
+    // Default: one master probe (the relay is shared); deep: every channel.
+    const slugs = deep ? TVPI_SLUGS : TVPI_SLUGS.slice(0, 1);
+    const [catalog, ci, channels] = await Promise.all([
+      env.TVPI.fetch("https://tvpi/playlist.m3u", { signal: timeout(FETCH_TIMEOUT_MS) }).then((r) => r.ok, () => false),
       badgeStatus("trvny", "tvpi", "worker-ci.yml"),
+      mapWithConcurrency(slugs, 4, async (slug) => ({ slug, relay: await probeTvpiMaster(env, slug) })),
     ]);
-    const sources = res.ok ? parseTvpiHeaders(res.headers) : new Map<string, TvpiSource>();
-    const slugs = Array.from(new Set([...TVPI_SLUGS, ...sources.keys()])).sort();
 
-    const channels = await mapWithConcurrency(slugs, 4, async (slug) => {
-      const src = sources.get(slug) ?? "unknown";
-      const live = src === "live" || src === "cache";
-      const fallback = src === "d1" || src === "kv" || src === "raw" || src === "r2";
-      const v: Verdict = live ? "ok" : fallback ? "degraded" : "down";
-      const probe = deep && v !== "down" ? await probeTvpi(env, slug) : undefined;
-      return { slug, source: src, verdict: v, probe };
-    });
+    const up = channels.filter((c) => c.relay).length;
+    const verdict: Verdict = !catalog || up === 0 ? "down" : up < channels.length || ci !== "passing" ? "degraded" : "ok";
 
-    const ok = channels.filter((c) => c.verdict === "ok").length;
-    const degraded = channels.filter((c) => c.verdict === "degraded").length;
-    const down = channels.filter((c) => c.verdict === "down").length;
-    const probeFail = channels.filter((c) => c.probe === false).length;
-    const verdict: Verdict = down ? "down" : degraded || probeFail || ci !== "passing" ? "degraded" : "ok";
-
-    const lines = channels.map(
-      (c) => `    ${c.slug.padEnd(12)} ${c.verdict}${c.source !== "unknown" ? ` (${c.source})` : ""}${c.probe === false ? " probe=FAIL" : ""}`,
-    );
+    const lines = channels.map((c) => `    ${c.slug.padEnd(12)} ${c.relay ? "ok (relay)" : "down (no relay)"}`);
     return {
       project: "tvpi",
       verdict,
-      headline: `${ok}/${channels.length} ok, ${degraded} degraded, ${down} down; CI ${ci}`,
+      headline: `catalog ${catalog ? "ok" : "down"}, relay ${up}/${channels.length} ok; CI ${ci}`,
       lines,
-      data: { channels, ci },
+      data: { catalog, channels, ci },
     };
   } catch (e) {
     return errorResult("tvpi", e);

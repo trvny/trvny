@@ -181,25 +181,20 @@
       <span class="u"><span class="ar">&gt;&nbsp;</span><span id="tvPlaylistUrl">https://tvpi.bartek.lol/playlist.m3u</span></span>
       <button class="keybtn red" data-copy="https://tvpi.bartek.lol/playlist.m3u">KOPIUJ M3U</button>
     </div>
-    <div class="feedbox alt" style="margin-top:8px">
-      <span class="tag">ZAPAS</span>
-      <span class="u"><span class="ar">&gt;&nbsp;</span>https://raw.githubusercontent.com/trvny/tvpi/main/streams/playlist.m3u</span>
-      <button class="keybtn grn" data-copy="https://raw.githubusercontent.com/trvny/tvpi/main/streams/playlist.m3u">KOPIUJ M3U</button>
-    </div>
-    <p class="players" style="margin-top:9px">ZAPAS — statyczny mirror GitHub odświeżany co 15&nbsp;min na osobnym hoście.</p>
+    <p class="players" style="margin-top:9px">Strumienie idą przez relay na polskim łączu domowym, więc kanały grają tylko przy włączonym komputerze opiekuna. Własny relay: <a href="https://github.com/trvny/tvpi/releases/tag/tvpi-latest">paczka do pobrania</a>.</p>
   </div>
   <div class="sec g">
     <div class="sech"><span class="blk">INFO</span> JAK TO DZIAŁA</div>
     <div class="how">
       <p><span class="n">1.</span><span class="t">Odtwarzacz otwiera kanał przez stały adres <b>M3U lub M3U8</b>.</span></p>
-      <p><span class="n">2.</span><span class="t">Worker pobiera <b>świeży podpisany adres HLS</b> i krótko go buforuje.</span></p>
-      <p><span class="n">3.</span><span class="t">Cache → live → D1 → GitHub → R2 zapewniają kolejne warstwy awaryjne.</span></p>
+      <p><span class="n">2.</span><span class="t">Worker przekazuje playlistę główną do <b>relaya na polskim łączu domowym</b>, który pobiera strumień z TVP.</span></p>
+      <p><span class="n">3.</span><span class="t">Warianty i segmenty płyną prosto z relaya, bez Workera. Gdy relay jest wyłączony, kanały nie grają (503).</span></p>
     </div>
     <p class="players">ODTWARZACZE — <b>VLC</b> · <b>MPC-HC</b> · <b>Kodi</b> (PVR IPTV Simple) · <b>TiviMate</b> · <b>Televizo</b> · <b>GSE</b></p>
   </div>
   <div class="fastext">
     <button class="ft red" data-copy="https://tvpi.bartek.lol/playlist.m3u">KOPIUJ M3U<small>pełna playlista</small></button>
-    <a class="ft green" href="https://raw.githubusercontent.com/trvny/tvpi/main/streams/playlist.m3u">ZAPAS<small>mirror GitHub</small></a>
+    <a class="ft green" href="https://github.com/trvny/tvpi/releases/tag/tvpi-latest">RELAY<small>własny, do pobrania</small></a>
     <a class="ft yellow" href="#rows">KANAŁY<small>wybierz jeden</small></a>
     <a class="ft cyan" href="/">← HUB<small>powrót</small></a>
   </div>
@@ -275,7 +270,7 @@ async function refreshTv() {
     rows.innerHTML = channels.map(tvRow).join("");
     counter.textContent = String(channels.length);
   } catch {
-    if (rows.isConnected) rows.textContent = "Katalog chwilowo niedostępny. Użyj zapasowej playlisty M3U poniżej.";
+    if (rows.isConnected) rows.textContent = "Katalog chwilowo niedostępny. Użyj playlisty M3U poniżej.";
   }
 }
 void refreshTv();

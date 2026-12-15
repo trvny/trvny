@@ -39,7 +39,7 @@
 |---|---|---|
 | 📡 **Feedseek** | [repo](https://github.com/trvny/feedseek) · [site](https://rss.bartek.lol/) · [reader](https://rss.bartek.lol/reader/) | Enhanced RSS/Atom, JSON Feed and Model Feed publishing, including enrichment of native feeds. |
 | 🐤 **Kanarek** | [repo](https://github.com/travnie/kanarek) | Android RSS/Atom reader with widgets and radio/IPTV playback. |
-| 📺 **TVPI** | [repo](https://github.com/trvny/tvpi) · [site](https://bartek.lol/tv/) · [playlist](https://tvpi.bartek.lol/playlist.m3u) | Stable IPTV entry points for TVP channels, a Worker, and residential push for refreshing HLS tokens. |
+| 📺 **TVPI** | [repo](https://github.com/trvny/tvpi) · [site](https://bartek.lol/tv/) · [playlist](https://tvpi.bartek.lol/playlist.m3u) | Stable IPTV entry points for TVP channels, a Worker, and a home-connection relay that serves the HLS streams. |
 | 🚗 **Autka** | [repo](https://github.com/travnie/Autka) | Android aggregator of car listings from Poland, the EU, and US imports, including import cost calculations. |
 | 🤖 **Aistee** | [repo](https://github.com/travnie/aistee) | Kotlin Multiplatform AI workspace combining account-backed WebViews, native/API chats and shared tooling. |
 | 🔊 **WAM Bridge** | [repo](https://github.com/travnie/wambridge) | Audio bridge for Samsung Wireless Audio Multiroom speakers and native foobar2000 output for Shape M5. |

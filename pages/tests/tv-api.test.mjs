@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tvCatalog, tvStatus, tvRoute, buildHubPlaylist } from "../worker/tv-api.js";
+import { tvCatalog, tvRoute, buildHubPlaylist } from "../worker/tv-api.js";
 import { onRequest } from "../functions/_middleware.js";
 import worker from "../worker/index.js";
 
@@ -15,10 +15,6 @@ const service = { fetch: async request => {
   assert.equal(request.redirect, "manual");
   const url = request.url;
   if (url.endsWith("/api/channels")) return Response.json(catalog);
-  if (url.endsWith("/api/status")) return Response.json({
-    generatedAt: "2026-11-24T00:00:00Z",
-    channels: [{ slug: "tvp1", manifest: "fresh", updatedAt: null }],
-  });
   throw new Error("bad upstream URL");
 } };
 function context(pathname, method = "GET") {
@@ -64,15 +60,6 @@ test("Hub playlist uses canonical TVPI links and no short-lived tokens", async (
   assert.equal(buildHubPlaylist([]), "#EXTM3U\n");
 });
 
-test("Status reports cached manifest freshness, never stream playable", async () => {
-  const res = await onRequest(context("/tv/api/status"));
-  assert.equal(res.status, 200);
-  const status = await res.json();
-  assert.equal(status.channels[0].manifest, "fresh");
-  assert.match(status.meaning, /not verified/);
-  assert.equal((await tvStatus(context("/tv/api/status"))).channels.length, 1);
-});
-
 test("TV adapter rejects arbitrary catalog values and fails closed", async () => {
   const bad = { fetch: async () => Response.json({
     channels: [{ ...item, slug: "../push/tvp1" }],
@@ -103,7 +90,7 @@ test("public TVPI fallback refuses redirects", async () => {
 });
 
 test("Pages delegates TV APIs to the private Worker and retains old-version fallback", async () => {
-  for (const path of ["/tv/api/channels", "/tv/api/status", "/tv/playlist.m3u", "/tv/tvp1.m3u8", "/tv/missing.m3u"]) {
+  for (const path of ["/tv/api/channels", "/tv/playlist.m3u", "/tv/tvp1.m3u8", "/tv/missing.m3u"]) {
     for (const method of ["GET", "HEAD"]) {
       const ctx = context(path, method);
       const local = await onRequest(ctx);

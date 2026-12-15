@@ -49,15 +49,14 @@ The radio server owns audio and extended metadata; the hub provides a normalized
 - Canonical stable M3U playlist: https://tvpi.bartek.lol/playlist.m3u
 - Canonical per-channel HLS: https://tvpi.bartek.lol/tvp1.m3u8
 - TV channel JSON: https://tvpi.bartek.lol/api/channels
-- Manifest freshness JSON: https://tvpi.bartek.lol/api/status
 - TVPI source catalog: https://github.com/trvny/tvpi/tree/main/worker/src
 - Browser WebMCP: `get_travny_tv_channels`, `get_travny_tv_stream`.
 
 Channel entries and stable playlists come from the TVPI Worker catalog. The
 hub validates the public catalog and advertises `tvpi.bartek.lol` directly; it
 does not relay HLS video bytes or cache upstream tokenized URLs.
-The status API reports recent R2 pushed-manifest freshness, not playable stream
-availability. Geo-blocked upstream refresh still requires a suitable Polish IP.
+Streams are fetched by a relay on a Polish home connection (TVP geo-blocks other
+IPs). When it is offline the channels return 503.
 
 ### Lab
 
@@ -168,7 +167,7 @@ Project: https://github.com/trvny/tvpi
 
 - TV player: Open the TVP channels from the TRAVNY hub. https://bartek.lol/tv/
 - Stable playlist: A saveable M3U with Worker endpoints for each channel. https://tvpi.bartek.lol/playlist.m3u
-- Residential refresh: A Polish home connection can refresh upstream manifests. Continuous availability is not guaranteed. https://github.com/trvny/tvpi
+- Residential relay: A Polish home connection serves the TVP streams. Continuous availability is not guaranteed. https://github.com/trvny/tvpi
 
 ### twojstar workshop
 

@@ -9,7 +9,7 @@ Morning sweep: call `status` with no arguments. Service-specific request: pass `
 
 Scope: `project` = `tvpi`, `feeds` (Feedseek), `weather`, `autka`, `kanarek`. Use detail=true for relevant failures; `deep: true` only for requested TVPI redirect probes.
 
-- TVPI: live/cache ok; mirror fallback degraded, not necessarily code bug. Route trvny/tvpi; residential pusher can be offline.
+- TVPI: ok = catalog answers and a master playlist comes from the relay (`X-Source: relay`). Relay down (503) = Polish home laptop offline, not a code bug. Route trvny/tvpi. Default probes one channel; `deep: true` probes all.
 - Feedseek: trvny/feedseek pipeline, published catalog/index freshness, proxy health. No GitHub main feeds/ inventory. Quiet source != broken generator.
 - Kanarek: travnie/Kanarek Worker + Android/Worker CI. Device widget not probed.
 - Weather: travnie/twojstar/weather-feed Worker, current/forecast/warning coverage.

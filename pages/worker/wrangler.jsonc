@@ -6,6 +6,7 @@
   "preview_urls": false,
   "vars": {
     "BLUESKY_HANDLE": "bartek.lol",
+    "BLUESKY_PDS": "https://pds-e09a0bfc.us-east.host.bsky.network",
     "IBC_AUTH_DIAGNOSTICS": "true",
     "IBC_HUB_PUBLISH_ENABLED": "true",
     "IBC_HUB_EDIT_ENABLED": "true",

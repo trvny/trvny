@@ -105,8 +105,8 @@
         { name: "ARD manifest", url: base + "/.well-known/ard.json" },
         { name: "TVPI catalog", url: "https://tvpi.bartek.lol/api/channels" },
         { name: "TVPI playlist", url: "https://tvpi.bartek.lol/playlist.m3u" },
-        { name: "TRAVNY Radio guide", url: base + "/radio/index.md" },
-        { name: "TRAVNY Radio now playing", url: base + "/api/radio-station?station=travny" },
+        { name: "Radio Bartek guide", url: base + "/radio/index.md" },
+        { name: "Radio Bartek now playing", url: base + "/api/radio-station?station=travny" },
         { name: "Publications", url: base + "/teksty/feed.xml" },
         { name: "CoCzyDziennik publishing guide", url: base + "/przeglad/llms.txt" },
         { name: "Project atlas", url: base + "/teksty/githubowa-kraina/atlas.json" },
@@ -119,8 +119,8 @@
 
   const radioNow = {
     name: "get_travny_radio_now",
-    title: "Get TRAVNY Radio now playing",
-    description: "Read live track metadata and listening links from the fixed TRAVNY Radio hub API.",
+    title: "Get Radio Bartek now playing",
+    description: "Read live track metadata and listening links from the fixed Radio Bartek hub API.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     async execute(input = {}) {
@@ -143,7 +143,7 @@
         const cover = str(current.cover);
         return {
           ok: true,
-          station: "TRAVNY Radio",
+          station: "Radio Bartek",
           now: {
             title: str(current.title),
             artist: str(current.artist),

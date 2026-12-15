@@ -11,6 +11,7 @@
     const artist = root.querySelector('[data-artist]');
     const album = root.querySelector('[data-album]');
     const radioOpen = root.querySelector('[data-radio-open]');
+    const radioArt = root.querySelector('[data-radio-art]');
     const picker = root.querySelector('[data-station-picker]');
     const stationNav = root.querySelector('[data-station-nav]');
     const previous = root.querySelector('[data-previous]');
@@ -29,7 +30,7 @@
         !(status instanceof HTMLElement) || !(cover instanceof HTMLImageElement) ||
         !(logo instanceof HTMLImageElement) || !(kicker instanceof HTMLElement) ||
         !(title instanceof HTMLElement) || !(artist instanceof HTMLElement) || !(album instanceof HTMLElement) ||
-        !(radioOpen instanceof HTMLElement) ||
+        !(radioOpen instanceof HTMLElement) || !(radioArt instanceof HTMLElement) ||
         !(picker instanceof HTMLElement) || !(station instanceof HTMLSelectElement) ||
         !(stationNav instanceof HTMLElement) || !(previous instanceof HTMLButtonElement) ||
         !(next instanceof HTMLButtonElement) || !(position instanceof HTMLElement) ||
@@ -175,6 +176,13 @@
       artist.textContent = ['paradise','travny'].includes(station.value) ? 'Loading track details…' : 'Live radio';
       album.textContent = '';
       radioOpen.hidden = station.value !== 'travny';
+      if (radioOpen.hidden) {
+        radioArt.removeAttribute('href');
+        radioArt.removeAttribute('aria-label');
+      } else {
+        radioArt.setAttribute('href', radioOpen.getAttribute('href'));
+        radioArt.setAttribute('aria-label', 'Open Radio Bartek player in a new tab');
+      }
       cover.hidden = true;
       cover.removeAttribute('src');
       showRecent();
@@ -206,8 +214,12 @@
       touchStart = undefined;
       if (!touch || !start) return;
       const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
-      if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.2) moveStation(dx < 0 ? 1 : -1);
-    }, { passive:true });
+      if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        // Suppress a synthetic link click after a horizontal swipe.
+        if (event.cancelable) event.preventDefault();
+        moveStation(dx < 0 ? 1 : -1);
+      }
+    }, { passive:false });
     swipeArea.addEventListener('touchcancel', () => { touchStart = undefined; }, { passive:true });
     audio.addEventListener('play', () => {
       awaitingPlayback = false;

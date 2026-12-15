@@ -2,6 +2,11 @@
   .panel.radio { border-top-color: var(--pink); }
   .radio-head, .radio-station, .radio-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .radio-head h2 { margin:0; }
+  .radio-head h2 a { color:inherit; text-decoration:none; }
+  .radio-head h2 a:hover { text-decoration:underline; }
+  .radio-head h2 a:focus-visible,.radio-art[href]:focus-visible { outline:3px solid var(--yellow); outline-offset:3px; }
+  .radio-art[href] { cursor:pointer; }
+  .radio-art img { -webkit-user-drag:none; user-select:none; }
   .radio-live, .radio-kicker, .radio-station, .radio-footer, .radio-volume { font-family:'Silkscreen',monospace; font-size:10px; letter-spacing:.04em; }
   .radio-live { color:var(--pink); white-space:nowrap; }
   .radio-live span { display:inline-block; width:7px; height:7px; background:currentColor; border-radius:50%; margin-right:5px; }

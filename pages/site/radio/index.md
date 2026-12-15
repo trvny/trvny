@@ -1,11 +1,11 @@
-# TRAVNY Radio
+# Radio Bartek
 
-> Live, experimental Internet-only music station from the TRAVNY hub. Continuous shuffled MP3 stream with track metadata and album artwork.
+> Live MP3 · original source bitrate (CBR/VBR) · shuffled AutoDJ · track metadata and artwork.
 
-Canonical information page: https://bartek.lol/radio/
+Canonical player and information page: https://bartek.lol/radio/
 Main hub player: https://bartek.lol/#radio
 
-Playback continues across hub pages with the radio dock, including GitHubowa Kraina.
+The station page and hub share the same inline player; playback continues across hub pages with the radio dock, including GitHubowa Kraina.
 The history lists tracks received for the selected station during this tab session.
 Start playback manually. Reloads and visits to another host open a new player.
 Standalone player: https://radio.bartek.lol/
@@ -16,7 +16,7 @@ Direct stream: https://radio.bartek.lol/radio.mp3
 - Format: MP3 (audio/mpeg), original source bitrate (CBR or VBR; varies by track).
 - Playout: always-on shuffled library using Ezstream MP3 passthrough and Icecast distribution. No live transcoding or loudness processing.
 - Service: Internet-only. No terrestrial broadcast frequency.
-- The hub defaults to TRAVNY Radio; Radio Paradise, Trójka, Czwórka and BBC Radio 1 remain available in the station picker.
+- The hub defaults to Radio Bartek; Radio Paradise, Trójka, Czwórka and BBC Radio 1 remain available in the station picker.
 - Playback requires a user gesture in browsers that prevent autoplay.
 
 ## Now-playing APIs

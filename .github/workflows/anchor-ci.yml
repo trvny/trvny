@@ -32,7 +32,8 @@ on: # yamllint disable-line rule:truthy
         type: boolean
         default: false
   schedule:
-    - cron: "17 4 * * 2,5"
+    # Allow two days for GitHub scheduling delays before Friday.
+    - cron: "17 4 * * 3"
 
 permissions:
   contents: read

@@ -10,10 +10,11 @@ Read-only smoke: `node mcp/anchor/smoke.ts`. Verifies access to existing CodeRab
 
 ## Rabbit Collector
 
-`collect-rabbit.ts`: Tue/Fri at 04:17 UTC, main pushes affecting Anchor, or manual
-dispatch. Scans paginated public PR comments in `trvny/*` and `travnie/*`;
-GitHub Actions token, no PAT. Two-day overlap from archive update; original
-footer text, URL and normalized-text dedupe. Existing anthology only. Bot needs
+`collect-rabbit.ts`: Wednesdays at 04:17 UTC (two days before Friday), main
+pushes affecting Anchor, or manual CI dispatch. Scans paginated public PR comments
+in `trvny/*` and `travnie/*`; GitHub Actions token, no PAT. Scan starts two days
+before the anthology's last update, so delayed or missed runs extend the lookback.
+Original footer text, URL and normalized-text dedupe. Existing anthology only. Bot needs
 Editor access. Exact old-content replacement; fail closed on malformed archive,
 scan failure or concurrent edit. Verify stored bytes; no mutation on zero
 additions. No LLM. Archive cap: 2 MB; split/migrate deliberately before limit.

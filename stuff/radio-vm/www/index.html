@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0e19">
+  <meta name="description" content="Listen to Radio Bartek live: continuous shuffled MP3 music at original source bitrate, with track titles and album artwork.">
+  <title>Radio Bartek | Live MP3 Stream &amp; Now Playing</title>
+  <link rel="canonical" href="https://bartek.lol/radio/">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TRAVNY">
+  <meta property="og:title" content="Radio Bartek | Live Internet Radio">
+  <meta property="og:description" content="Continuous shuffled MP3 music, original source bitrate, live track metadata and artwork.">
+  <meta property="og:url" content="https://bartek.lol/radio/">
+  <meta property="og:image" content="https://travny-radio.taild44c6c.ts.net/og-radio-bartek.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Radio Bartek logo">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Radio Bartek | Live Internet Radio">
+  <meta name="twitter:description" content="Continuous shuffled MP3 music with live track metadata and artwork.">
+  <meta name="twitter:image" content="https://travny-radio.taild44c6c.ts.net/og-radio-bartek.png">
+  <link rel="alternate" type="text/markdown" href="https://bartek.lol/radio/index.md" title="Radio Bartek documentation">
+  <link rel="describedby" href="https://bartek.lol/radio/index.md">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Radio LLM discovery">
+  <link rel="alternate" type="text/plain" href="https://bartek.lol/llms-full.txt" title="TRAVNY full LLM guide">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
+  <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48">
+  <link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css?v=20261215">
+  <script src="/app.js?v=20261215" defer></script>
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Radio Bartek home">
+        <img src="/logo-primary.webp" alt="" width="937" height="495">
+      </a>
+      <div class="topbar-actions">
+        <div class="on-air"><span class="live-dot"></span><span>ON AIR</span></div>
+        <a class="about-link" href="https://bartek.lol/radio/">about</a>
+      </div>
+    </header>
+
+    <section class="player" aria-label="Live radio player">
+      <div class="art-column">
+        <div class="art-backdrop" aria-hidden="true">
+          <img id="art-backdrop" alt="" hidden>
+        </div>
+        <div class="art-frame">
+          <img id="artwork" alt="Current album artwork" hidden>
+          <div class="art-placeholder" id="art-placeholder">
+            <img src="/logo.png?v=20261215" alt="Radio Bartek station logo" width="512" height="512">
+          </div>
+        </div>
+        <div class="art-bottom">
+          <span class="audio-quality"><span class="quality-dot"></span> LIVE AUDIO <span class="separator">/</span> ORIGINAL MP3 / SOURCE BITRATE</span>
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+
+      <div class="info-column">
+        <div class="now-label"><span class="eyebrow-line"></span> CURRENTLY TRANSMITTING</div>
+        <h1 id="track-title">Tuning in...</h1>
+        <p class="artist" id="track-artist">Reading the live playlist</p>
+        <p class="album" id="track-album"></p>
+
+        <div class="time-panel">
+          <div class="time-header">
+            <span>TRACK POSITION <span class="approx">· approximate</span></span>
+            <span id="time-label">--:-- / --:--</span>
+          </div>
+          <div class="progress-rail"><div id="progress-fill" class="progress-fill"></div></div>
+        </div>
+
+        <div class="transport">
+          <button class="play-button" id="play-button" type="button" aria-label="Play live radio">
+            <span id="play-icon" aria-hidden="true">▶</span>
+          </button>
+          <div class="transport-label">
+            <strong id="play-label">Listen live</strong>
+            <span id="stream-status">Tap to join the broadcast</span>
+          </div>
+          <div class="volume">
+            <label for="volume" aria-label="Volume">VOL</label>
+            <input id="volume" type="range" min="0" max="100" value="85" aria-label="Volume">
+          </div>
+        </div>
+
+        <div class="rule"></div>
+        <div class="queue-header">
+          <h2>UP NEXT</h2>
+        </div>
+        <ol class="queue" id="queue">
+          <li><span class="queue-count">01</span><span class="queue-entry"><strong>Loading queue</strong><small>Shuffle mode</small></span></li>
+        </ol>
+      </div>
+    </section>
+
+    <audio id="stream" preload="none"></audio>
+  </main>
+</body>
+</html>

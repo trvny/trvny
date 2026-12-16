@@ -1,0 +1,11 @@
+[Unit]
+Description=Mirror Google Drive MP3s every ten minutes
+
+[Timer]
+OnActiveSec=2min
+OnUnitInactiveSec=10min
+AccuracySec=30s
+Unit=travny-radio-sync.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=TRAVNY Radio web status publisher
+After=travny-radio.service
+Wants=travny-radio.service
+
+[Service]
+Type=simple
+User=radio
+Group=radio
+ExecStart=/usr/bin/python3 /usr/local/bin/travny-radio-web-status.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/travny-radio/api /var/www/travny-radio/artwork
+ReadOnlyPaths=/srv/radio
+MemoryMax=90M
+
+[Install]
+WantedBy=multi-user.target

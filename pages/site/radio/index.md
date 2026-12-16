@@ -46,17 +46,19 @@ Browser-native agents can call `get_travny_radio_now` on TRAVNY hub pages that s
 
 ## VM operations
 
-Verified on 2026-12-10. GCP project `travny`, Compute Engine instance `travny-radio`, zone `us-central1-a`, machine type `e2-micro`. Debian 13 (trixie). Direct SSH timed out; IAP SSH worked. VM-side code/configuration is not deployed by the hub Worker.
+Verified on 2026-12-16. GCP project `travny`, Compute Engine instance `radio-bartek` (boot disk and Tailscale
+name are still `travny-radio`), zone `us-central1-a`, machine type `e2-micro`. Debian 13 (trixie). Direct SSH timed out; IAP SSH worked. VM-side code/configuration is not deployed by the hub Worker; a copy without secrets is in
+[`stuff/radio-vm`](https://github.com/trvny/trvny/tree/main/stuff/radio-vm).
 
 ### Connect
 
 From an authenticated Google Cloud CLI:
 
 ```sh
-gcloud compute ssh travny-radio --project=travny --zone=us-central1-a --tunnel-through-iap
+gcloud compute ssh radio-bartek --project=travny --zone=us-central1-a --tunnel-through-iap
 ```
 
-Or Compute Engine > VM instances > travny-radio > SSH (authorized account). Do not open public SSH/firewall access just to bypass IAP.
+Or Compute Engine > VM instances > radio-bartek > SSH (authorized account). Do not open public SSH/firewall access just to bypass IAP.
 
 ### Service and path map
 

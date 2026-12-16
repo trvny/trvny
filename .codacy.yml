@@ -1,0 +1,4 @@
+---
+# stuff/radio-vm is a verbatim copy of files running on the radio VM; fix them there first.
+exclude_paths:
+  - "stuff/radio-vm/**"

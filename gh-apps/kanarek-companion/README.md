@@ -113,9 +113,9 @@ model overrides keep their own API parameter behavior. No sampling overrides.
 
 The quip provider order is configured in `wrangler.jsonc`
 (`KANAREK_PROVIDER_ORDER`). The `free-router` slot delegates to the private free
-router and runs only when `KANAREK_FREE_ROUTER_ENABLED` is not `false`; the
-deployed config currently disables it, so quips go straight to the direct
-Gemini/OpenAI/xAI/Anthropic slots and the router's `quip` task policy is unused.
+router and runs only when `KANAREK_FREE_ROUTER_ENABLED` is not `false`. The
+deployed config uses that slot only: the direct Gemini/OpenAI/xAI/Anthropic
+slots are disabled and this Worker needs no provider key for quips.
 Free-provider details and secrets live in
 [`../kanarek-review/README.md`](../kanarek-review/README.md).
 

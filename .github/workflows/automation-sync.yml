@@ -53,10 +53,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           KANAREK_REVIEW_ROUTER_TOKEN: ${{ secrets.KANAREK_REVIEW_ROUTER_TOKEN }}
           GPTOMEK_WAKE_TOKEN: ${{ secrets.GPTOMEK_WAKE_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -96,18 +92,8 @@ jobs:
               "KANAREK_REVIEW_ROUTER_TOKEN": os.environ["KANAREK_REVIEW_ROUTER_TOKEN"],
               "GPTOMEK_WAKE_TOKEN": os.environ["GPTOMEK_WAKE_TOKEN"],
           }
-          direct_optional = {
-              key: os.environ[key]
-              for key in (
-                  "GEMINI_API_KEY",
-                  "OPENAI_API_KEY",
-                  "ANTHROPIC_API_KEY",
-                  "XAI_API_KEY",
-              )
-              if os.environ.get(key)
-          }
           pathlib.Path(sys.argv[1]).write_text(
-              json.dumps({**required, **direct_optional}),
+              json.dumps(required),
               encoding="utf-8",
           )
           PY
@@ -116,7 +102,8 @@ jobs:
           secret_names=$(npx --no-install wrangler secret list \
             --name automation --format json | jq -r '.[].name')
           for retired_secret in \
-            AIHUBMIX_API_KEY OPENROUTER_API_KEY ORCAROUTER_API_KEY GROQ_API_KEY OLLAMA_API_KEY AI_GATEWAY_API_KEY HUGGINGFACE_API_KEY DEEPSEEK_API_KEY
+            AIHUBMIX_API_KEY OPENROUTER_API_KEY ORCAROUTER_API_KEY GROQ_API_KEY OLLAMA_API_KEY AI_GATEWAY_API_KEY HUGGINGFACE_API_KEY DEEPSEEK_API_KEY \
+            GEMINI_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY MISTRAL_API_KEY
           do
             if grep -Fxq "$retired_secret" <<<"$secret_names"; then
               npx --no-install wrangler secret delete "$retired_secret" \
@@ -242,28 +229,21 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AIHUBMIX_API_KEY: ${{ secrets.AIHUBMIX_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
           ORCAROUTER_API_KEY: ${{ secrets.ORCAROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-          HUGGINGFACE_API_KEY: ${{ secrets.HUGGINGFACE_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
           : "${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN must be configured}"
           : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID must be configured}"
-          : "${AIHUBMIX_API_KEY:?AIHUBMIX_API_KEY must be configured}"
           : "${OPENROUTER_API_KEY:?OPENROUTER_API_KEY must be configured}"
           : "${ORCAROUTER_API_KEY:?ORCAROUTER_API_KEY must be configured}"
           : "${GROQ_API_KEY:?GROQ_API_KEY must be configured}"
-          : "${OLLAMA_API_KEY:?OLLAMA_API_KEY must be configured}"
           : "${AI_GATEWAY_API_KEY:?AI_GATEWAY_API_KEY must be configured}"
-          : "${HUGGINGFACE_API_KEY:?HUGGINGFACE_API_KEY must be configured}"
 
           secrets_file=$(mktemp)
           trap 'rm -f "$secrets_file"' EXIT
@@ -273,12 +253,11 @@ jobs:
           import pathlib
           import sys
 
-          names = ("AIHUBMIX_API_KEY", "OPENROUTER_API_KEY", "ORCAROUTER_API_KEY", "GROQ_API_KEY", "OLLAMA_API_KEY", "AI_GATEWAY_API_KEY", "HUGGINGFACE_API_KEY")
+          # AIHUBMIX_API_KEY is set on the Worker directly; uploading the older GitHub copy would overwrite it.
+          names = ("OPENROUTER_API_KEY", "ORCAROUTER_API_KEY", "GROQ_API_KEY", "AI_GATEWAY_API_KEY")
           secrets = {name: os.environ[name] for name in names}
           if os.environ.get("DEEPSEEK_API_KEY"):
               secrets["DEEPSEEK_API_KEY"] = os.environ["DEEPSEEK_API_KEY"]
-          if os.environ.get("GEMINI_API_KEY"):
-              secrets["GEMINI_API_KEY"] = os.environ["GEMINI_API_KEY"]
           if os.environ.get("QWEN_API_KEY"):
               secrets["QWEN_API_KEY"] = os.environ["QWEN_API_KEY"]
           pathlib.Path(sys.argv[1]).write_text(
@@ -291,18 +270,26 @@ jobs:
           npx --no-install wrangler secret bulk "$secrets_file" \
             --name kanarek-review
 
+          secret_names=$(npx --no-install wrangler secret list \
+            --name kanarek-review --format json | jq -r '.[].name')
+          for retired_secret in \
+            GEMINI_API_KEY MISTRAL_API_KEY OLLAMA_API_KEY XAI_API_KEY HUGGINGFACE_API_KEY
+          do
+            if grep -Fxq "$retired_secret" <<<"$secret_names"; then
+              npx --no-install wrangler secret delete "$retired_secret" \
+                --name kanarek-review
+            fi
+          done
+
           secrets_json=$(npx --no-install wrangler secret list \
             --name kanarek-review --format json)
           jq -e '
             ([.[].name] | sort) as $names |
-            ["AIHUBMIX_API_KEY", "OPENROUTER_API_KEY", "ORCAROUTER_API_KEY", "GROQ_API_KEY", "OLLAMA_API_KEY", "AI_GATEWAY_API_KEY", "HUGGINGFACE_API_KEY"] |
+            ["AIHUBMIX_API_KEY", "OPENROUTER_API_KEY", "ORCAROUTER_API_KEY", "GROQ_API_KEY", "AI_GATEWAY_API_KEY"] |
             all(. as $required | $names | index($required))
           ' <<<"$secrets_json" >/dev/null
           if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
             jq -e '([.[].name] | index("DEEPSEEK_API_KEY")) != null' <<<"$secrets_json" >/dev/null
-          fi
-          if [ -n "${GEMINI_API_KEY:-}" ]; then
-            jq -e '([.[].name] | index("GEMINI_API_KEY")) != null' <<<"$secrets_json" >/dev/null
           fi
           if [ -n "${QWEN_API_KEY:-}" ]; then
             jq -e '([.[].name] | index("QWEN_API_KEY")) != null' <<<"$secrets_json" >/dev/null

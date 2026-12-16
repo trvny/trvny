@@ -123,7 +123,7 @@ Service Binding.
 The shared runtime can also use this router for quip generation through its
 `free-router` slot. Its place in `KANAREK_PROVIDER_ORDER` and whether it runs
 (`KANAREK_FREE_ROUTER_ENABLED`) are companion settings; the deployed config
-currently disables it. When it runs, review and quips share only provider
+sends all quips through it. Review and quips share only provider
 routing/cooldowns. Their prompts, validation, persistence, and retry semantics
 remain separate.
 
@@ -330,6 +330,9 @@ Both are kept out of `kanarek-review-free`, so lightweight callers cannot spend
 the user's DeepSeek balance. HTTP 402 balance exhaustion enters the normal quota
 cooldown/fallback path.
 
+The deployed paid queue is DeepSeek alone. Mistral, Gemini and Grok stay
+supported in code but are not configured.
+
 Mistral is a paid reserve; the paid queue order comes only from
 `KANAREK_REVIEW_PAID_PROVIDER_ORDER` in `wrangler.jsonc` (the work contract skips
 Grok, and `gemini-flex` drops out on the Standard tier). It uses the official
@@ -442,7 +445,10 @@ calls may use Workers AI.
 
 ## Secrets
 
-Provider credentials belong here:
+Provider credentials belong here. Deployed set: AIHubMix, OpenRouter,
+OrcaRouter, Groq, Vercel AI Gateway and DeepSeek. The other names are supported
+by the code but not configured. `automation-sync` does not upload
+`AIHUBMIX_API_KEY`; set it on the Worker directly.
 
 - `AIHUBMIX_API_KEY`
 - `OPENROUTER_API_KEY`
@@ -457,9 +463,8 @@ Provider credentials belong here:
 - `GEMINI_API_KEY` (free Standard if billing is disabled; paid Flex only when explicitly configured)
 
 The shared runtime keeps only `KANAREK_REVIEW_ROUTER_TOKEN` for its private
-proxy contract. The Gemini key is centralized in this private router as well as
-being available to the companion's direct quip route; OpenAI/Anthropic/xAI
-credentials remain quip-only.
+proxy contract. Its direct quip slots are disabled, so it gets no provider
+credentials from `automation-sync`.
 
 Repository copies of provider secrets, when present, exist only for the manual
 credential-sync workflow. Target repositories do not need provider credentials.

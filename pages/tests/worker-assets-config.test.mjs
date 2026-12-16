@@ -13,6 +13,7 @@ test('hub Worker preserves Pages route precedence', () => {
   assert.ok(config.compatibility_date >= base.compatibility_date);
   assert.ok(config.compatibility_date >= '2026-11-18');
   assert.ok(config.compatibility_flags.includes('nodejs_compat'));
+  assert.ok(config.compatibility_flags.includes('fetch_redirect_error'));
   assert.equal(config.workers_dev, true);
   assert.equal(config.preview_urls, false);
   assert.equal(config.observability.enabled, true);

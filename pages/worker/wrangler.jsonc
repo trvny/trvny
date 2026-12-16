@@ -2,6 +2,7 @@
   "name": "bartek",
   "main": "site.js",
   "compatibility_date": "2026-11-16",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "preview_urls": false,
   "vars": {

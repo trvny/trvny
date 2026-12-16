@@ -22,9 +22,9 @@ test('MCP authenticates shared editorial credential, rejects digest token and pr
   assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_DIGEST_TOKEN), env, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_OWNER_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
   const agent = await rpc('tools/list', {});
-  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'read_skill', 'ibc_console']);
+  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'digest_list', 'digest_get', 'digest_preview', 'read_skill', 'ibc_console']);
   const owner = await rpc('tools/list', {}, env.IBC_OWNER_TOKEN);
-  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'read_skill', 'ibc_console']);
+  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'digest_list', 'digest_get', 'digest_preview', 'read_skill', 'ibc_console']);
 });
 
 test('native skills discovery and legacy fallback share exact SKILL.md', async () => {
@@ -115,7 +115,7 @@ test('modern tool-list caching fields match shared Gremlin protocol; legacy omit
   assert.equal(modern.result.resultType, 'complete');
   assert.equal(modern.result.ttlMs, 300_000);
   assert.equal(modern.result.cacheScope, 'private');
-  assert.equal(modern.result.tools.length, 10);
+  assert.equal(modern.result.tools.length, 13);
   assert.ok(modern.result.tools.some(tool => tool.name === 'ibc_console'));
   const legacy = await rpc('tools/list', {});
   for (const key of ['resultType', 'ttlMs', 'cacheScope']) assert.ok(!(key in legacy.result));

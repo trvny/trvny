@@ -1,0 +1,5 @@
+---
+# stuff/radio-vm is a verbatim copy of files running on the radio VM; fix them there first.
+exclude_paths:
+  - "pages/token-worldcup/_extensions/**" # vendored; a config file replaces the UI ignore list
+  - "stuff/radio-vm/**"

@@ -1,0 +1,10 @@
+# Radio Bartek
+
+> Standalone live MP3 player. Canonical station information and agent documentation maintained on TRAVNY Hub.
+
+- [About the station](https://bartek.lol/radio/)
+- [Station documentation](https://bartek.lol/radio/index.md)
+- [Hub LLM guide](https://bartek.lol/llms.txt)
+- [Full LLM guide](https://bartek.lol/llms-full.txt)
+- [Public now-playing API](https://bartek.lol/api/radio-station?station=travny)
+- [Live MP3 stream](https://radio.bartek.lol/radio.mp3)

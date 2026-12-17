@@ -7,7 +7,7 @@ function post(n, publishedAt = new Date(Date.UTC(2026, 0, n)).toISOString()) {
   const id = `gh-${1000 + n}-1`;
   return {
     id, published_at: publishedAt, generated_at: publishedAt,
-    url: `https://shitpost.trfny.com/posts/${id}`,
+    url: `https://shitpost-reactor.travny.workers.dev/posts/${id}`,
     provider: 'test', model: 'test',
     schema_version: 2, content: { kind: 'text', text: `Post number ${n}` },
   };

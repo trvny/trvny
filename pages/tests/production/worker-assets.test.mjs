@@ -53,7 +53,7 @@ test('compiled router retains Atom, Markdown, legacy redirects and missing paths
   const atom = await request('/teksty/feed.xml');
   assert.equal(atom.status, 200);
   assert.match(atom.headers.get('content-type'), /application\/atom\+xml/);
-  assert.match(await atom.text(), /<id>https:\/\/trfny\.com\/teksty\/<\/id>/);
+  assert.match(await atom.text(), /<id>https:\/\/bartek\.lol\/teksty\/<\/id>/);
   const markdown = await request('/', { headers: { accept: 'text/markdown' } });
   assert.equal(markdown.status, 200);
   assert.match(markdown.headers.get('content-type'), /text\/markdown/);

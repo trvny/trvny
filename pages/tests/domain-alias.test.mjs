@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { onRequest } from "../functions/_middleware.js";
 
 test("custom domain aliases redirect to the durable hub", async () => {
-  for (const origin of ["https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com", "http://trfny.com", "https://www.bartek.lol"]) {
+  for (const origin of ["https://travny.pages.dev", "http://travny.pages.dev", "https://www.bartek.lol"]) {
     for (const [path, target] of [
       ["/", "https://bartek.lol/"],
       ["/index.html", "https://bartek.lol/index.html"],
@@ -38,14 +38,7 @@ test("canonical hub and preview sitemaps stay outside alias routing", async () =
   }
 });
 
-test("only the original trfny.com short links route to Feedseek", async () => {
-  for (const host of ["trfny.com", "www.trfny.com"]) {
-    const result = await onRequest({
-      request: new Request(`https://${host}/f/example.xml?q=a%26b`),
-      next: () => { throw new Error("alias must redirect"); },
-    });
-    assert.equal(result.headers.get("location"), "https://trvny.github.io/feedseek/example.xml?q=a%26b");
-  }
+test("retired Feedseek short links stay missing on the hub", async () => {
   for (const path of ["/feeds", "/feeds/reader/", "/f/example.xml"]) {
     const original = new Response("Not found", { status: 404 });
     const result = await onRequest({

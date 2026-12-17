@@ -8,7 +8,7 @@ const post = {
   id: 'gh-123-1',
   generated_at: '2026-10-01T18:00:00.000Z',
   published_at: '2026-10-01T18:01:00.000Z',
-  url: 'https://shitpost.trfny.com/posts/gh-123-1',
+  url: 'https://shitpost-reactor.travny.workers.dev/posts/gh-123-1',
   provider: 'openrouter',
   model: 'free-model',
   skill: { source: 'https://example.test/skill.zip', sha256: 'abc' },

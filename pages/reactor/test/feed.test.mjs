@@ -7,7 +7,7 @@ const textPost = {
   id: 'gh-123-1',
   generated_at: '2026-10-01T18:00:00.000Z',
   published_at: '2026-10-01T18:01:00.000Z',
-  url: 'https://shitpost.trfny.com/posts/gh-123-1',
+  url: 'https://shitpost-reactor.travny.workers.dev/posts/gh-123-1',
   provider: 'openrouter',
   model: 'free-model',
   skill: { source: 'https://example.test/skill.zip', sha256: 'abc' },
@@ -19,7 +19,7 @@ const textPost = {
 const memePost = {
   ...textPost,
   id: 'gh-124-1',
-  url: 'https://shitpost.trfny.com/posts/gh-124-1',
+  url: 'https://shitpost-reactor.travny.workers.dev/posts/gh-124-1',
   content: {
     kind: 'meme',
     template: 'bihw',
@@ -32,7 +32,7 @@ test('RSS exposes stable permalink and escaped text content', () => {
   const rss = renderRss([textPost]);
   assert.match(rss, /<rss version="2\.0"/);
   assert.match(rss, /rel="self" type="application\/rss\+xml"/);
-  assert.match(rss, /<guid isPermaLink="false">https:\/\/shitpost\.trfny\.com\/posts\/gh-123-1<\/guid>/);
+  assert.match(rss, /<guid isPermaLink="false">https:\/\/shitpost-reactor\.travny\.workers\.dev\/posts\/gh-123-1<\/guid>/);
   assert.match(rss, /deploy &lt;przeszedł&gt; &amp; aplikacja nie/);
   assert.match(rss, /<category>text<\/category>/);
   assert.doesNotMatch(rss, /<language>pl-PL<\/language>/);
@@ -42,7 +42,7 @@ test('Atom exposes self link and stable entry id', () => {
   const atom = renderAtom([textPost]);
   assert.match(atom, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/);
   assert.match(atom, /rel="self" type="application\/atom\+xml"/);
-  assert.match(atom, /<id>https:\/\/shitpost\.trfny\.com\/posts\/gh-123-1<\/id>/);
+  assert.match(atom, /<id>https:\/\/shitpost-reactor\.travny\.workers\.dev\/posts\/gh-123-1<\/id>/);
   assert.doesNotMatch(atom, /xml:lang="pl"/);
 });
 
@@ -141,7 +141,7 @@ test('OIDC claims are pinned to this repo, workflow and main branch', () => {
   const now = 1_800_000_000;
   const claims = validateOidcClaims({
     iss: 'https://token.actions.githubusercontent.com',
-    aud: 'https://shitpost.trfny.com',
+    aud: 'https://bartek.lol',
     repository: 'trvny/trvny',
     ref: 'refs/heads/main',
     workflow_ref: 'trvny/trvny/.github/workflows/shitpost-reactor.yml@refs/heads/main',
@@ -160,7 +160,7 @@ test('OIDC validation rejects a different repository', () => {
   const now = 1_800_000_000;
   assert.throws(() => validateOidcClaims({
     iss: 'https://token.actions.githubusercontent.com',
-    aud: 'https://shitpost.trfny.com',
+    aud: 'https://bartek.lol',
     repository: 'evil/fork',
     ref: 'refs/heads/main',
     workflow_ref: 'trvny/trvny/.github/workflows/shitpost-reactor.yml@refs/heads/main',

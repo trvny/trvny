@@ -18,7 +18,7 @@ test('Hub serves Reactor directly from its existing R2 binding', async () => {
     const { FEED } = await worker.getEnv();
     const id = 'gh-123-1';
     const published_at = '2026-01-01T00:00:00.000Z';
-    const post = { id, published_at, generated_at: published_at, url: 'https://shitpost.trfny.com/posts/' + id, provider: 'test', model: 'test', schema_version: 2, content: { kind: 'text', text: 'Reactor smoke fixture <script>alert(1)</script>' } };
+    const post = { id, published_at, generated_at: published_at, url: 'https://shitpost-reactor.travny.workers.dev/posts/' + id, provider: 'test', model: 'test', schema_version: 2, content: { kind: 'text', text: 'Reactor smoke fixture <script>alert(1)</script>' } };
     await FEED.put('posts/' + id + '.json', JSON.stringify(post));
     await FEED.put('index.json', JSON.stringify([{ id, published_at }]), { customMetadata: { archive_index_version: '2' } });
     const root = 'https://bartek.lol/shitpost';

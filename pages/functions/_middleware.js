@@ -14,8 +14,7 @@ import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, r
 
 // Edge rules also cover static paths that bypass Functions.
 const CANONICAL_HOST = new URL(ORIGIN).hostname;
-const REDIRECT_HOSTS = new Set(["tvpi.pages.dev", "travny.pages.dev", "trfny.com", "www.trfny.com", "www.bartek.lol"]);
-const FEED_ALIAS_HOSTS = new Set(["trfny.com", "www.trfny.com"]);
+const REDIRECT_HOSTS = new Set(["tvpi.pages.dev", "travny.pages.dev", "www.bartek.lol"]);
 const PREVIEW_SUFFIX = ".travny.pages.dev";
 const AGENT_DISCOVERY = new Map([
   ["/.well-known/api-catalog", 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"'],
@@ -171,14 +170,6 @@ export async function onRequest(context) {
 
   const sitemap = await crossSiteSitemap(context, url);
   if (sitemap) return sitemap;
-
-  // Mirror the zone rule when a request reaches Functions directly.
-  if (FEED_ALIAS_HOSTS.has(url.hostname) && url.pathname.startsWith("/f/")) {
-    const destination = new URL("https://trvny.github.io");
-    destination.pathname = "/feedseek/" + url.pathname.split("/").slice(2).join("/");
-    destination.search = url.search;
-    return Response.redirect(destination.href, 301);
-  }
 
   if (REDIRECT_HOSTS.has(url.hostname)) {
     url.protocol = "https:";

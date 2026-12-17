@@ -12,11 +12,11 @@ import {
   SHITPOST_TEXT_HARD_MAX_CHARS,
 } from './limits.mjs';
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
-import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, LEGACY_ORIGIN, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE, POST_ID_PATTERN, POST_ID } from './urls.mjs';
+import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE, POST_ID_PATTERN, POST_ID } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
 import { authorBadge, postAuthor, BADGE_ORIGIN } from './social/authors.mjs';
 
-const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN, LEGACY_ORIGIN].map(origin => new URL(origin).hostname));
+const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN].map(origin => new URL(origin).hostname));
 const RELOCATED_PATHS = new Set(['/', '/archive', '/sitemap.xml', '/llms.txt', '/llms-full.txt']);
 const HUB_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://bartek.lol; img-src 'self' https://api.memegen.link " + BADGE_ORIGIN + "; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const POST_PATH = new RegExp('^/posts/(' + POST_ID_PATTERN + ')$', 'u');
@@ -522,7 +522,7 @@ export function renderAtom(posts: PublishedPost[], siteUrl = SITE_URL) {
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${escapeXml(FEED_TITLE)}</title>
   <subtitle>${escapeXml(FEED_DESCRIPTION)}</subtitle>
-  <id>${escapeXml(`${LEGACY_ORIGIN}/`)}</id>
+  <id>${escapeXml(`${READER_URL}/`)}</id>
   <link href="${escapeXml(`${READER_URL}/`)}" rel="alternate" type="text/html" />
   <link href="${escapeXml(`${siteUrl}/atom.xml`)}" rel="self" type="application/atom+xml" />
   <updated>${escapeXml(latest)}</updated>
@@ -1093,12 +1093,6 @@ export function createWorker(renderPage: ReactorRenderer['page']) {
       }
       if (REACTOR_HOSTS.has(url.hostname) && (RELOCATED_PATHS.has(url.pathname) || POST_PATH.test(url.pathname))) {
         return Response.redirect(READER_URL + url.pathname + url.search, 301);
-      }
-      if (url.hostname === new URL(LEGACY_ORIGIN).hostname) {
-        const destination = new URL(SITE_URL);
-        destination.pathname = url.pathname;
-        destination.search = url.search;
-        return Response.redirect(destination.href, 301);
       }
       const result = await handleGet(url, env, ctx, view => renderPage(request, view, env, ctx));
       if (request.method === 'HEAD') return new Response(null, { status: result.status, headers: result.headers });

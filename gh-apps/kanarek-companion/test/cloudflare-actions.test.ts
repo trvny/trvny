@@ -185,8 +185,8 @@ test('Cloudflare overview strips Pages secret values', async () => {
     if (url.pathname.endsWith('/pages/projects')) {
       return cf([{
         id: 'pages-1',
-        name: 'trfny',
-        subdomain: 'trfny.pages.dev',
+        name: 'hub',
+        subdomain: 'hub.pages.dev',
         production_branch: 'main',
         source: { type: 'github', config: { owner: 'trvny', repo_name: 'trvny' } },
         deployment_configs: {
@@ -199,7 +199,7 @@ test('Cloudflare overview strips Pages secret values', async () => {
       }]);
     }
     if (url.pathname === '/client/v4/zones') {
-      return cf([{ id: 'b'.repeat(32), name: 'trfny.com', status: 'active' }]);
+      return cf([{ id: 'b'.repeat(32), name: 'example.com', status: 'active' }]);
     }
     return Response.json({ success: false, errors: [{ code: 9999 }] }, { status: 500 });
   });
@@ -213,7 +213,7 @@ test('Cloudflare overview strips Pages secret values', async () => {
   const text = await response.text();
   assert.doesNotMatch(text, /do-not-leak-this|TOP_SECRET|deployment_configs/);
   assert.match(text, /kanarek-companion/);
-  assert.match(text, /trfny\.pages\.dev/);
+  assert.match(text, /hub\.pages\.dev/);
 });
 
 test('stale DNS snapshot blocks a write', async () => {
@@ -224,14 +224,14 @@ test('stale DNS snapshot blocks a write', async () => {
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.pathname === '/client/v4/zones') {
-      return cf([{ id: zoneId, name: 'trfny.com', status: 'active' }]);
+      return cf([{ id: zoneId, name: 'example.com', status: 'active' }]);
     }
     if (url.pathname === `/client/v4/zones/${zoneId}/dns_records/${recordId}`) {
       if (request.method === 'PATCH') patchCalls += 1;
       return cf({
         id: recordId,
         type: 'CNAME',
-        name: 'api.trfny.com',
+        name: 'api.example.com',
         content: 'old.example.com',
         ttl: 1,
         proxied: true,
@@ -245,7 +245,7 @@ test('stale DNS snapshot blocks a write', async () => {
       Authorization: 'Bearer test',
       'Content-Type': 'application/json',
     },    body: JSON.stringify({
-      zone: 'trfny.com',
+      zone: 'example.com',
       recordId,
       expectedSnapshot: `cloudflare-dns:sha256:${'0'.repeat(64)}`,
       desired: { content: 'new.example.com' },
@@ -421,23 +421,23 @@ test('Pages rollback replays an identical retry without a second mutation', asyn
   const upstream: typeof fetch = githubPolicyFetch((input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    if (url.pathname.endsWith('/pages/projects/trfny')) {
+    if (url.pathname.endsWith('/pages/projects/hub')) {
       return cf({
         id: 'project-1',
-        name: 'trfny',
+        name: 'hub',
         canonical_deployment: {
           id: currentId,
           environment: 'production',
         },
       });
     }
-    if (url.pathname.includes('/pages/projects/trfny/deployments/') && url.pathname.endsWith('/rollback')) {
+    if (url.pathname.includes('/pages/projects/hub/deployments/') && url.pathname.endsWith('/rollback')) {
       rollbackWrites += 1;
       const rolledId = url.pathname.split('/').at(-2) ?? '';
       currentId = rolledId;
       return cf({ id: rolledId, environment: 'production' });
     }
-    if (url.pathname.includes('/pages/projects/trfny/deployments/')) {
+    if (url.pathname.includes('/pages/projects/hub/deployments/')) {
       const deploymentId = url.pathname.split('/').at(-1) ?? '';
       return cf({ id: deploymentId, environment: 'production' });
     }
@@ -452,7 +452,7 @@ test('Pages rollback replays an identical retry without a second mutation', asyn
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        project: 'trfny',
+        project: 'hub',
         expectedProductionDeploymentId: expectedId,
         targetDeploymentId,
       }),
@@ -574,7 +574,7 @@ test('route updates serialize the snapshot check with the write', async () => {
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.pathname === '/client/v4/zones') {
-      return cf([{ id: zoneId, name: 'trfny.com', status: 'active' }]);
+      return cf([{ id: zoneId, name: 'example.com', status: 'active' }]);
     }
     if (url.pathname === `/client/v4/zones/${zoneId}/dns_records`) return cf([]);
     if (url.pathname === `/client/v4/zones/${zoneId}/workers/routes`) return cf([route]);
@@ -593,7 +593,7 @@ test('route updates serialize the snapshot check with the write', async () => {
   const inspect = await handleCloudflareAction(new Request('https://example.workers.dev/gpt-actions/cloudflare/zones/inspect', {
     method: 'POST',
     headers: { Authorization: 'Bearer test', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zone: 'trfny.com' }),
+    body: JSON.stringify({ zone: 'example.com' }),
   }), runtime, actionFetch);
   assert.ok(inspect);
   const inspected = await inspect.json() as { routes?: { data?: Array<{ snapshot?: string }> } };
@@ -602,7 +602,7 @@ test('route updates serialize the snapshot check with the write', async () => {
   const requestFor = (pattern: string, script: string) => new Request('https://example.workers.dev/gpt-actions/cloudflare/routes/update', {
     method: 'POST',
     headers: { Authorization: 'Bearer test', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ zone: 'trfny.com', routeId, expectedSnapshot, pattern, script }),
+    body: JSON.stringify({ zone: 'example.com', routeId, expectedSnapshot, pattern, script }),
   });
   const firstPromise = handleCloudflareAction(requestFor('a.example/*', 'worker-a'), runtime, createActionFetch(upstream));
   await putStarted;
@@ -624,12 +624,12 @@ test('zone inspection paginates DNS records before returning snapshots', async (
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.pathname === `/client/v4/zones/${zoneId}`) {
-      return cf({ id: zoneId, name: 'trfny.com', account: { id: ACCOUNT_ID } });
+      return cf({ id: zoneId, name: 'example.com', account: { id: ACCOUNT_ID } });
     }
     if (url.pathname === `/client/v4/zones/${zoneId}/dns_records`) {
       const page = Number(url.searchParams.get('page'));
       dnsPages.push(page);
-      const record = { id: `dns-${page}`, type: 'A', name: `p${page}.trfny.com`, content: `192.0.2.${page}` };
+      const record = { id: `dns-${page}`, type: 'A', name: `p${page}.example.com`, content: `192.0.2.${page}` };
       return Response.json({
         success: true,
         errors: [],

@@ -49,7 +49,7 @@ test("atlas variants negotiate Markdown without rewriting pre-rendered HTML", as
     assert.equal(await html.text(), "<html>shell</html>");
     assert.equal(html.headers.get("vary"), "Accept");
   }
-  const redirect = await onRequest({ request: new Request("https://trfny.com/tv/", { headers: { accept: "text/markdown" } }) });
+  const redirect = await onRequest({ request: new Request("https://www.bartek.lol/tv/", { headers: { accept: "text/markdown" } }) });
   assert.equal(redirect.status, 301);
   assert.equal(redirect.headers.get("vary"), "Accept");
 });

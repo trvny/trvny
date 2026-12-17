@@ -5,7 +5,7 @@ function webMcpScript(basePath, enableProposals) {
 (() => {
   const context = document.modelContext;
   if (!context?.registerTool) return;
-  const key = Symbol.for("trfny.reactor.webmcp");
+  const key = Symbol.for("travny.reactor.webmcp");
   globalThis[key]?.abort();
   const lifecycle = new AbortController();
   globalThis[key] = lifecycle;

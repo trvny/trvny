@@ -4,7 +4,7 @@
 
 - `gh-apps/` - GitHub Apps, Kanarek Companion/Review, GPTomek, GPT Actions, Gremlin, Claudiusz. Code shared between Workers lives in `gh-apps/core/` (see its README); never import another app's `src/`. Before touching GPTomek transport, read `gh-apps/gptomek/docs/REFERENCE.md` (the canonical manual); `gh-apps/gptomek/README.md` is the practical operator guide. Preserve command IDs, replay guards, checkpoints, result envelopes and failover semantics.
 - `pages/` - TRAVNY hub (bartek.lol). Worker `bartek`, root `pages`, output `site/`, shared router in `functions/`; native Workers Builds. Existing `travny-pages.yml`: validation and IndexNow after Worker build; no Pages deployment control.
-  `bartek.lol`: canonical Worker custom domain; `bartek.travny.workers.dev`: free serving endpoint. `travny.pages.dev`: retired. `www.bartek.lol`: 301 to the hub, path/query kept. `trfny.com`: retired; do not attach DNS or Worker routes.
+  `bartek.lol`: canonical Worker custom domain; `bartek.travny.workers.dev`: free serving endpoint. `travny.pages.dev`: retired. `www.bartek.lol`: 301 to the hub, path/query kept. All free hosts serve directly as fallback; canonical tags point to `bartek.lol`.
   Submit `bartek.lol/sitemap.xml` for the domain property.
   Legacy sitemap paths redirect to canonical XML; mirror zone redirect rules.
   `tvpi.pages.dev` is a redirect-only project in trvny/tvpi.

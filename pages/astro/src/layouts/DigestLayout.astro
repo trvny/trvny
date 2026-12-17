@@ -5,6 +5,7 @@ import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.j
 import { markdownPath } from '../../../functions/_shared/markdown.js';
 import { MAGAZINE_HEAD } from '../lib/digest-magazine.mjs';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
+import { digestArticleJson } from '../lib/digest-article.mjs';
 const { title, description, published, noindex, magazine } = Astro.props;
 const article = Boolean(published);
 const canonical = new URL(Astro.url.pathname, 'https://bartek.lol');
@@ -14,16 +15,7 @@ const crumbs = [
   ...(article ? [{ name: title, item: canonical.toString() }] : []),
 ];
 const breadcrumbs = breadcrumbJson(crumbs);
-const articleJson = article && JSON.stringify({
-  '@context': 'https://schema.org',
-  '@type': 'Article',
-  headline: title,
-  description,
-  url: canonical.href,
-  datePublished: published,
-  inLanguage: 'pl',
-  isPartOf: { '@id': 'https://bartek.lol/#website' },
-}).replaceAll('<', '\\u003c');
+const articleJson = article && digestArticleJson({ headline: title, description, url: canonical.href, datePublished: published });
 ---
 <!doctype html>
 <html lang="pl">
@@ -38,6 +30,7 @@ const articleJson = article && JSON.stringify({
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content="https://bartek.lol/assets/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <title>{title} · TRAVNY</title>
   <script type="application/ld+json" set:html={breadcrumbs} />

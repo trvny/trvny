@@ -5,6 +5,7 @@ import '../styles/lab.css';
 import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.js';
 import { markdownPath } from '../../../functions/_shared/markdown.js';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
+import homeSchema from '../lib/home-schema.json';
 const { title = 'Laboratory', description = 'Experiments from the TRAVNY workshop.', noindex = false } = Astro.props.frontmatter ?? Astro.props;
 const canonicalPath = Astro.url.pathname.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
 const canonicalUrl = new URL(canonicalPath, 'https://bartek.lol').toString();
@@ -16,6 +17,16 @@ const crumbs = [
   ...(!isLabHome ? [{ name: title, item: canonicalUrl }] : []),
 ];
 const breadcrumbs = breadcrumbJson(crumbs);
+const aboutJson = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: title,
+  description,
+  url: canonicalUrl,
+  inLanguage: 'en',
+  isPartOf: { '@id': 'https://bartek.lol/#website' },
+  mainEntity: homeSchema['@graph'].find(node => node['@type'] === 'Person'),
+}).replaceAll('<', '\\u003c');
 ---
 <!doctype html>
 <html lang="en">
@@ -31,8 +42,10 @@ const breadcrumbs = breadcrumbJson(crumbs);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content="https://bartek.lol/assets/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>{isAbout ? title : title + " · TRAVNY Lab"}</title>
     <script type="application/ld+json" set:html={breadcrumbs} />
+    {isAbout && <script type="application/ld+json" set:html={aboutJson} />}
     <RadioRouter />
     <Fragment set:html={pageShellHead(Astro.url.pathname)} />
     {markdownPath(Astro.url.pathname) && <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />}

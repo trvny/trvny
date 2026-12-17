@@ -52,8 +52,8 @@
           "aihubmix",
           "orcarouter",
           "openrouter",
-          "groq",
-          "vercel"
+          "vercel",
+          "groq"
         ],
         "judge": [
           "orcarouter",
@@ -114,7 +114,6 @@
             "ernie-5.5-flash-preview-free"
           ],
           "general": [
-            "coding-glm-5.3-free",
             "flint-v1.1-free",
             "coding-glm-5.4-free",
             "coding-kimi-k3-free",
@@ -213,6 +212,7 @@
         },
         "vercel": {
           "quip": [
+            "mistral/mistral-5-nano",
             "inception/mercury-3",
             "tencent/hy4-flash"
           ],
@@ -226,10 +226,16 @@
           "judge": [
             "recursive/flint-v1.1",
             "meta/muse-ember",
+            "mistral/mistral-5-nano",
             "tencent/hy4-flash"
+            "nvidia/nemotron-3.5-lightning-free",
+            "alibaba/qwen3-coder-30b-a3b"
           ],
           "shitpost": [
+            "nvidia/nemotron-3.5-lightning-free",
             "xiaomi/mimo-v2.6-flash",
+            "recursive/flint-v1.1",
+            "alibaba/qwen3.8-omni-flash",
             "minimax/minimax-m3.1-flash"
           ],
           "general": [
@@ -239,13 +245,16 @@
             "xiaomi/mimo-v2.6-flash",
             "meta/muse-ember",
             "minimax/minimax-m3.1-flash",
+            "nvidia/nemotron-3.5-lightning-free",
             "nvidia/nemotron-3.5-super-vl",
             "paperinstruments/ultramarine-1-flash",
             "thinkingmachines/inkling-2-small",
             "meituan/longcat-2.5",
+            "mistral/mistral-5-nano",
             "inclusionai/ling-3.1-flash-1019",
             "inclusionai/ling-3.1-flash",
             "tencent/hy3",
+            "recursive/flint-v1.1",
             "alibaba/qwen3.8-omni-flash",
             "alibaba/qwen3-coder-30b-a3b"
           ]

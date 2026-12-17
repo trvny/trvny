@@ -226,7 +226,7 @@
             "recursive/flint-v1.1",
             "meta/muse-ember",
             "mistral/mistral-5-nano",
-            "tencent/hy4-flash"
+            "tencent/hy4-flash",
             "nvidia/nemotron-3.5-lightning-free",
             "alibaba/qwen3-coder-30b-a3b"
           ],

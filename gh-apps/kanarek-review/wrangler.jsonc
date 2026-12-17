@@ -114,6 +114,9 @@
             "ernie-5.5-flash-preview-free"
           ],
           "general": [
+            "particle-1-free",
+            "agents-a1-free",
+            "intern-s2-free",
             "flint-v1.1-free",
             "coding-glm-5.4-free",
             "coding-kimi-k3-free",
@@ -121,9 +124,6 @@
             "coding-minimax-m3-free",
             "north-mini-code-free",
             "ernie-5.5-flash-preview-free",
-            "particle-1-free",
-            "flint-v1.0-free",
-            "agents-a1-free",
             "dots-3-note-preview-free",
             "lfm-2.5-2.6b-free",
             "nemotron-3-ultra-550b-a55b-free",
@@ -134,7 +134,6 @@
             "gemma-4-31b-it-free",
             "gemma-4-26b-a4b-it-free",
             "nemotron-3-nano-omni-30b-a3b-reasoning-free",
-            "intern-s2-free",
             "kimi-for-coding-free"
           ]
         },

@@ -8,6 +8,7 @@ import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
 import { forwardHubRequest } from "./_shared/hub-backend.js";
 import { breadcrumbJson } from "../astro/src/lib/breadcrumbs.mjs";
+import { digestArticleJson } from "../astro/src/lib/digest-article.mjs";
 import { MAGAZINE_HEAD } from "../astro/src/lib/digest-magazine.mjs";
 import { renderDigestMagazine } from "../astro/src/lib/digest-render.mjs";
 import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.js";
@@ -290,15 +291,7 @@ ${renderDigestMagazine(issue.magazine, "sections")}
 ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja tekstowa</a></p>` : ""}
 <p><a href="/przeglad/">Wszystkie wydania</a></p>
 </article>`;
-      const ld = JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "Article",
-        headline: issue.title,
-        description: issue.description,
-        url: canonical,
-        datePublished: issue.date,
-        inLanguage: "pl",
-      }).replaceAll("<", "\\u003c");
+      const ld = digestArticleJson({ headline: issue.title, description: issue.description, url: canonical, datePublished: issue.date });
       const crumbs = breadcrumbJson([
         { name: "TRAVNY", item: ORIGIN + "/" },
         { name: "CoCzyDziennik", item: ORIGIN + "/przeglad/" },

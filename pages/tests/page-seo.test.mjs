@@ -185,7 +185,7 @@ test("hub catalog matches visible shortcuts and creator identity", async () => {
   const bylineMarkup = /<!--[\s\S]*?-->|<span id="creator" lang="en">([^<]+)<a href="([^"]+)" rel="author">GitHub<\/a>\s*<\/span>/g;
   const [, byline, profile] = [...footer.matchAll(bylineMarkup)].find(match => match[1]);
   assert.equal(creator.name, "Bartek");
-  assert.equal(creator.url, site.url + "#creator");
+  assert.equal(creator.url, site.url + "about/");
   assert.deepEqual(creator.alternateName, ["TRAVNY", "trvny", "travny"]);
   assert.deepEqual(site.alternateName, ["trvny", "travny"]);
   assert.deepEqual(creator.sameAs, ["https://github.com/trvny"]);

@@ -27,6 +27,7 @@ test('Astro pages publish breadcrumb trails matching their canonical paths', asy
       const article = metadata.find((entity) => entity['@type'] === 'Article');
       assert.equal(article.url, crumbs.at(-1).item);
       assert.equal(article.headline, crumbs.at(-1).name);
+      assert.ok(article.author.name && article.publisher.name && article.image, `${path}: incomplete Article`);
       assert.equal(article.datePublished, html.match(/<time datetime="([^"]+)"/)[1]);
     }
     const nav = html.match(/<nav class="crumb"[^>]*>(.*?)<\/nav>/)?.[1];

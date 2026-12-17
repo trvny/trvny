@@ -52,7 +52,8 @@ function metadata(rows, english) {
     image: "https://bartek.lol/assets/og.png",
   };
   const openGraph = Object.entries(share).map(([name, value]) =>
-    `<meta property="og:${name}" content="${escape(value)}">`).join("");
+    `<meta property="og:${name}" content="${escape(value)}">`).join("")
+    + '<meta name="twitter:card" content="summary_large_image">';
   return openGraph + '<script type="application/ld+json">' + json({
     "@context": "https://schema.org", "@graph": [
       { "@type": "Article", "@id": url + "#article", headline, description, url,

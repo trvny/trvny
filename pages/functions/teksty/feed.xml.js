@@ -24,7 +24,7 @@ function renderEntry(post) {
   const path = publicationPath(post);
   const href = `https://bartek.lol${path}`;
   // Stable Atom IDs, not navigation URLs. Preserve across host migrations.
-  const id = post.digest === true ? `https://travny.pages.dev${path}` : `https://trfny.com/teksty/${encodeURIComponent(post.slug)}/`;
+  const id = post.digest === true ? `https://travny.pages.dev${path}` : `https://bartek.lol/teksty/${encodeURIComponent(post.slug)}/`;
   const categories = (post.tags || [])
     .map((tag) => `    <category term="${escapeXml(tag)}"/>`)
     .join("\n");
@@ -52,7 +52,7 @@ function renderShitpostEntry(post) {
     <link rel="alternate" href="${escapeXml(post.url)}"/>
 ${publishedLine}    <updated>${escapeXml(post.updated)}</updated>
     <author><name>TRAVNY</name></author>
-    <source><id>https://shitpost.trfny.com/</id><title>Reactor</title></source>
+    <source><id>https://bartek.lol/shitpost/</id><title>Reactor</title></source>
 ${categories}
     <summary type="text">${escapeXml(post.caption)}</summary>
   </entry>`;
@@ -76,7 +76,7 @@ async function feedResponse(context, headOnly = false) {
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>TRAVNY · Teksty i Reactor</title>
   <subtitle>Essays, experiments, daily editions and Reactor entries.</subtitle>
-  <id>https://trfny.com/teksty/</id>
+  <id>https://bartek.lol/teksty/</id>
   <link rel="alternate" href="https://bartek.lol/teksty/"/>
   <link rel="self" type="application/atom+xml" href="https://bartek.lol/teksty/feed.xml"/>
   <updated>${escapeXml(latestUpdated(entries))}</updated>

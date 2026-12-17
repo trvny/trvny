@@ -50,7 +50,6 @@ Keep dynamic HTML, discovery, feeds, redirects and APIs in middleware. Avoid bro
 extension globs: dynamic SVG badges and JSON routes share those extensions.
 `bartek.lol` and `bartek.travny.workers.dev` serve the hub directly. Cloudflare
 redirects `www.bartek.lol` to the canonical hub; preserve path and query.
-`trfny.com` is retired; no public DNS or Worker bindings.
 Feedseek lives at `rss.bartek.lol`.
 Retired cross-site sitemap paths redirect to canonical hub or Feedseek XML.
 

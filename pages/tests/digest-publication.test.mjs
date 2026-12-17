@@ -118,7 +118,7 @@ test('home and Teksty link latest digest title and archive separately; Atom keep
     assert.match(xml, /<id>https:\/\/travny\.pages\.dev\/przeglad\/2026-11-02\/<\/id>/);
     assert.match(xml, /<link rel="alternate" href="https:\/\/bartek\.lol\/przeglad\/2026-11-02\/"\/>/);
     assert.ok(xml.indexOf('News &amp; &lt;more&gt;') < xml.indexOf('Older text'));
-    assert.match(xml, /<id>https:\/\/trfny\.com\/teksty\/old\/<\/id>/);
+    assert.match(xml, /<id>https:\/\/bartek\.lol\/teksty\/old\/<\/id>/);
     assert.match(xml, /<entry xml:lang="pl">\s*<title>News &amp; &lt;more&gt;<\/title>\s*<id>https:\/\/travny\.pages\.dev\/przeglad\/2026-11-02\/<\/id>\s*<link rel="alternate" href="https:\/\/bartek\.lol\/przeglad\/2026-11-02\/"\/>\s*<updated>2026-11-03T09:00:00.000Z<\/updated>/);
     assert.doesNotMatch(xml, /Broken slug/);
   } finally {
@@ -161,7 +161,7 @@ test('home shows only the latest digest and latest Shitpost even when articles d
     tags: [],
   }));
   const reactor = Array.from({ length: 7 }, (_, index) => ({
-    id: `https://shitpost.trfny.com/posts/gh-1-${index + 1}`,
+    id: `https://shitpost-reactor.travny.workers.dev/posts/gh-1-${index + 1}`,
     url: `https://shitpost-reactor.travny.workers.dev/posts/gh-1-${index + 1}`,
     summary: `Shit ${index + 1} <meme>`,
     language: 'zh-Hans-CN',

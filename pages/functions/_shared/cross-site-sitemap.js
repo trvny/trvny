@@ -2,7 +2,7 @@
 import { ORIGIN } from "./page-seo.js";
 
 const FREE_ORIGIN = "https://bartek.travny.workers.dev";
-const HUB_ORIGINS = new Set([ORIGIN, FREE_ORIGIN, "https://travny.pages.dev", "https://trfny.com", "https://www.trfny.com"]);
+const HUB_ORIGINS = new Set([ORIGIN, FREE_ORIGIN, "https://travny.pages.dev"]);
 const REACTOR_MAP = "/sitemaps/shitpost.xml";
 const SERVICE_MAPS = new Map([
   ["/sitemaps/feedseek.xml", "https://rss.bartek.lol/sitemap.xml"],

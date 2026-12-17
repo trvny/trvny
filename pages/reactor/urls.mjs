@@ -5,9 +5,8 @@ export const WORKER_ORIGIN = 'https://shitpost-reactor.travny.workers.dev';
 export const HUB_ORIGIN = 'https://bartek.lol';
 export const HUB_REACTOR_PATH = '/shitpost';
 export const READER_URL = HUB_ORIGIN + HUB_REACTOR_PATH;
-export const LEGACY_ORIGIN = 'https://shitpost.trfny.com';
-// Fixed protocol identity. No DNS dependency; preserve existing signed publishers.
-export const PUBLISH_AUDIENCE = LEGACY_ORIGIN;
+// Fixed protocol identity shared by publisher and Worker; not a fetched URL.
+export const PUBLISH_AUDIENCE = HUB_ORIGIN;
 
 // Stable public IDs: signed workflow runs and authenticated IBC author/day slots.
 export const POST_ID_PATTERN = 'gh-\\d+-\\d+|ibc-(?:' + [...AUTHORS, 'owner'].join('|') + ')-\\d{8}';

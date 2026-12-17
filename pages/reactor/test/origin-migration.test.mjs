@@ -8,7 +8,8 @@ import { renderAtom, renderJsonFeed, renderRss } from '../worker.ts';
 const stable = 'https://shitpost.bartek.lol';
 const reader = 'https://bartek.lol/shitpost';
 const workerOrigin = 'https://shitpost-reactor.travny.workers.dev';
-const legacy = 'https://shitpost.trfny.com';
+const legacy = workerOrigin;
+const audience = 'https://bartek.lol';
 const post = {
   id: 'gh-123-1',
   generated_at: '2026-10-01T18:00:00.000Z',
@@ -26,7 +27,7 @@ test('legacy feed identities survive while navigable URLs use the durable origin
   const json = JSON.parse(renderJsonFeed([post]));
   assert.ok(rss.includes(`<guid isPermaLink="false">${post.url}</guid>`));
   assert.ok(rss.includes(`<link>${reader}/posts/${post.id}</link>`));
-  assert.ok(atom.includes(`<id>${legacy}/</id>`));
+  assert.ok(atom.includes(`<id>${reader}/</id>`));
   assert.ok(atom.includes(`<id>${post.url}</id>`));
   assert.ok(atom.includes(`<link href="${reader}/posts/${post.id}" rel="alternate"`));
   assert.ok(atom.includes(`<link href="${stable}/atom.xml" rel="self"`));
@@ -41,15 +42,11 @@ test('old public URLs redirect in one hop without reading or rewriting R2', asyn
   const env = { FEED: { get: () => { throw new Error('redirect must not touch R2'); } } };
   for (const method of ['GET', 'HEAD']) {
     for (const path of ['/', '/archive?cursor=gh-123-1', '/posts/gh-123-1', '/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
-      for (const origin of [legacy, 'http://shitpost.trfny.com', stable, workerOrigin]) {
+      for (const origin of [stable, workerOrigin]) {
         const result = await worker.fetch(new Request(origin + path, { method }), env);
         assert.equal(result.status, 301);
         assert.equal(result.headers.get('location'), reader + path);
       }
-    }
-    for (const path of ['/rss.xml', '/atom.xml', '/feed.json', '/robots.txt', '//example.com/path']) {
-      const result = await worker.fetch(new Request(legacy + path, { method }), env);
-      assert.equal(result.headers.get('location'), stable + path);
     }
   }
 });
@@ -102,7 +99,7 @@ function bucket(records = []) {
   };
 }
 
-test('signed legacy-audience publishing works on both hosts; retries preserve old IDs', async () => {
+test('signed publishing works on both hosts; retries preserve old IDs', async () => {
   const issuer = 'https://token.actions.githubusercontent.com';
   const keyPair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const publicKey = { ...await crypto.subtle.exportKey('jwk', keyPair.publicKey), kid: 'migration-test' };
@@ -114,7 +111,7 @@ test('signed legacy-audience publishing works on both hosts; retries preserve ol
     return Response.json({ keys: [publicKey] });
   });
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  async function token(runId, aud = legacy) {
+  async function token(runId, aud = audience) {
     const now = Math.floor(Date.now() / 1000);
     const input = `${encode({ alg: 'RS256', kid: 'migration-test' })}.${encode({
       iss: issuer, aud, repository: 'trvny/trvny', ref: 'refs/heads/main',

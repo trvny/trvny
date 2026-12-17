@@ -18,7 +18,7 @@
     });
   }
 
-  const ownerKey = Symbol.for("trfny.hub.webmcp.lifecycle");
+  const ownerKey = Symbol.for("travny.hub.webmcp.lifecycle");
   const previous = globalThis[ownerKey];
   if (previous && typeof previous.abort === "function") previous.abort();
 

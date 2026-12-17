@@ -4,7 +4,7 @@ import { publishRecord, requestOidcToken } from '../publish.mjs';
 
 test('requestOidcToken asks GitHub for the configured audience', async () => {
   const fakeFetch = (url, init) => {
-    assert.equal(new URL(url).searchParams.get('audience'), 'https://shitpost.trfny.com');
+    assert.equal(new URL(url).searchParams.get('audience'), 'https://bartek.lol');
     assert.equal(init.headers.authorization, 'Bearer runner-token');
     return new Response(JSON.stringify({ value: 'jwt-value' }), { status: 200, headers: { 'content-type': 'application/json' } });
   };

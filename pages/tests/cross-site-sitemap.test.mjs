@@ -4,7 +4,7 @@ import { crossSiteSitemap } from "../functions/_shared/cross-site-sitemap.js";
 import { onRequest } from "../functions/_middleware.js";
 
 test("retired service maps redirect to their own canonical sitemap", async () => {
-  for (const host of ["trfny.com", "www.trfny.com", "bartek.lol", "travny.pages.dev", "bartek.travny.workers.dev"]) {
+  for (const host of ["bartek.lol", "travny.pages.dev", "bartek.travny.workers.dev"]) {
     for (const [service, canonical] of [
       ["feedseek", "rss"], ["codebench", "codebench"], ["docbench", "docbench"],
       ["streambench", "streambench"], ["weather", "weather"],
@@ -22,7 +22,7 @@ test("retired service maps redirect to their own canonical sitemap", async () =>
 });
 
 test("retired hub maps redirect directly to the canonical sitemap", async () => {
-  for (const host of ["bartek.lol", "travny.pages.dev", "trfny.com", "www.trfny.com"]) {
+  for (const host of ["bartek.lol", "travny.pages.dev"]) {
     const base = `https://${host}`;
     for (const path of [
       "/sitemap-index.xml", "/sitemap-cross-site.xml", "/przeglad/sitemap.xml",

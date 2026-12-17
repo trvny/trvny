@@ -7,7 +7,7 @@ import { onRequestGet, onRequestHead } from "../functions/teksty/feed.xml.js";
 const origin = "https://shitpost.bartek.lol";
 const mounted = "https://bartek.lol/shitpost";
 const mountedUrl = (post) => mounted + new URL(post.url).pathname;
-const legacy = "https://shitpost.trfny.com";
+const legacy = "https://shitpost.bartek.lol";
 const first = {
   id: `${legacy}/posts/gh-12-34`,
   url: `${origin}/posts/gh-12-34`,
@@ -39,7 +39,7 @@ function context() {
       tags: ["Chinese & internet"], lang: "en" },
   ];
   return {
-    request: new Request("https://trfny.com/teksty/feed.xml"),
+    request: new Request("https://bartek.lol/teksty/feed.xml"),
     env: { ASSETS: { fetch: async () => Response.json(posts) } },
   };
 }
@@ -73,13 +73,11 @@ test("merged Atom feed escapes source content and keeps stable entry IDs", async
     assert.match(xml, /Slang &amp;lt;censored&amp;gt;/);
     assert.match(xml, /<entry xml:lang="en">/);
     assert.match(xml, /<entry xml:lang="ja">/);
-    // Atom IDs immutable across hostname migration; links move.
-    assert.ok(xml.includes("<id>https://trfny.com/teksty/</id>"));
+    assert.ok(xml.includes("<id>https://bartek.lol/teksty/</id>"));
     assert.ok(xml.includes('<link rel="self" type="application/atom+xml" href="https://bartek.lol/teksty/feed.xml"/>'));
-    assert.ok(xml.includes("<id>https://trfny.com/teksty/grass-mud-horse/</id>"));
+    assert.ok(xml.includes("<id>https://bartek.lol/teksty/grass-mud-horse/</id>"));
     assert.ok(xml.includes('<link rel="alternate" href="https://bartek.lol/teksty/grass-mud-horse/"/>'));
-    assert.ok(!xml.includes("<id>https://bartek.lol/teksty"));
-    assert.match(xml, /<source><id>https:\/\/shitpost\.trfny\.com\/<\/id>/);
+    assert.match(xml, /<source><id>https:\/\/bartek\.lol\/shitpost\/<\/id>/);
     assert.ok(xml.includes(`<id>${first.id}</id>`));
     assert.ok(xml.includes(`<link rel="alternate" href="${mountedUrl(first)}"/>`));
     assert.ok(xml.indexOf(mountedUrl(second)) < xml.indexOf("Alpaca &amp; crab"));
@@ -130,8 +128,8 @@ test("Hub permalinks deduplicate with legacy entries and keep stored feed IDs", 
 
 test("Reactor origin compatibility does not admit credentials or lookalike hosts", async () => {
   const posts = await getShitposts(fakeFetch([
-    { ...first, url: "https://user:password@shitpost.trfny.com/posts/gh-12-34" },
-    { ...first, url: "https://shitpost.trfny.com.evil.test/posts/gh-12-34" },
+    { ...first, url: "https://user:password@shitpost.bartek.lol/posts/gh-12-34" },
+    { ...first, url: "https://shitpost.bartek.lol.evil.test/posts/gh-12-34" },
     { ...first, url: "https://shitpost-reactor.travny.workers.dev.evil.test/posts/gh-12-34" },
   ]));
   assert.deepEqual(posts, []);

@@ -8,6 +8,7 @@ export const LANES = ['shitpost', 'poetry', 'commentary', 'empire', 'free', 'mem
 export const DAILY_LIMIT = 3;
 export const MIN_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
+const sentenceSegmenter = new Intl.Segmenter('pl', { granularity: 'sentence' });
 const encoder = new TextEncoder();
 
 function renderPost(author, input) {
@@ -16,7 +17,6 @@ function renderPost(author, input) {
   if (!(LANES.includes(lane) || (author === 'coczydziennik' && lane === 'digest')) || typeof text !== 'string' || text.length > 4096 || !text.trim() ||
       typeof language !== 'string' || !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/u.test(language)) throw new Error('invalid_draft');
   const body = text.trim().normalize('NFC');
-  if (/https?:\/\/|(?:^|\s)@[\w.-]+/iu.test(body)) throw new Error('use_source_field_no_mentions');
   let link;
   if (source !== undefined) {
     if (typeof source !== 'string' || source.length > 1024) throw new Error('invalid_source');
@@ -30,6 +30,7 @@ function renderPost(author, input) {
   const suffix = author === 'coczydziennik' ? '\n\n📰 CoCzyDziennik · IBC' : '\n\n🤖 ' + AUTHOR_LABELS[author] + ' · IBC';
   const rendered = link ? prefix + link + suffix : body + suffix;
   if ([...segmenter.segment(rendered)].length > 300 || encoder.encode(rendered).length > 3000) throw new Error('post_too_long');
+  if (/https?:\/\/|(?:^|\s)@[\w.-]+/iu.test(body)) throw new Error('use_source_field_no_mentions');
   const facets = link ? [{
     index: { byteStart: encoder.encode(prefix).length, byteEnd: encoder.encode(prefix + link).length },
     features: [{ $type: 'app.bsky.richtext.facet#link', uri: link }],
@@ -61,16 +62,42 @@ export function prepareDigestMirror(issue, now = Date.now()) {
   return fitRelay('coczydziennik', 'digest', heading, teaser, source, 'pl');
 }
 
+function relayOmission(text) {
+  return /…$/u.test(text) ? text : text.replace(/[.!?]+$/u, '') + '…';
+}
+
+function renderRelay(author, lane, heading, body, source, language) {
+  const text = heading + body;
+  if (text.length > 4096) throw new Error('post_too_long');
+  return renderPost(author, { lane, text, source, language });
+}
+
 function fitRelay(author, lane, heading, teaser, source, language) {
+  const sentences = Array.from(sentenceSegmenter.segment(teaser), item => item.segment.trim()).filter(Boolean);
+  let body = '';
+  let fitted = null;
+  for (let index = 0; index < sentences.length; index++) {
+    const candidate = body ? body + ' ' + sentences[index] : sentences[index];
+    const omitted = index < sentences.length - 1;
+    try {
+      fitted = renderRelay(author, lane, heading, omitted ? relayOmission(candidate) : candidate, source, language);
+      body = candidate;
+    } catch (error) {
+      if (error.message !== 'post_too_long') throw error;
+      break;
+    }
+  }
+  if (fitted) return fitted;
   const segments = Array.from(segmenter.segment(teaser), item => item.segment).slice(0, 300);
   while (segments.length) {
-    const body = segments.join('');
-    const text = heading + body + (body === teaser ? '' : '…');
-    try { return renderPost(author, { lane, text, source, language }); }
-    catch (error) {
-      if (error.message !== 'post_too_long') throw error;
-      segments.pop();
+    const candidate = segments.join('').replace(/\s+\S*$/u, '').trimEnd();
+    if (candidate) {
+      try { return renderRelay(author, lane, heading, relayOmission(candidate), source, language); }
+      catch (error) {
+        if (error.message !== 'post_too_long') throw error;
+      }
     }
+    segments.pop();
   }
   throw new Error('invalid_relay_description');
 }

@@ -125,6 +125,8 @@ const image = {
 test('configured handle is canonical; deployment SHA is not hardcoded', async () => {
   const config = JSON.parse(await readFile(new URL('../worker/wrangler.jsonc', import.meta.url), 'utf8'));
   assert.equal(config.vars.BLUESKY_HANDLE, 'bartek.lol');
+  assert.equal(config.vars.BLUESKY_DIGEST_RELAY_ENABLED, 'true');
+  assert.equal(config.vars.BLUESKY_KANAREK_RELAY_ENABLED, 'false');
   assert.equal(config.vars.DEPLOY_COMMIT, undefined);
   assert.equal(config.vars.BLUESKY_APP_PASSWORD, undefined);
 });
@@ -193,6 +195,33 @@ test('CoCzyDziennik relay is deterministic, canonical and shares publication quo
   assert.equal(quotaError([entry], updated, now + 5 * 3600000), 'duplicate_post');
   const creative = preparePost('muse', draft);
   assert.equal(quotaError([entry], creative, now + 1000), 'minimum_interval');
+});
+
+test('CoCzyDziennik teaser keeps complete sentences when the description is too long', () => {
+  const description = 'Pierwsze zdanie jest kompletne. Drugie zdanie też jest kompletne. ' +
+    'Trzecie zdanie nie powinno zostać przecięte w połowie '.repeat(8) + '.';
+  const post = prepareDigestMirror({ date: '2026-12-13', description }, now);
+  const teaser = post.text.split('\n')[1];
+  assert.equal(teaser, 'Pierwsze zdanie jest kompletne. Drugie zdanie też jest kompletne…');
+  assert.doesNotMatch(post.text, /Trzecie zdanie|ucięte|\.…/u);
+  assert.ok([...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(post.text)].length <= 300);
+});
+
+test('CoCzyDziennik teaser shortens descriptions beyond the draft input limit', () => {
+  const post = prepareDigestMirror({ date: '2026-12-13', description: 'słowo '.repeat(1500) }, now);
+  assert.match(post.text, /…/u);
+  assert.ok(post.text.length <= 4096);
+  assert.ok([...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(post.text)].length <= 300);
+});
+
+test('CoCzyDziennik teaser ignores omitted URLs but rejects published ones', () => {
+  const description = 'Pierwsze zdanie jest kompletne. ' + 'dalsza treść '.repeat(30) + 'https://example.com koniec.';
+  const post = prepareDigestMirror({ date: '2026-12-13', description }, now);
+  assert.match(post.text, /Pierwsze zdanie jest kompletne/u);
+  assert.match(post.text.split('\n')[1], /…$/u);
+  assert.doesNotMatch(post.text, /example\.com/u);
+  assert.ok([...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(post.text)].length <= 300);
+  assert.throws(() => prepareDigestMirror({ date: '2026-12-13', description: 'Zobacz https://example.com' }, now), /use_source_field_no_mentions/u);
 });
 
 test('pre-write failure releases reservation; uncertain create stays until owner reconciliation', async () => {

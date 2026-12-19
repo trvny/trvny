@@ -64,6 +64,15 @@ test('Kanarek reuses existing signed Reactor output without extra generation', a
   assert.match(post.text, /\/shitpost\/posts\/gh-123-1/u);
 });
 
+test('Kanarek opt-out leaves the independent digest relay available', async () => {
+  const { env, fetcher, calls, id } = fixture();
+  const optedOut = { ...env, BLUESKY_KANAREK_RELAY_ENABLED: 'false' };
+  await assert.rejects(relayReactor(optedOut, id, fetcher, now), /kanarek_relay_disabled/u);
+  assert.equal(calls.length, 0);
+  await relayDigest(optedOut, date, fetcher, now);
+  assert.equal(calls.length, 2);
+});
+
 test('published receipt prioritizes digest, disabled or unsuccessful publication schedules nothing', async () => {
   const { env, fetcher, calls, id } = fixture();
   let scheduled = 0;

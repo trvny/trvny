@@ -16,7 +16,7 @@
     "IBC_DIGEST_PUBLISH_AUTHORS": "gptomek,mistral,muse,grok",
     "BLUESKY_PUBLISH_ENABLED": "true",
     "BLUESKY_DIGEST_RELAY_ENABLED": "true",
-    "BLUESKY_KANAREK_RELAY_ENABLED": "true"
+    "BLUESKY_KANAREK_RELAY_ENABLED": "false"
   },
   "d1_databases": [
     {

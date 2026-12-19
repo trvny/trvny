@@ -80,6 +80,11 @@
       "taskModels": {
         "aihubmix": {
           "quip": [
+            "particle-1-free",
+            "agents-a1-free",
+            "intern-s2-free",
+            "flint-v1.1-free",
+            "glm-latest-free",
             "lfm-2.5-2.6b-free",
             "gemma-4-31b-it-free",
             "gemma-4-26b-a4b-it-free",

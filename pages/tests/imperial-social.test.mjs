@@ -214,6 +214,16 @@ test('CoCzyDziennik teaser shortens descriptions beyond the draft input limit', 
   assert.ok([...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(post.text)].length <= 300);
 });
 
+test('CoCzyDziennik teaser ignores omitted URLs but rejects published ones', () => {
+  const description = 'Pierwsze zdanie jest kompletne. ' + 'dalsza treść '.repeat(30) + 'https://example.com koniec.';
+  const post = prepareDigestMirror({ date: '2026-12-13', description }, now);
+  assert.match(post.text, /Pierwsze zdanie jest kompletne/u);
+  assert.match(post.text.split('\n')[1], /…$/u);
+  assert.doesNotMatch(post.text, /example\.com/u);
+  assert.ok([...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(post.text)].length <= 300);
+  assert.throws(() => prepareDigestMirror({ date: '2026-12-13', description: 'Zobacz https://example.com' }, now), /use_source_field_no_mentions/u);
+});
+
 test('pre-write failure releases reservation; uncertain create stays until owner reconciliation', async () => {
   const env = { FEED: mockBucket(), BLUESKY_PUBLISH_ENABLED: 'true', BLUESKY_HANDLE: 'bartek.lol', BLUESKY_APP_PASSWORD: 'test-only' };
   const post = preparePost('muse', draft);

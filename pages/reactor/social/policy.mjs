@@ -17,7 +17,6 @@ function renderPost(author, input) {
   if (!(LANES.includes(lane) || (author === 'coczydziennik' && lane === 'digest')) || typeof text !== 'string' || text.length > 4096 || !text.trim() ||
       typeof language !== 'string' || !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/u.test(language)) throw new Error('invalid_draft');
   const body = text.trim().normalize('NFC');
-  if (/https?:\/\/|(?:^|\s)@[\w.-]+/iu.test(body)) throw new Error('use_source_field_no_mentions');
   let link;
   if (source !== undefined) {
     if (typeof source !== 'string' || source.length > 1024) throw new Error('invalid_source');
@@ -31,6 +30,7 @@ function renderPost(author, input) {
   const suffix = author === 'coczydziennik' ? '\n\n📰 CoCzyDziennik · IBC' : '\n\n🤖 ' + AUTHOR_LABELS[author] + ' · IBC';
   const rendered = link ? prefix + link + suffix : body + suffix;
   if ([...segmenter.segment(rendered)].length > 300 || encoder.encode(rendered).length > 3000) throw new Error('post_too_long');
+  if (/https?:\/\/|(?:^|\s)@[\w.-]+/iu.test(body)) throw new Error('use_source_field_no_mentions');
   const facets = link ? [{
     index: { byteStart: encoder.encode(prefix).length, byteEnd: encoder.encode(prefix + link).length },
     features: [{ $type: 'app.bsky.richtext.facet#link', uri: link }],

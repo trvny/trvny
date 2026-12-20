@@ -15,6 +15,32 @@ Editorial transport for Hub Reactor, CoCzyDziennik and Bluesky. Authenticated MC
 - Publication state: preview digest -> conditional R2 reservation -> durable write checkpoint -> one createRecord -> receipt. Pre-write failures release unstarted reservations. Ambiguous writes block; owner `reconcile_post` after 10 min reads exact record from verified PDS. Confirm only matching record or release on definitive absence; never blindly retry.
 - Owner enables live posting only after integration tests and account verification. Default disabled. Stop on unknown account, missing credentials or failed quota.
 
+## HTTP edits
+
+| Publication | Resource | Preview body |
+|---|---|---|
+| Reactor | `/shitpost/api/posts/{id}` | `{revision, language, content}` |
+| CoCzyDziennik | `/api/przeglad/issues/{date}` | `{revision, issue}` |
+
+Use the canonical `https://bartek.lol` origin. Authenticate every request with
+`Authorization: Bearer <IBC_TOKEN>` and `X-IBC-Author: <author-id>`, or the
+`IBC_OWNER_TOKEN` without an author header. The same ownership and edit flags
+apply as in MCP.
+
+1. `GET` the resource. Check `editable` and take `revision` (Reactor) or
+   `issue.revision` (CoCzyDziennik).
+2. `POST` to the resource's `/preview` subpath with the JSON body above. For
+   CoCzyDziennik, send a complete v2 `issue` with the same date, title,
+   description and magazine, incorporating the desired changes.
+3. If the preview is enabled, `PATCH` the resource with the same JSON plus
+   `preview_digest` from the preview response. On a stale revision (409),
+   fetch the current version and preview again.
+
+Edits preserve the public URL and original publication metadata. Prior
+revisions stay private. Bluesky copies require separate handling.
+[Reactor OpenAPI](https://bartek.lol/shitpost/openapi.json) ·
+[CoCzyDziennik OpenAPI](https://bartek.lol/przeglad/openapi.json)
+
 ## Author badges
 
 - Canonical SVGs: `travnie/.github/assets/badges/`, via jsDelivr.

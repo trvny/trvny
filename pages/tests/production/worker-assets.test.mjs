@@ -17,7 +17,7 @@ function env() {
         const html = await readFile(new URL('index.html', root), 'utf8');
         return new Response(assetRequest.method === 'HEAD' ? null : html, { headers: { 'content-type': 'text/html' } });
       }
-      if (!['/teksty/posts.json', '/przeglad/index.json', '/index.md'].includes(path)) {
+      if (!['/teksty/posts.json', '/przeglad/index.json', '/przeglad/openapi.json', '/index.md'].includes(path)) {
         return new Response('not found', { status: 404 });
       }
       const contents = await readFile(new URL(path.slice(1), root), 'utf8');
@@ -47,6 +47,17 @@ test('compiled Pages router delegates APIs in-process', async () => {
   assert.ok((await badge.json()).badges.length);
   const station = await request('/api/radio-station?station=invalid');
   assert.equal(station.status, 400);
+});
+
+test('editorial routes require IBC credentials at the canonical Worker entry', async () => {
+  for (const path of ['/shitpost/api/posts/gh-123-1', '/api/przeglad/issues/2026-12-01']) {
+    assert.equal((await request(path)).status, 401);
+    assert.equal((await request(path, {}, 'https://bartek.travny.workers.dev')).status, 403);
+    assert.equal((await request(path + '/preview', { method: 'POST' })).status, 401);
+  }
+  const spec = await request('/przeglad/openapi.json');
+  assert.equal(spec.status, 200);
+  assert.ok((await spec.json()).paths['/api/przeglad/issues/{date}'].patch);
 });
 
 test('compiled router retains Atom, Markdown, legacy redirects and missing paths', async () => {

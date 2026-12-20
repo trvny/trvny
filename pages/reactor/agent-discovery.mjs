@@ -1,4 +1,5 @@
-import { HUB_ORIGIN, PUBLIC_ORIGIN, READER_URL } from './urls.mjs';
+import { HUB_ORIGIN, PUBLIC_ORIGIN, READER_URL, POST_ID } from './urls.mjs';
+import { hubSchema } from './social/reactor-schema.mjs';
 
 function skills(origin) { return [
   '---',
@@ -42,6 +43,26 @@ export function apiCatalog(origin = PUBLIC_ORIGIN) {
 
 export function openApi(origin = PUBLIC_ORIGIN) {
   const json = { 'application/json': { schema: { type: 'object' } } };
+  const editorial = origin === READER_URL;
+  const id = { name: 'id', in: 'path', required: true, schema: { type: 'string', pattern: POST_ID.source } };
+  const { content, language, revision } = hubSchema.properties;
+  const security = [{ ibcOwner: [] }, { ibcEditor: [], ibcAuthor: [] }];
+  const editResponses = {
+    400: { description: 'Invalid input or preview digest', content: json },
+    401: { description: 'Missing or invalid IBC credentials', content: json },
+    403: { description: 'Edit forbidden or disabled', content: json },
+    404: { description: 'Post unavailable', content: json },
+    409: { description: 'Stale revision', content: json },
+    413: { description: 'Request too large', content: json },
+    415: { description: 'Expected application/json', content: json },
+    503: { description: 'Storage unavailable', content: json },
+  };
+  const editBody = saving => {
+    const properties = { content, language, revision, ...(saving ? { preview_digest: { type: 'string' } } : {}) };
+    return { required: true, content: { 'application/json': { schema: {
+      type: 'object', additionalProperties: false, required: Object.keys(properties), properties,
+    } } } };
+  };
   return {
     openapi: '3.1.0',
     info: { title: 'Reactor public API', version: '1.0.0',
@@ -72,7 +93,28 @@ export function openApi(origin = PUBLIC_ORIGIN) {
       '/healthz': { get: { operationId: 'reactorHealth', responses: {
         200: { description: 'Worker is responding', content: { 'text/plain': { schema: { type: 'string' } } } },
       } } },
+      ...(editorial ? {
+        '/api/posts/{id}': {
+          parameters: [id],
+          get: { operationId: 'getReactorPostForEdit', summary: 'Read published post, revision and edit permissions',
+            security, responses: { 200: { description: 'Published post and revision', content: json },
+              401: editResponses[401], 404: editResponses[404], 503: editResponses[503] } },
+          patch: { operationId: 'editReactorPost', summary: 'Save a previewed replacement for a published post',
+            security, requestBody: editBody(true),
+            responses: { 200: { description: 'Saved revision at the original URL', content: json }, ...editResponses } },
+        },
+        '/api/posts/{id}/preview': { parameters: [id],
+          post: { operationId: 'previewReactorEdit', summary: 'Preview an edit for the current revision',
+            security, requestBody: editBody(false),
+            responses: { 200: { description: 'Normalized edit and preview_digest', content: json }, ...editResponses } },
+        },
+      } : {}),
     },
+    ...(editorial ? { components: { securitySchemes: {
+      ibcOwner: { type: 'http', scheme: 'bearer', description: 'IBC_OWNER_TOKEN, with no author header.' },
+      ibcEditor: { type: 'http', scheme: 'bearer', description: 'IBC_TOKEN, with X-IBC-Author.' },
+      ibcAuthor: { type: 'apiKey', in: 'header', name: 'X-IBC-Author' },
+    } } } : {}),
   };
 }
 

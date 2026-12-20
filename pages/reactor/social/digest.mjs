@@ -113,30 +113,36 @@ async function edition(env, author, args, operation, fetcher) {
   if (!env.DIGEST_DB) return error('digest_storage_unavailable');
   const digest = await previewKey(author, value, editing ? args.revision : null);
   if (!preview && args.preview_digest !== digest) return error('preview_digest_mismatch');
-  const today = day();
   if (editing) {
     const historic = (await staticDigestIndex(context(env))).some(item => item.id === value.date);
+    if (historic) return error('digest_edit_unavailable');
     const existing = await getPublishedIssue(env, value.date);
-    if (historic || !existing || !existing.magazine?.sections?.length) return error('digest_edit_unavailable');
+    if (!existing) return error('digest_not_found');
+    if (!existing.magazine?.sections?.length) return error('digest_edit_unavailable');
     if (!ownsIssue(author, existing)) return error('digest_edit_forbidden');
     if (args.revision !== existing.revision) return error('digest_revision_conflict');
     if (!preview) {
       const response = await editDigestIssue(context(env, args.issue_json), author, args.revision);
       const receipt = await response.json();
-      return response.ok ? { ...receipt, bluesky: { status: 'unchanged' } } : error('digest_edit_failed', receipt.error);
+      return response.ok ? { ...receipt, bluesky: { status: 'unchanged' } } :
+        error(response.status === 409 ? 'digest_edit_conflict' : 'digest_edit_failed', receipt.error);
     }
   }
   if (preview) {
-    const historic = (await staticDigestIndex(context(env))).some(item => item.id === value.date);
-    const existing = await getPublishedIssue(env, value.date);
-    const occupied = historic || (existing && digestHash(existing) !== digestHash(value));
+    let blocked = null;
+    if (!editing) {
+      const historic = (await staticDigestIndex(context(env))).some(item => item.id === value.date);
+      const existing = await getPublishedIssue(env, value.date);
+      const occupied = historic || (existing && digestHash(existing) !== digestHash(value));
+      blocked = value.date !== day() ? 'digest_today_only' : occupied ? 'digest_date_occupied' : null;
+    }
     return { ok: true, date: value.date, title: value.title, description: value.description,
       sections: value.magazine.sections.map(section => ({ kind: section.kind, title: section.title, cards: section.cards?.length ?? 0 })),
       url: url(value.date), digest, enabled, ...(editing ? { revision: args.revision, editing: true } : {}),
-      blocked: editing ? null : value.date !== today ? 'digest_today_only' : occupied ? 'digest_date_occupied' : null };
+      blocked };
   }
   // Delegated MCP publishing is for today's edition, not archive backfill.
-  if (value.date !== today) return error('digest_today_only');
+  if (value.date !== day()) return error('digest_today_only');
   const response = await publishDigestIssue(context(env, args.issue_json), author);
   const receipt = await response.json();
   if (!response.ok || receipt.status !== 'published') return error('digest_publish_failed', receipt.error || 'Publication unavailable.');

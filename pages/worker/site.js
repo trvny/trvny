@@ -3,6 +3,7 @@ import backend from './index.js';
 import { ORIGIN } from '../functions/_shared/page-seo.js';
 import { REACTOR_HOME_PATH } from '../functions/_shared/shitpost.js';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
+import { editorialApi } from '../reactor/social/editorial-api.mjs';
 import { isOAuthRoute, handleOAuth } from '../reactor/social/oauth.mjs';
 import editorialSkill from './dist/ibc-skill.mjs';
 import { scheduleSocialRelay } from '../reactor/social/relay.mjs';
@@ -27,6 +28,8 @@ export function createSite(reactorFetch = runReactor) {
       if (url.origin === ORIGIN && (url.pathname === ROOT + '/mcp' || url.pathname === ROOT + '/social/digest')) {
         return handleSocialRequest(request, env, editorialSkill);
       }
+      const editorial = editorialApi(request, env, editorialSkill, url);
+      if (editorial) return editorial;
       const isReactor = url.pathname === ROOT || url.pathname.startsWith(REACTOR_HOME_PATH);
       if (isReactor && [ORIGIN, FREE_ORIGIN].some(origin => new URL(origin).hostname === url.hostname)) {
         const read = request.method === 'GET' || request.method === 'HEAD';

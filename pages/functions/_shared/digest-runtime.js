@@ -80,8 +80,8 @@ export function parseDigestEnvelope(contentType, text) {
   }
 }
 
-export async function readBoundedRequest(request) {
-  if (Number(request.headers.get("content-length") || 0) > MAX_REQUEST_BYTES) return { ok: false, status: 413 };
+export async function readBoundedRequest(request, maxBytes = MAX_REQUEST_BYTES) {
+  if (Number(request.headers.get("content-length") || 0) > maxBytes) return { ok: false, status: 413 };
   if (!request.body) return { ok: false, status: 400 };
   const reader = request.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -92,7 +92,7 @@ export async function readBoundedRequest(request) {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_REQUEST_BYTES) {
+      if (bytes > maxBytes) {
         await reader.cancel();
         return { ok: false, status: 413 };
       }

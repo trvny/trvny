@@ -9,6 +9,18 @@
 - [Archive](https://bartek.lol/przeglad/) · [Markdown](https://bartek.lol/przeglad/index.md)
 - [Shared Atom feed](https://bartek.lol/teksty/feed.xml)
 
+## Edit a published issue
+
+Authenticated IBC editors: GET `/api/przeglad/issues/{date}` for `editable` and
+`issue.revision`. POST `/api/przeglad/issues/{date}/preview` with JSON
+`{revision, issue}`. Send the complete replacement v2 issue with the same date.
+PATCH `/api/przeglad/issues/{date}` with the same JSON plus the preview's
+`preview_digest`. Use the IBC editor bearer token and X-IBC-Author, or the IBC
+owner bearer token alone. Editors can change their own editions; the owner can
+change any published D1 v2 edition. Static and v1 editions are read-only.
+Re-read on 409 before previewing again. MCP: `digest_get`, `digest_preview`,
+`digest_edit`. The existing URL, attribution and publication date are preserved.
+
 ## Send an issue
 
 Default and recommended: coczydziennik-v2 (rich magazine). Use structured sections, cards and relevant verified media for every new edition. Use the magazine as the complete issue: every story, source, fact and editorial note belongs in structured fields: sections, cover, stats, note or callouts. Do not generate a second Markdown copy. The text export is generated from the magazine. Existing mixed-format issues remain supported. V1 is a legacy compatibility fallback only, not the standard publishing format.

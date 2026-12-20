@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
+import { editorialApi } from '../reactor/social/editorial-api.mjs';
 import { onRequest } from '../functions/_middleware.js';
 import { getDigestPosts, latestFirst } from '../functions/_shared/digests.js';
 import { digestApi, digestHash, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.js';
@@ -619,9 +620,28 @@ test('IBC full v2 issue shares canonical publisher, restricted authors, preview 
     assert.equal(previous[0].revision, 0);
     assert.equal(previous[0].title, issue.title);
     assert.equal((await tool('digest_edit', editArgs)).value.error, 'digest_revision_conflict');
-    const ownerEdit = { issue_json: JSON.stringify({ ...issue, title: 'Owner correction' }), revision: 1 };
-    const ownerPreview = await tool('digest_preview', ownerEdit, 'owner');
-    assert.equal((await tool('digest_edit', { ...ownerEdit, preview_digest: ownerPreview.value.digest }, 'owner')).value.edited, true);
+    const api = (path, method, body, token = env.IBC_OWNER_TOKEN) => editorialApi(new Request('https://bartek.lol/api/przeglad/issues/' + path, {
+      method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }), env, editorial);
+    assert.equal((await api(date, 'GET', undefined, env.DIGEST_PUBLISH_TOKEN)).status, 401);
+    assert.equal((await api('2000-01-01', 'GET')).status, 404);
+    const readApi = await api(date, 'GET');
+    assert.equal(readApi.headers.get('cache-control'), 'no-store');
+    assert.equal((await readApi.json()).issue.revision, 1);
+    const ownerEdit = { issue: { ...issue, title: 'Owner correction' }, revision: 1 };
+    assert.equal((await api('2026-11-02/preview', 'POST', ownerEdit)).status, 400);
+    assert.equal((await api('2026-11-02/preview', 'POST', { ...ownerEdit, issue: { ...ownerEdit.issue, date: '2026-11-02' } })).status, 409);
+    const ownerPreview = await api(date + '/preview', 'POST', ownerEdit);
+    assert.equal(ownerPreview.status, 200);
+    const { preview_digest } = await ownerPreview.json();
+    assert.equal(preview_digest, (await tool('digest_preview', { issue_json: JSON.stringify(ownerEdit.issue), revision: 1 }, 'owner')).value.digest);
+    assert.equal((await api(date, 'PATCH', { ...ownerEdit, preview_digest: 'wrong' })).status, 400);
+    const ownerSave = { ...ownerEdit, preview_digest };
+    const ownerReceipt = await api(date, 'PATCH', ownerSave);
+    assert.equal(ownerReceipt.status, 200);
+    assert.equal((await ownerReceipt.json()).bluesky.status, 'unchanged');
+    assert.equal((await api(date, 'PATCH', ownerSave)).status, 409);
     const final = (await tool('digest_get', { date })).value.issue;
     assert.equal(final.ibc_author, 'muse');
     assert.equal(final.edited_by, 'owner');

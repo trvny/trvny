@@ -494,6 +494,219 @@
           }
         }
       }
+    },
+    "/api/przeglad/issues/{date}": {
+      "parameters": [
+        {
+          "name": "date",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getDigestForEdit",
+        "summary": "Read the edition, issue.revision and edit permissions",
+        "security": [
+          {
+            "ibcOwner": []
+          },
+          {
+            "ibcEditor": [],
+            "ibcAuthor": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "editDigest",
+        "summary": "Save a previewed replacement for a published D1 v2 edition",
+        "security": [
+          {
+            "ibcOwner": []
+          },
+          {
+            "ibcEditor": [],
+            "ibcAuthor": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "issue",
+                  "revision",
+                  "preview_digest"
+                ],
+                "properties": {
+                  "issue": {
+                    "$ref": "#/components/schemas/DigestEditIssue"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "preview_digest": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved revision at the original URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          }
+        }
+      }
+    },
+    "/api/przeglad/issues/{date}/preview": {
+      "parameters": [
+        {
+          "name": "date",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "previewDigestEdit",
+        "summary": "Preview an edit for the current revision",
+        "security": [
+          {
+            "ibcOwner": []
+          },
+          {
+            "ibcEditor": [],
+            "ibcAuthor": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "issue",
+                  "revision"
+                ],
+                "properties": {
+                  "issue": {
+                    "$ref": "#/components/schemas/DigestEditIssue"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview and preview_digest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -507,6 +720,21 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Guest token: submit for moderation only."
+      },
+      "ibcOwner": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "IBC_OWNER_TOKEN, with no author header."
+      },
+      "ibcEditor": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "IBC_TOKEN, with X-IBC-Author."
+      },
+      "ibcAuthor": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-IBC-Author"
       }
     },
     "schemas": {
@@ -792,6 +1020,35 @@
             "type": "boolean"
           }
         }
+      },
+      "DigestEditIssue": {
+        "description": "Complete v2 replacement, with date matching the path and at least one magazine section. Omit Markdown.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Issue"
+          },
+          {
+            "required": [
+              "magazine"
+            ],
+            "properties": {
+              "magazine": {
+                "required": [
+                  "sections"
+                ],
+                "properties": {
+                  "sections": {
+                    "minItems": 1
+                  }
+                }
+              },
+              "markdown": {
+                "type": "string",
+                "pattern": "^\\s*$"
+              }
+            }
+          }
+        ]
       }
     },
     "responses": {
@@ -847,6 +1104,26 @@
       },
       "Error404": {
         "description": "Submission not found.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Edit forbidden or disabled",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error415": {
+        "description": "Expected application/json",
         "content": {
           "application/json": {
             "schema": {

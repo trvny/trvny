@@ -13,8 +13,7 @@ import { withMcpApp } from '../../../gh-apps/core/mcp-app.ts';
 import { consoleHtml } from './console.mjs';
 import { BADGE_ORIGIN } from './authors.mjs';
 import { reactorList, reactorGet, reactorPreview, reactorWrite } from './reactor-admin.mjs';
-import { MEME_TEMPLATES } from '../templates.mjs';
-import { OUTPUT_LANGUAGES } from '../languages.mjs';
+import { hubSchema } from './reactor-schema.mjs';
 
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const VERSIONS = [MODERN_MCP_VERSION, ...LEGACY];
@@ -43,20 +42,6 @@ function tool(name, description, inputSchema, readOnlyHint) {
   return { name, title: name.replaceAll('_', ' '), description, inputSchema,
     annotations: { readOnlyHint, destructiveHint: false, idempotentHint: readOnlyHint, openWorldHint: !readOnlyHint } };
 }
-const contentSchema = { oneOf: [
-  { type: 'object', additionalProperties: false, required: ['kind', 'text'], properties: {
-    kind: { type: 'string', const: 'text' }, title: { type: 'string', maxLength: 120 }, text: { type: 'string', maxLength: 2400 } } },
-  { type: 'object', additionalProperties: false, required: ['kind', 'template', 'top_text', 'bottom_text'], properties: {
-    kind: { type: 'string', const: 'meme' }, title: { type: 'string', maxLength: 120 },
-    template: { type: 'string', enum: MEME_TEMPLATES.map(item => item.id) },
-    top_text: { type: 'string', maxLength: 220 }, bottom_text: { type: 'string', maxLength: 220 },
-    font: { type: 'string', enum: ['impact', 'notosans', 'kalam', 'titilliumweb'] }, color: { type: 'string', enum: ['white,black', 'yellow,black', 'black,white'] },
-    layout: { type: 'string', enum: ['default', 'top'] } } },
-] };
-const hubSchema = { type: 'object', additionalProperties: false, required: ['content', 'language'], properties: {
-  content: contentSchema, language: { type: 'string', enum: OUTPUT_LANGUAGES.map(item => item.code) },
-  id: { type: 'string' }, revision: { type: 'string' },
-} };
 const READ = [
   tool('editorial_status', 'Publication status and limits.', empty, true),
   tool('reactor_list', 'Browse published Hub posts.', { type: 'object', additionalProperties: false, properties: {
@@ -64,7 +49,7 @@ const READ = [
   tool('reactor_get', 'Read post and edit revision.', { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string' } } }, true),
   tool('reactor_preview', 'Preview Hub post or edit.', hubSchema, true),
   { ...tool('reactor_publish', 'Publish previewed Hub post.', { ...hubSchema,
-    required: [...hubSchema.required, 'preview_digest'], properties: { content: contentSchema, language: hubSchema.properties.language, preview_digest: { type: 'string' } } }, false),
+    required: [...hubSchema.required, 'preview_digest'], properties: { content: hubSchema.properties.content, language: hubSchema.properties.language, preview_digest: { type: 'string' } } }, false),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
   { ...tool('reactor_edit', 'Replace previewed Hub post revision.', { ...hubSchema,
     required: [...hubSchema.required, 'id', 'revision', 'preview_digest'], properties: { ...hubSchema.properties, preview_digest: { type: 'string' } } }, false),

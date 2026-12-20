@@ -94,6 +94,8 @@ export async function reactorWrite(env, author, args, editorial, now = Date.now(
     const { meme: _legacy, ...existing } = p.existing;
     post = { ...existing, schema_version: 2, content: p.draft.content, language: p.draft.language,
       updated_at: new Date(now).toISOString(), edited_by: author };
+    // Index by stable publication metadata before committing the new revision.
+    await ensureIndexed(env, existing);
     const old = JSON.stringify(p.existing);
     await env.FEED.put('social/private/reactor-revisions/' + p.id + '/' + await digest(old) + '.json', old, {
       onlyIf: new Headers({ 'if-none-match': '*' }), httpMetadata: { contentType: 'application/json' },
@@ -116,7 +118,7 @@ export async function reactorWrite(env, author, args, editorial, now = Date.now(
           JSON.stringify(saved.post.content) !== JSON.stringify(post.content)) throw Error('reactor_author_daily_limit');
       post = saved.post;
     }
+    await ensureIndexed(env, post);
   }
-  await ensureIndexed(env, post);
   return { ok: true, id: post.id, url: READER_URL + '/posts/' + post.id, edited: !!p.existing };
 }

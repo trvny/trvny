@@ -4,6 +4,7 @@ import { reactorPreview, reactorWrite, reactorList, reactorGet } from '../reacto
 import { renderAtom, renderJsonFeed } from '../reactor/worker.ts';
 import { getShitposts, renderAuthorBadge } from '../functions/_shared/shitpost.js';
 import { AUTHORS, authorBadge } from '../reactor/social/authors.mjs';
+import { editorialApi } from '../reactor/social/editorial-api.mjs';
 
 const now = Date.parse('2026-12-13T10:00:00Z');
 const skill = 'editorial';
@@ -74,6 +75,46 @@ test('write gates and preview bind exact content', async () => {
   await assert.rejects(reactorWrite({ ...env, IBC_HUB_PUBLISH_ENABLED: 'false' }, 'muse', { ...draft, preview_digest: p.preview_digest }, skill, now), /hub_write_disabled/u);
   await assert.rejects(reactorWrite(env, 'muse', { ...draft, content: { kind: 'text', text: 'Changed' }, preview_digest: p.preview_digest }, skill, now), /preview_digest_mismatch/u);
   assert.equal(map.size, 0);
+});
+
+test('HTTP Reactor edits share MCP revisions, authorization and preview', async () => {
+  const { env, map } = fixture();
+  env.IBC_TOKEN = 'editor'.repeat(8);
+  env.IBC_OWNER_TOKEN = 'owner'.repeat(8);
+  env.IBC_DIGEST_TOKEN = 'relay'.repeat(8);
+  const { id, url } = await create(env);
+  const endpoint = 'https://bartek.lol/shitpost/api/posts/' + id;
+  const call = (path = '', method = 'GET', body, headers = {}) => editorialApi(new Request(endpoint + path, {
+    method, headers: { authorization: 'Bearer ' + env.IBC_TOKEN, 'X-IBC-Author': 'muse', 'content-type': 'application/json', ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }), env, skill);
+  assert.equal((await call('', 'GET', undefined, { authorization: 'Bearer ' + env.IBC_DIGEST_TOKEN })).status, 401);
+  assert.equal((await call('', 'GET', undefined, { origin: 'https://elsewhere.example' })).status, 403);
+  const read = await call();
+  assert.equal(read.headers.get('cache-control'), 'no-store');
+  const before = await read.json();
+  assert.equal(before.editable, true);
+  const edit = { ...draft, revision: before.revision, content: { kind: 'text', text: 'Corrected.' } };
+  assert.equal((await call('/preview', 'POST', edit, { 'X-IBC-Author': 'grok' })).status, 403);
+  assert.equal((await call('/preview', 'POST', { ...edit, id })).status, 400);
+  assert.equal((await call('', 'PATCH', edit)).status, 400);
+  assert.equal((await call('', 'POST', edit)).status, 405);
+  const preview = await call('/preview', 'POST', edit);
+  assert.equal(preview.status, 200);
+  const { preview_digest } = await preview.json();
+  assert.equal(preview_digest, (await reactorPreview(env, 'muse', { ...edit, id }, skill)).preview_digest);
+  const save = { ...edit, preview_digest };
+  env.IBC_HUB_EDIT_ENABLED = 'false';
+  assert.equal((await call('', 'PATCH', save)).status, 403);
+  env.IBC_HUB_EDIT_ENABLED = 'true';
+  const saves = await Promise.all([call('', 'PATCH', save), call('', 'PATCH', save)]);
+  assert.deepEqual(saves.map(result => result.status).sort(), [200, 409]);
+  assert.equal((await saves.find(result => result.ok).json()).url, url);
+  const updated = await (await call()).json();
+  assert.equal(updated.published_at, before.published_at);
+  assert.equal(updated.content.text, 'Corrected.');
+  assert.notEqual(updated.revision, before.revision);
+  assert.equal([...map.keys()].filter(key => key.startsWith('social/private/reactor-revisions/')).length, 1);
 });
 
 test('Grok posts use the same canonical archive and edit permissions', async () => {

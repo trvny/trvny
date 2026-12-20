@@ -1,7 +1,7 @@
 // Ecosystem badges: own marks (inline), Octicons (pinned CDN) and live values.
 // Rows: slug -> { label, group, src: "inline"|"oct"|"lobe", icon, c1, c2, ink?, tile?, text?, color? }
 
-export const OCTICONS_VERSION = "19.42.0";
+export const OCTICONS_VERSION = "19.44.0";
 
 // Original 24x24 marks. twojstar follows travnie/.github assets/gcp-burn (navy star, gold tip, shades, moustache).
 import { MISTRAL_MARKS } from "./mistral-marks.js";

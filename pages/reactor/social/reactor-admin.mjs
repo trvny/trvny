@@ -20,7 +20,7 @@ async function current(env, id) {
   const obj = await env.FEED.get('posts/' + id + '.json');
   const post = obj && await obj.json();
   if (!post || post.id !== id) throw Error('reactor_not_found');
-  return { post, revision: obj.etag };
+  return { post, revision: obj.etag, customMetadata: obj.customMetadata };
 }
 function publicFields(post) {
   return { id: post.id, url: READER_URL + '/posts/' + post.id, language: post.language,
@@ -66,9 +66,9 @@ async function plan(env, author, args, editorial, now, writing = false) {
   const editing = args.id !== undefined;
   if (!editing && args.revision !== undefined) throw Error('invalid_revision');
   const draft = await normalizedDraft(author, args, editorial, now);
-  let id, revision = null, existing = null;
+  let id, revision = null, existing = null, customMetadata;
   if (editing) {
-    ({ post: existing, revision } = await current(env, args.id));
+    ({ post: existing, revision, customMetadata } = await current(env, args.id));
     if (!canEdit(author, existing)) throw Error('reactor_edit_forbidden');
     if (typeof args.revision !== 'string' || args.revision !== revision) throw Error('reactor_revision_conflict');
     id = existing.id;
@@ -77,7 +77,7 @@ async function plan(env, author, args, editorial, now, writing = false) {
   }
   const enabled = env[editing ? 'IBC_HUB_EDIT_ENABLED' : 'IBC_HUB_PUBLISH_ENABLED'] === 'true';
   const preview_digest = await digest(JSON.stringify({ author, id, revision, content: draft.content, language: draft.language }));
-  return { draft, id, revision, existing, preview_digest, enabled };
+  return { draft, id, revision, existing, customMetadata, preview_digest, enabled };
 }
 export async function reactorPreview(env, author, args, editorial, now = Date.now()) {
   const p = await plan(env, author, args, editorial, now);
@@ -102,7 +102,7 @@ export async function reactorWrite(env, author, args, editorial, now = Date.now(
     });
     const updated = await env.FEED.put(key, JSON.stringify(post) + '\n', {
       onlyIf: { etagMatches: p.revision }, httpMetadata: { contentType: 'application/json; charset=utf-8' },
-      customMetadata: { published_at: post.published_at },
+      customMetadata: { ...p.customMetadata, published_at: post.published_at },
     });
     if (updated === null) throw Error('reactor_revision_conflict');
   } else {

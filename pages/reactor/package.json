@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261209.1",
+    "@cloudflare/workers-types": "5.20261216.1",
     "@astrojs/cloudflare": "15.0.0",
     "astro": "7.5.2",
     "vitest": "5.1.2",

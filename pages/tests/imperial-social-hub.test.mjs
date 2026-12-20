@@ -54,14 +54,17 @@ test('trusted Hub author: stable post per day, exact retry, no second index', as
 test('owner revision preserves identity and prior content; foreign edit denied', async () => {
   const { env, map } = fixture();
   const { id } = await create(env);
+  const key = 'posts/' + id + '.json';
+  map.get(key).metadata.run_id = '12345';
   const before = await reactorGet(env, 'muse', { id });
   const edit = { id, revision: before.revision, language: 'en', content: { kind: 'meme', template: 'aag', top_text: 'Bug', bottom_text: 'Feature' } };
   await assert.rejects(reactorPreview(env, 'mistral', edit, skill, now), /reactor_edit_forbidden/u);
   const preview = await reactorPreview(env, 'owner', edit, skill, now + 60_000);
   await reactorWrite(env, 'owner', { ...edit, preview_digest: preview.preview_digest }, skill, now + 60_000);
   await assert.rejects(reactorWrite(env, 'owner', { ...edit, preview_digest: preview.preview_digest }, skill, now + 60_000), /reactor_revision_conflict/u);
-  const updated = JSON.parse(map.get('posts/' + id + '.json').body);
+  const updated = JSON.parse(map.get(key).body);
   assert.equal(updated.published_at, before.published_at);
+  assert.equal(map.get(key).metadata.run_id, '12345');
   assert.equal(updated.model, before.model);
   assert.equal(updated.edited_by, 'owner');
   assert.equal(updated.content.kind, 'meme');

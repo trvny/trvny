@@ -57,7 +57,7 @@ def tokenizer():
             f"DeepSeek V4.1 tokenizer SHA-256 mismatch: {digest}, expected {TOKENIZER_SHA256}"
         )
 
-    tok = Tokenizer.from_str(raw.decode("utf-8"))
+    tok = Tokenizer.from_str(raw.decode("utf-8")).compile()
     for token, expected in EXPECTED_SPECIAL.items():
         actual = tok.token_to_id(token)
         if actual != expected:

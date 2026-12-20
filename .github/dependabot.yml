@@ -55,7 +55,9 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: "pip"
-    directory: "/pages/token-worldcup"
+    directories:
+      - "/pages/token-worldcup"
+      - "/stuff/radio-vm"
     schedule:
       interval: "weekly"
       time: "21:37"

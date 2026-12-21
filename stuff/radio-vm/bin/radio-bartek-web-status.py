@@ -56,7 +56,7 @@ def mirror_covers(tracks: list[dict]) -> int:
     return copied
 
 
-def render(rotation: dict, catalog: list[dict], added: list[dict] | None = None) -> dict:
+def render(rotation: dict, catalog: list[dict], safe_to_delete: list[str] | None = None) -> dict:
     entries = {entry.get("file"): entry for entry in catalog}
     current = rotation.get("current_file")
     meta = entries.get(current, {})
@@ -86,7 +86,7 @@ def render(rotation: dict, catalog: list[dict], added: list[dict] | None = None)
         "position": index,
         "cycleSize": len(order),
         "librarySize": len(catalog),
-        "recentlyAdded": added or [],
+        "safeToDelete": safe_to_delete or [],
         "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
 
@@ -126,7 +126,7 @@ def publish() -> dict:
     rotation = load(STATE)
     catalog = load(CATALOG).get("tracks") or []
     mirrored = mirror_covers(catalog)
-    output = render(rotation, catalog, load(SYNC_STATE).get("added"))
+    output = render(rotation, catalog, load(SYNC_STATE).get("safe_to_delete"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(output, ensure_ascii=False), encoding="utf-8")
@@ -145,14 +145,14 @@ if __name__ == "__main__":
     if args.once:
         publish()
     else:
-        last = (None, None)
+        last = None
         song = None
         pending = False
         checked = 0.0
         while True:
             try:
-                stamp = (STATE.stat().st_mtime_ns if STATE.exists() else None,
-                         CATALOG.stat().st_mtime_ns if CATALOG.exists() else None)
+                stamp = tuple(path.stat().st_mtime_ns if path.exists() else None
+                              for path in (STATE, CATALOG, SYNC_STATE))
                 if stamp != last:
                     song = publish()["song"]
                     last = stamp

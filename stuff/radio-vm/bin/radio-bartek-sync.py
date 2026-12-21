@@ -29,7 +29,6 @@ INDEX = HOME / "catalog.json"
 STATE = HOME / "sync-state.json"
 QUARANTINE = HOME / "quarantine"
 MIN_FREE = 2 * 1024 ** 3
-RECENT = 20
 
 
 def key_for(name: str) -> str:
@@ -65,12 +64,12 @@ def list_drive() -> list[tuple[str, str]]:
 
 def read_state() -> dict:
     if not STATE.is_file():
-        return {"version": 2, "imported": {}, "added": []}
+        return {"version": 2, "imported": {}}
     result = json.loads(STATE.read_text(encoding="utf-8"))
     if result.get("version") == 1:
         # Mirror-era state: everything it tracked is already in the library.
         imported = {entry["id"]: entry["name"] for entry in result.get("files", {}).values()}
-        return {"version": 2, "imported": imported, "added": []}
+        return {"version": 2, "imported": imported}
     if result.get("version") != 2:
         raise RuntimeError("Unexpected sync state version")
     return result
@@ -288,13 +287,7 @@ def sync(limit: int, dry_run: bool) -> int:
                 added += 1
                 # Survives an interrupted run, unlike comparing file names.
                 state["catalog_dirty"] = True
-                state["added"] = ([{
-                    "file": dest.name,
-                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                }] + state["added"])[:RECENT]
                 print(f"SYNCED {added}/{limit} {dest.name} ({dest.stat().st_size // 1024} KiB)", flush=True)
-            imported[file_id] = name
-            atomic_json(STATE, state)
         except Exception as error:
             part.unlink(missing_ok=True)
             failed += 1
@@ -302,6 +295,12 @@ def sync(limit: int, dry_run: bool) -> int:
             if failed >= 5:
                 print("STOP_AFTER_FIVE_FAILURES", flush=True)
                 break
+        else:
+            # Outside the try: a failed state write is not a failed download.
+            imported[file_id] = name
+            atomic_json(STATE, state)
+    # Every inbox file that is already in the library, so nothing drops off the list early.
+    state["safe_to_delete"] = sorted({name for file_id, name in inbox if file_id in imported}, key=str.casefold)
     atomic_json(STATE, state)
     if state.get("catalog_dirty") or catalog_is_stale():
         total, covers = rebuild_catalog()

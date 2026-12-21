@@ -85,8 +85,8 @@ The Drive folder is an inbox: upload licensed MP3s, wait for the import, then de
 The sync only adds. It never removes a track because it is gone from Drive.
 
 - `radio-bartek-sync.timer` checks the folder ten minutes after the previous run.
-- Imported files are listed in `recentlyAdded` in <https://radio.bartek.lol/api/now.json> (last 20).
-  Delete from Drive only after a file shows up there.
+- `safeToDelete` in <https://radio.bartek.lol/api/now.json> lists the files still in Drive that are
+  already in the library. Delete from Drive only what is listed there.
 - Same content as an existing track: skipped. Same name, different content: replaces the track
   (old file kept in quarantine for 14 days).
 - Downloads stop when less than 2 GiB would stay free; the unit then fails and the files stay in Drive.

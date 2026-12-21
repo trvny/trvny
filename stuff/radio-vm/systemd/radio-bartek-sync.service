@@ -1,5 +1,5 @@
 [Unit]
-Description=Radio Bartek incremental Google Drive sync
+Description=Radio Bartek import from the Google Drive inbox
 After=network-online.target
 Wants=network-online.target
 

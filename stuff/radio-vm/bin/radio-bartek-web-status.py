@@ -16,6 +16,7 @@ import urllib.request
 ROOT = Path("/srv/radio")
 STATE = ROOT / "rotation.json"
 CATALOG = ROOT / "catalog.json"
+SYNC_STATE = ROOT / "sync-state.json"
 COVERS = ROOT / "artwork"
 PUBLIC = Path("/var/www/radio-bartek")
 OUT = PUBLIC / "api" / "now.json"
@@ -46,14 +47,16 @@ def mirror_covers(tracks: list[dict]) -> int:
             continue
         source = COVERS / name
         dest = PUBLIC_COVERS / name
-        if source.is_file() and not dest.is_file():
-            shutil.copyfile(source, dest)
-            dest.chmod(0o644)
+        if source.is_file() and (not dest.is_file() or dest.stat().st_mtime_ns < source.stat().st_mtime_ns):
+            partial = dest.with_name(dest.name + ".tmp")
+            shutil.copyfile(source, partial)
+            partial.chmod(0o644)
+            partial.replace(dest)
             copied += 1
     return copied
 
 
-def render(rotation: dict, catalog: list[dict]) -> dict:
+def render(rotation: dict, catalog: list[dict], safe_to_delete: list[str] | None = None) -> dict:
     entries = {entry.get("file"): entry for entry in catalog}
     current = rotation.get("current_file")
     meta = entries.get(current, {})
@@ -83,6 +86,7 @@ def render(rotation: dict, catalog: list[dict]) -> dict:
         "position": index,
         "cycleSize": len(order),
         "librarySize": len(catalog),
+        "safeToDelete": safe_to_delete or [],
         "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
 
@@ -122,7 +126,7 @@ def publish() -> dict:
     rotation = load(STATE)
     catalog = load(CATALOG).get("tracks") or []
     mirrored = mirror_covers(catalog)
-    output = render(rotation, catalog)
+    output = render(rotation, catalog, load(SYNC_STATE).get("safe_to_delete"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(output, ensure_ascii=False), encoding="utf-8")
@@ -141,14 +145,14 @@ if __name__ == "__main__":
     if args.once:
         publish()
     else:
-        last = (None, None)
+        last = None
         song = None
         pending = False
         checked = 0.0
         while True:
             try:
-                stamp = (STATE.stat().st_mtime_ns if STATE.exists() else None,
-                         CATALOG.stat().st_mtime_ns if CATALOG.exists() else None)
+                stamp = tuple(path.stat().st_mtime_ns if path.exists() else None
+                              for path in (STATE, CATALOG, SYNC_STATE))
                 if stamp != last:
                     song = publish()["song"]
                     last = stamp

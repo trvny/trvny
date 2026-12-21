@@ -69,8 +69,8 @@ Or Compute Engine > VM instances > radio-bartek > SSH (authorized account). Do n
 | Catalog, rotation, sync state | `/srv/radio/{catalog,rotation,sync-state}.json` |
 | Cover cache, quarantined files | `/srv/radio/{artwork,quarantine}/` |
 | Playout | `radio-bartek.service`, `/usr/local/bin/radio-bartek-playout.py` |
-| Drive mirror | `radio-bartek-sync.service`, `/usr/local/bin/radio-bartek-sync.py` |
-| Sync timer | `radio-bartek-sync.timer` (disabled/inactive at verification) |
+| Drive import | `radio-bartek-sync.service`, `/usr/local/bin/radio-bartek-sync.py` |
+| Sync timer | `radio-bartek-sync.timer` (every ten minutes) |
 | Sync lock, Python venv | `/srv/radio/sync.lock`, `/opt/radio-bartek-venv/` |
 | Web status publisher | `radio-bartek-web-status.service`, `/usr/local/bin/radio-bartek-web-status.py` |
 | Public server files | `/var/www/radio-bartek/` (generated JSON and artwork) |
@@ -79,40 +79,39 @@ Or Compute Engine > VM instances > radio-bartek > SSH (authorized account). Do n
 
 Radio scripts and state run as user `radio`. Custom systemd units under `/etc/systemd/system/`. Credentials remain on the VM. Never publish environment file contents, source-folder identifiers, private IPs, SSH keys, or the MP3 library. The old `playlist.ffcat` is not the active AutoDJ rotation; Python refreshes the shuffled cycle at track boundaries.
 
-### Add/remove tracks via Drive
+### Add tracks via Drive
 
-Drive source is authoritative. Add or remove licensed MP3s in the existing configured Drive folder. Do not copy the whole library over SSH or maintain a second independent playlist.
+The Drive folder is an inbox: upload licensed MP3s, wait for the import, then delete them from Drive.
+The sync only adds. It never removes a track because it is gone from Drive.
 
-Preflight from the VM:
+- `radio-bartek-sync.timer` checks the folder ten minutes after the previous run.
+- `safeToDelete` in <https://radio.bartek.lol/api/now.json> lists the files still in Drive that are
+  already in the library. Delete from Drive only what is listed there.
+- Same content as an existing track: skipped. Same name, different content: replaces the track
+  (old file kept in quarantine for 14 days).
+- Downloads stop when less than 2 GiB would stay free; the unit then fails and the files stay in Drive.
+
+Run by hand:
 
 ```sh
-df -h /srv/radio
 sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
-  /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --dry-run --limit 40
-```
-
-Check `to_add`, `to_refresh`, `to_remove`, and samples locally before proceeding. **Known blocker (2026-12-21):** dry run returns `Drive listing suspiciously small: 4 unique MP3s`. gdown 7.0.0. No live library changes made. Keep sync timer disabled; repair/validate the folder listing first. Never bypass minimum-count or prune guards to make an empty listing pass.
-
-Once dry run is healthy and changes are expected:
-
-```sh
+  /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --dry-run
 sudo systemctl start radio-bartek-sync.service
 sudo journalctl -u radio-bartek-sync.service -n 100 --no-pager
 ```
 
-- Existing unit uses the same lock, venv and script, `--limit 40`; limit caps successful downloads, **not removals**. Repeat only if needed.
-- NFC/casefold filename matching; SHA-256 deduplication for new files; repeat Drive listing before removals. Library changes reflected at next-track selection; no restart normally needed.
-- Changed/removed/extra local tracks move to quarantine. Quarantine older than 14 days is purged during a live sync. Low-space guard: stop downloads when less than 2 GiB free before a download. Large prune safety stop and remote-count guards; do not casually use `--allow-large-prune`.
-- At verification: 15 GiB music, 59 MiB quarantine, 2.9 GiB available on root disk. Check free space before syncing or patching. Quarantine is not an off-VM backup.
+### Remove a track
 
-If only catalog/artwork needs rebuilding, use the same lock:
+On the VM, move it out of the library and rebuild the catalog; playout notices at the next track:
 
 ```sh
+sudo -u radio mkdir -p /srv/radio/quarantine/manual
+sudo -u radio mv "/srv/radio/music/TRACK.mp3" /srv/radio/quarantine/manual/
 sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
   /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --reindex-only
 ```
 
-For individual staged MP3 validation: `ffprobe -v error -show_streams -show_format -of json TRACK.mp3`. Verify filename/content against Drive and ownership before copying manually; next Drive sync may quarantine local-only files.
+For individual staged MP3 validation: `ffprobe -v error -show_streams -show_format -of json TRACK.mp3`.
 
 ### System updates
 
@@ -143,4 +142,4 @@ curl -fsSIL --max-time 10 https://radio.bartek.lol/radiobartek.mp3
 curl -fsS --max-time 10 'https://bartek.lol/api/radio-station?station=travny'
 ```
 
-HEAD checks HTTP only; listen in a real client to verify sustained audio. Source healthy but hub API fails: inspect Worker adapter, not library. Origin fails: inspect VM services, disk, Icecast, nginx and Tailscale. Sync fails: leave current playout alone. If needed, restore expected files from quarantine after confirming Drive source, then reindex. For config recovery use the last known-good backup; retain permissions and restart only affected services. The GitHub backup protects repository history, **not** VM disks or media. Confirm separate VM recovery coverage before risky changes.
+HEAD checks HTTP only; listen in a real client to verify sustained audio. Source healthy but hub API fails: inspect Worker adapter, not library. Origin fails: inspect VM services, disk, Icecast, nginx and Tailscale. Sync fails: leave current playout alone; the files are still in Drive. For config recovery use the last known-good backup; retain permissions and restart only affected services. The GitHub backup protects repository history, **not** VM disks or media. Confirm separate VM recovery coverage before risky changes.

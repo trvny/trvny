@@ -99,4 +99,5 @@
         <chroot>0</chroot>
         
     </security>
+<mount type="normal"><mount-name>/radiobartek.mp3</mount-name><charset>UTF-8</charset></mount>
 <listen-socket><port>8000</port><bind-address>::</bind-address></listen-socket></icecast>

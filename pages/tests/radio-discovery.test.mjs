@@ -36,7 +36,7 @@ test("Radio Bartek has one indexed canonical landing page and linked machine gui
   const graph = JSON.parse(jsonLd[1])["@graph"];
   const service = graph.find(node => node["@type"] === "RadioBroadcastService");
   assert.equal(service["@id"], "https://bartek.lol/radio/#service");
-  assert.equal(service.potentialAction.target, "https://radio.bartek.lol/radio.mp3");
+  assert.equal(service.potentialAction.target, "https://radio.bartek.lol/radiobartek.mp3");
   assert.equal(service.isAccessibleForFree, true);
   assert.equal(service.name, "Radio Bartek");
   assert.equal(service.broadcastDisplayName, "Radio Bartek");

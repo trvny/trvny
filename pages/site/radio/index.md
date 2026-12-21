@@ -9,12 +9,13 @@ The station page and hub share the same inline player; playback continues across
 The history lists tracks received for the selected station during this tab session.
 Start playback manually. Reloads and visits to another host open a new player.
 Standalone player: https://radio.bartek.lol/
-Direct stream: https://radio.bartek.lol/radio.mp3
+Direct stream: https://radio.bartek.lol/radiobartek.mp3 (`/radio.mp3` still works)
 
 ## Stream
 
 - Format: MP3 (audio/mpeg), original source bitrate (CBR or VBR; varies by track).
 - Playout: always-on shuffled library using Ezstream MP3 passthrough and Icecast distribution. No live transcoding or loudness processing.
+- In-stream metadata: ICY `StreamTitle` (artist - title) and `StreamUrl` (cover image), like Radio Paradise. Sent by the web status service; ezstream's own updates are off.
 - Service: Internet-only. No terrestrial broadcast frequency.
 - The hub defaults to Radio Bartek; Radio Paradise, Trójka, Czwórka and BBC Radio 1 remain available in the station picker.
 - Playback requires a user gesture in browsers that prevent autoplay.
@@ -29,7 +30,7 @@ Successful responses use JSON fields `title`, `artist`, `album`, `cover`, and `k
 Radio source API (richer state and queue):
 https://radio.bartek.lol/api/now.json
 
-A direct `https://radio.bartek.lol/*` request is redirected to the radio server's `*.ts.net` host. For audio players that dislike redirects, use https://travny-radio.taild44c6c.ts.net/radio.mp3 directly.
+A direct `https://radio.bartek.lol/*` request is redirected to the radio server's `*.ts.net` host. For audio players that dislike redirects, use https://radio-bartek.taild44c6c.ts.net/radiobartek.mp3 directly.
 
 The canonical station information and structured data live at https://bartek.lol/radio/. The audio and source metadata live on the radio server. The hub adapter normalizes existing metadata, not a second now-playing database.
 
@@ -46,8 +47,8 @@ Browser-native agents can call `get_travny_radio_now` on TRAVNY hub pages that s
 
 ## VM operations
 
-Verified on 2026-12-16. GCP project `travny`, Compute Engine instance `radio-bartek` (boot disk and Tailscale
-name are still `travny-radio`), zone `us-central1-a`, machine type `e2-micro`. Debian 13 (trixie). Direct SSH timed out; IAP SSH worked. VM-side code/configuration is not deployed by the hub Worker; a copy without secrets is in
+Verified on 2026-12-21. GCP project `travny`, Compute Engine instance `radio-bartek` (only the boot disk
+is still named `travny-radio`), zone `us-central1-a`, machine type `e2-micro`. Debian 13 (trixie). Direct SSH timed out; IAP SSH worked. VM-side code/configuration is not deployed by the hub Worker; a copy without secrets is in
 [`stuff/radio-vm`](https://github.com/trvny/trvny/tree/main/stuff/radio-vm).
 
 ### Connect
@@ -67,12 +68,12 @@ Or Compute Engine > VM instances > radio-bartek > SSH (authorized account). Do n
 | MP3 library (flat directory) | `/srv/radio/music` |
 | Catalog, rotation, sync state | `/srv/radio/{catalog,rotation,sync-state}.json` |
 | Cover cache, quarantined files | `/srv/radio/{artwork,quarantine}/` |
-| Playout | `travny-radio.service`, `/usr/local/bin/travny-radio-playout.py` |
-| Drive mirror | `travny-radio-sync.service`, `/usr/local/bin/travny-radio-sync.py` |
-| Sync timer | `travny-radio-sync.timer` (disabled/inactive at verification) |
-| Sync lock, Python venv | `/srv/radio/sync.lock`, `/opt/travny-radio-venv/` |
-| Web status publisher | `travny-radio-web-status.service`, `/usr/local/bin/travny-radio-web-status.py` |
-| Public server files | `/var/www/travny-radio/` (generated JSON and artwork) |
+| Playout | `radio-bartek.service`, `/usr/local/bin/radio-bartek-playout.py` |
+| Drive mirror | `radio-bartek-sync.service`, `/usr/local/bin/radio-bartek-sync.py` |
+| Sync timer | `radio-bartek-sync.timer` (disabled/inactive at verification) |
+| Sync lock, Python venv | `/srv/radio/sync.lock`, `/opt/radio-bartek-venv/` |
+| Web status publisher | `radio-bartek-web-status.service`, `/usr/local/bin/radio-bartek-web-status.py` |
+| Public server files | `/var/www/radio-bartek/` (generated JSON and artwork) |
 | Icecast | `icecast2.service`, `/etc/icecast2/icecast.xml` |
 | HTTPS and routing | `nginx.service`, `tailscaled.service` |
 
@@ -87,7 +88,7 @@ Preflight from the VM:
 ```sh
 df -h /srv/radio
 sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
-  /opt/travny-radio-venv/bin/python /usr/local/bin/travny-radio-sync.py --dry-run --limit 40
+  /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --dry-run --limit 40
 ```
 
 Check `to_add`, `to_refresh`, `to_remove`, and samples locally before proceeding. **Known blocker (2026-12-10):** dry run returned `Drive listing suspiciously small: 0 unique MP3s`. gdown 6.5.2. No live library changes made. Keep sync timer disabled; repair/validate the folder listing first. Never bypass minimum-count or prune guards to make an empty listing pass.
@@ -95,8 +96,8 @@ Check `to_add`, `to_refresh`, `to_remove`, and samples locally before proceeding
 Once dry run is healthy and changes are expected:
 
 ```sh
-sudo systemctl start travny-radio-sync.service
-sudo journalctl -u travny-radio-sync.service -n 100 --no-pager
+sudo systemctl start radio-bartek-sync.service
+sudo journalctl -u radio-bartek-sync.service -n 100 --no-pager
 ```
 
 - Existing unit uses the same lock, venv and script, `--limit 40`; limit caps successful downloads, **not removals**. Repeat only if needed.
@@ -108,7 +109,7 @@ If only catalog/artwork needs rebuilding, use the same lock:
 
 ```sh
 sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
-  /opt/travny-radio-venv/bin/python /usr/local/bin/travny-radio-sync.py --reindex-only
+  /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --reindex-only
 ```
 
 For individual staged MP3 validation: `ffprobe -v error -show_streams -show_format -of json TRACK.mp3`. Verify filename/content against Drive and ownership before copying manually; next Drive sync may quarantine local-only files.
@@ -131,14 +132,14 @@ Review config-file prompts; preserve local Icecast/radio settings. No unattended
 ### Diagnostics and recovery
 
 ```sh
-systemctl status travny-radio.service travny-radio-web-status.service icecast2.service nginx.service tailscaled.service --no-pager
-sudo journalctl -u travny-radio.service -u travny-radio-web-status.service -u icecast2.service --since '30 minutes ago' --no-pager
-sudo journalctl -u travny-radio-sync.service -n 100 --no-pager
-systemctl is-enabled travny-radio-sync.timer
+systemctl status radio-bartek.service radio-bartek-web-status.service icecast2.service nginx.service tailscaled.service --no-pager
+sudo journalctl -u radio-bartek.service -u radio-bartek-web-status.service -u icecast2.service --since '30 minutes ago' --no-pager
+sudo journalctl -u radio-bartek-sync.service -n 100 --no-pager
+systemctl is-enabled radio-bartek-sync.timer
 df -h /srv/radio
 free -h
 curl -fsSL --max-time 10 https://radio.bartek.lol/api/now.json
-curl -fsSIL --max-time 10 https://radio.bartek.lol/radio.mp3
+curl -fsSIL --max-time 10 https://radio.bartek.lol/radiobartek.mp3
 curl -fsS --max-time 10 'https://bartek.lol/api/radio-station?station=travny'
 ```
 

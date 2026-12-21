@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TRAVNY Radio AutoDJ: shuffled MP3 passthrough via ezstream/libshout."""
+"""Radio Bartek AutoDJ: shuffled MP3 passthrough via ezstream/libshout."""
 from __future__ import annotations
 
 import datetime as dt
@@ -113,30 +113,6 @@ def next_track() -> int:
     return 0
 
 
-def metadata() -> int:
-    state = read_state()
-    name = state.get("current_file", "")
-    entry = {}
-    try:
-        tracks = json.loads(CATALOG.read_text(encoding="utf-8")).get("tracks", [])
-        entry = next((track for track in tracks if track.get("file") == name), {})
-    except (OSError, ValueError):
-        pass
-    artist = str(entry.get("artist") or "").strip()
-    title = str(entry.get("title") or Path(name).stem).strip()
-    arg = sys.argv[1] if len(sys.argv) > 1 else ""
-    if arg == "artist":
-        result = artist
-    elif arg == "title":
-        result = title
-    elif arg:
-        result = ""
-    else:
-        result = " - ".join(x for x in (artist, title) if x)
-    print(" ".join(result.replace("\n", " ").split()), flush=True)
-    return 0
-
-
 def config_tree(password: str, mount: str) -> ET.Element:
     root = ET.Element("ezstream")
     servers = ET.SubElement(root, "servers")
@@ -152,7 +128,7 @@ def config_tree(password: str, mount: str) -> ET.Element:
     for key, value in {
         "name": "default", "server": "default", "intake": "default",
         "mountpoint": mount, "format": "MP3", "public": "0",
-        "stream_name": "TRAVNY Radio",
+        "stream_name": "Radio Bartek",
         "stream_description": "Original MP3 passthrough AutoDJ",
     }.items():
         ET.SubElement(stream, key).text = value
@@ -160,19 +136,18 @@ def config_tree(password: str, mount: str) -> ET.Element:
     intake = ET.SubElement(intakes, "intake")
     for key, value in {
         "name": "default", "type": "program",
-        "filename": "/usr/local/bin/travny-radio-next", "stream_once": "0",
+        "filename": "/usr/local/bin/radio-bartek-next", "stream_once": "0",
     }.items():
         ET.SubElement(intake, key).text = value
+    # ICY title and cover come from radio-bartek-web-status.py; ezstream cannot send StreamUrl.
     meta = ET.SubElement(root, "metadata")
-    ET.SubElement(meta, "program").text = "/usr/local/bin/travny-radio-metadata"
-    ET.SubElement(meta, "format_str").text = "@s@"
-    ET.SubElement(meta, "normalize_strings").text = "1"
+    ET.SubElement(meta, "no_updates").text = "Yes"
     return root
 
 
 def run_stream() -> int:
     password = os.environ["RADIO_SOURCE_PASSWORD"]
-    mount = os.environ.get("RADIO_MOUNT", "/radio.mp3")
+    mount = os.environ.get("RADIO_MOUNT", "/radiobartek.mp3")
     if not mount.startswith("/") or not mount.endswith(".mp3"):
         raise ValueError("Invalid radio mount")
     directory = Path(os.environ.get("RADIO_RUNTIME_DIR", str(HOME / ".ezstream")))
@@ -216,8 +191,6 @@ if __name__ == "__main__":
     command = Path(sys.argv[0]).name
     if "--self-test" in sys.argv:
         sys.exit(self_test())
-    if command == "travny-radio-next" or "--next" in sys.argv:
+    if command == "radio-bartek-next" or "--next" in sys.argv:
         sys.exit(next_track())
-    if command == "travny-radio-metadata" or "--metadata" in sys.argv:
-        sys.exit(metadata())
     sys.exit(run_stream())

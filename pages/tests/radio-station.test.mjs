@@ -12,7 +12,7 @@ test('BBC returns a verified current track and safe artwork', async t => {
   }]})); });
   const response=await onRequestGet(request('bbc1'));
   assert.equal(sentHeaders.accept,'application/json');
-  assert.match(sentHeaders['user-agent'],/TRAVNY Radio/);
+  assert.match(sentHeaders['user-agent'],/Radio Bartek/);
   assert.deepEqual(await response.json(),{title:'Track',artist:'Artist',album:'',cover:'https://ichef.bbci.co.uk/images/ic/400x400/abc.jpg',kind:'track'});
 });
 
@@ -113,13 +113,13 @@ test('Radio Bartek returns live metadata and verified album art', async t => {
     }));
   });
   const response=await onRequestGet(request('travny'));
-  assert.equal(url,'https://travny-radio.taild44c6c.ts.net/api/now.json');
+  assert.equal(url,'https://radio-bartek.taild44c6c.ts.net/api/now.json');
   assert.equal(opts.headers.accept,'application/json');
   assert.equal(response.status,200);
   assert.equal(response.headers.get('cache-control'),'public, max-age=0, s-maxage=5');
   assert.deepEqual(await response.json(),{
     title:'Current Mix',artist:'DJ TRAVNY',album:'Live Album',
-    cover:'https://travny-radio.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg',kind:'track',
+    cover:'https://radio-bartek.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg',kind:'track',
   });
 });
 

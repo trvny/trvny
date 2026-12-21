@@ -7,4 +7,4 @@
 - [Hub LLM guide](https://bartek.lol/llms.txt)
 - [Full LLM guide](https://bartek.lol/llms-full.txt)
 - [Public now-playing API](https://bartek.lol/api/radio-station?station=travny)
-- [Live MP3 stream](https://radio.bartek.lol/radio.mp3)
+- [Live MP3 stream](https://radio.bartek.lol/radiobartek.mp3)

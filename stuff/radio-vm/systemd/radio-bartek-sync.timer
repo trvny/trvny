@@ -5,7 +5,7 @@ Description=Mirror Google Drive MP3s every ten minutes
 OnActiveSec=2min
 OnUnitInactiveSec=10min
 AccuracySec=30s
-Unit=travny-radio-sync.service
+Unit=radio-bartek-sync.service
 
 [Install]
 WantedBy=timers.target

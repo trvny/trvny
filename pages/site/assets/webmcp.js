@@ -148,9 +148,9 @@
             title: str(current.title),
             artist: str(current.artist),
             album: str(current.album),
-            cover: /^https:\/\/travny-radio\.taild44c6c\.ts\.net\/artwork\/[a-f0-9]{20}\.(?:jpg|png)$/.test(cover) ? cover : "",
+            cover: /^https:\/\/radio-bartek\.taild44c6c\.ts\.net\/artwork\/[a-f0-9]{20}\.(?:jpg|png)$/.test(cover) ? cover : "",
           },
-          streamUrl: freeHub ? "https://travny-radio.taild44c6c.ts.net/radio.mp3" : "https://radio.bartek.lol/radio.mp3",
+          streamUrl: freeHub ? "https://radio-bartek.taild44c6c.ts.net/radiobartek.mp3" : "https://radio.bartek.lol/radiobartek.mp3",
           playerUrl: hubOrigin + "/#radio",
           infoUrl: hubOrigin + "/radio/",
         };

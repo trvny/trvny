@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
-"""Publish safe now-playing JSON and ID3 cover thumbnails from radio state."""
+"""Publish now-playing JSON, cover thumbnails and ICY title + cover from radio state."""
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import shutil
 import time
+import urllib.parse
+import urllib.request
 
 ROOT = Path("/srv/radio")
 STATE = ROOT / "rotation.json"
 CATALOG = ROOT / "catalog.json"
 COVERS = ROOT / "artwork"
-PUBLIC = Path("/var/www/travny-radio")
+PUBLIC = Path("/var/www/radio-bartek")
 OUT = PUBLIC / "api" / "now.json"
 PUBLIC_COVERS = PUBLIC / "artwork"
+ICECAST = "http://127.0.0.1:8000"
+MOUNT = os.environ.get("RADIO_MOUNT", "/radiobartek.mp3")
+PUBLIC_URL = os.environ.get("RADIO_PUBLIC_URL", "").rstrip("/")
+PASSWORD = os.environ.get("RADIO_SOURCE_PASSWORD", "")
+ICY_CHECK_SECONDS = 15
 
 
 def load(path: Path) -> dict:
@@ -78,7 +87,36 @@ def render(rotation: dict, catalog: list[dict]) -> dict:
     }
 
 
-def publish() -> None:
+def icy_fields(song: dict) -> tuple[str, str]:
+    title = " - ".join(x for x in (song.get("artist"), song.get("title")) if x)
+    # "';" would end the ICY StreamTitle field early.
+    title = " ".join(title.split()).replace("';", "\u2019;")
+    cover = PUBLIC_URL + (song.get("cover") or "/logo.png") if PUBLIC_URL else ""
+    return title, cover
+
+
+def push_icy(song: dict) -> None:
+    title, cover = icy_fields(song)
+    fields = {"mode": "updinfo", "mount": MOUNT, "charset": "UTF-8", "song": title}
+    if cover:
+        fields["url"] = cover
+    request = urllib.request.Request(ICECAST + "/admin/metadata?" + urllib.parse.urlencode(fields))
+    token = base64.b64encode(f"source:{PASSWORD}".encode()).decode()
+    request.add_header("Authorization", "Basic " + token)
+    with urllib.request.urlopen(request, timeout=5):
+        pass
+
+
+def icy_title() -> str:
+    with urllib.request.urlopen(ICECAST + "/status-json.xsl", timeout=5) as response:
+        source = json.load(response)["icestats"].get("source") or []
+    for item in source if isinstance(source, list) else [source]:
+        if str(item.get("listenurl", "")).endswith(MOUNT):
+            return str(item.get("title") or "")
+    return ""
+
+
+def publish() -> dict:
     rotation = load(STATE)
     catalog = load(CATALOG).get("tracks") or []
     mirrored = mirror_covers(catalog)
@@ -91,6 +129,7 @@ def publish() -> None:
     if mirrored:
         print(f"MIRRORED_COVERS={mirrored}", flush=True)
     print(f"NOW_PLAYING={output['song']['title'] if output['song'] else 'unknown'} CATALOG={len(catalog)}", flush=True)
+    return output
 
 
 if __name__ == "__main__":
@@ -101,13 +140,26 @@ if __name__ == "__main__":
         publish()
     else:
         last = (None, None)
+        song = None
+        pending = False
+        checked = 0.0
         while True:
             try:
                 stamp = (STATE.stat().st_mtime_ns if STATE.exists() else None,
                          CATALOG.stat().st_mtime_ns if CATALOG.exists() else None)
                 if stamp != last:
-                    publish()
+                    song = publish()["song"]
                     last = stamp
+                    pending = True
+                # Icecast forgets the title when it or the source restarts.
+                now = time.monotonic()
+                if song and not pending and now - checked >= ICY_CHECK_SECONDS:
+                    checked = now
+                    pending = icy_title() != icy_fields(song)[0]
+                if song and pending:
+                    push_icy(song)
+                    pending = False
+                    checked = now
             except Exception as exc:
                 print(f"PUBLISH_ERROR={type(exc).__name__} {exc}", flush=True)
-            time.sleep(3)
+            time.sleep(1)

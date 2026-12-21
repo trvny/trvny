@@ -312,7 +312,7 @@ test("swiping while playing switches the stream once", async () => {
 test("Radio Bartek is the default MP3 station with live cover and metadata", async () => {
   const p = await player({ stationMetadata: {
     title:"Current title",artist:"Current artist",album:"Test album",
-    cover:"https://travny-radio.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg",kind:"track",
+    cover:"https://radio-bartek.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg",kind:"track",
   }});
   await p.flush();
   assert.equal(p.station.value,"travny");

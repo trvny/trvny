@@ -91,7 +91,7 @@ sudo -u radio /usr/bin/flock -n /srv/radio/sync.lock \
   /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --dry-run --limit 40
 ```
 
-Check `to_add`, `to_refresh`, `to_remove`, and samples locally before proceeding. **Known blocker (2026-12-10):** dry run returned `Drive listing suspiciously small: 0 unique MP3s`. gdown 6.5.2. No live library changes made. Keep sync timer disabled; repair/validate the folder listing first. Never bypass minimum-count or prune guards to make an empty listing pass.
+Check `to_add`, `to_refresh`, `to_remove`, and samples locally before proceeding. **Known blocker (2026-12-21):** dry run returns `Drive listing suspiciously small: 4 unique MP3s`. gdown 7.0.0. No live library changes made. Keep sync timer disabled; repair/validate the folder listing first. Never bypass minimum-count or prune guards to make an empty listing pass.
 
 Once dry run is healthy and changes are expected:
 

@@ -123,13 +123,15 @@ def tags_for(path: Path) -> dict:
 def rebuild_catalog() -> tuple[int, int]:
     ART.mkdir(parents=True, exist_ok=True)
     catalog = []
+    failed = []
     for paths in sorted(music_files().values(), key=lambda group: group[0].name.casefold()):
         for path in paths:
             try:
                 catalog.append(tags_for(path))
             except Exception as error:
+                failed.append(path.name)
                 print(f"METADATA_FAILED {path.name}: {error}", flush=True)
-    atomic_json(INDEX, {"tracks": catalog})
+    atomic_json(INDEX, {"tracks": catalog, "failed": failed})
     return len(catalog), sum(bool(track["artwork"]) for track in catalog)
 
 
@@ -218,10 +220,11 @@ def purge_old_quarantine() -> None:
 
 def catalog_is_stale() -> bool:
     try:
-        tracks = json.loads(INDEX.read_text(encoding="utf-8")).get("tracks", [])
+        catalog = json.loads(INDEX.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return True
-    listed = {track.get("file") for track in tracks}
+    listed = {track.get("file") for track in catalog.get("tracks", [])}
+    listed.update(catalog.get("failed", []))
     return listed != {path.name for paths in music_files().values() for path in paths}
 
 
@@ -263,11 +266,15 @@ def sync(limit: int, dry_run: bool) -> int:
         try:
             fetch(file_id, part)
             duplicate = content_duplicate(part, before, cache)
-            if duplicate:
+            # A same-named track with other content is still replaced, even if the upload
+            # also matches some third file.
+            if duplicate and (not existing or key_for(duplicate) == key):
                 part.unlink()
                 duplicates += 1
                 print(f"SKIP_IDENTICAL_CONTENT {name} = {duplicate}", flush=True)
-                backed_by[file_id] = duplicate
+                # Same-name entries are superseded by a later replacement, not restored.
+                if key_for(duplicate) != key:
+                    backed_by[file_id] = duplicate
             else:
                 if existing:
                     quarantine(existing, QUARANTINE / datetime.now().strftime("%Y%m%d-%H%M%S"))

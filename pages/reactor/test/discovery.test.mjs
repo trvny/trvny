@@ -89,7 +89,12 @@ test('sitemap includes canonical post URLs from one current archive index read',
     'https://bartek.lol/shitpost/posts/gh-124-1',
     'https://bartek.lol/shitpost/posts/gh-123-1',
   ]);
-  assert.doesNotMatch(xml, /<lastmod>/);
+  assert.deepEqual([...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((match) => match[1]), [
+    '2026-12-11T12:00:00.000Z', // home: newest post
+    '2026-12-11T12:00:00.000Z', // archive: newest post
+    '2026-12-11T12:00:00.000Z',
+    '2026-12-10T12:00:00.000Z',
+  ]);
 });
 
 test('sitemap recovers older post URLs from a legacy index', async () => {

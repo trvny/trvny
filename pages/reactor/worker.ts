@@ -569,8 +569,15 @@ export function renderJsonFeed(posts: PublishedPost[], siteUrl = SITE_URL) {
 
 function renderSitemap(entries: IndexEntry[], siteUrl: string) {
   const posts = entries.slice(0, 49_998); // Sitemap URL limit minus home and archive.
-  const paths = ['/', '/archive', ...posts.map(({ id }) => '/posts/' + id)];
-  const urls = paths.map((path) => `  <url><loc>${escapeXml(siteUrl + path)}</loc></url>`).join('\n');
+  // lastmod: post publication date; home/archive change with the newest post.
+  const newest = posts[0]?.published_at;
+  const items = [
+    { path: '/', lastmod: newest },
+    { path: '/archive', lastmod: newest },
+    ...posts.map(({ id, published_at }) => ({ path: '/posts/' + id, lastmod: published_at })),
+  ];
+  const urls = items.map(({ path, lastmod }) =>
+    `  <url><loc>${escapeXml(siteUrl + path)}</loc>${lastmod ? `<lastmod>${escapeXml(lastmod)}</lastmod>` : ''}</url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 

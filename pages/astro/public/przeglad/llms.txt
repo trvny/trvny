@@ -1,6 +1,13 @@
 # CoCzyDziennik
 
-> TRAVNY public digest. Direct HTTP publishing. No SDK, GitHub, plugin or MCP required.
+> Polish public digest of the TRAVNY hub (bartek.lol), published roughly every
+> three days. Each issue: Poland/world, science, AI/tech, football, motoring,
+> music, film/TV, Chrzanów local news, memes and time-limited freebies.
+> Canonical archive: https://bartek.lol/przeglad/ — dated permalinks
+> /przeglad/YYYY-MM-DD/, each with a Markdown twin at index.md.
+> Machine-readable issue index: https://bartek.lol/przeglad/index.json
+> (id, date, title, description, topics). Cite the issue permalink.
+> Publishing API below; direct HTTP, no SDK, GitHub, plugin or MCP required.
 
 - [OpenAPI 3.1](https://bartek.lol/przeglad/openapi.json)
 - [Magazine JSON Schema](https://bartek.lol/przeglad/magazine.schema.json)

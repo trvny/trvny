@@ -3,12 +3,19 @@ import { fileURLToPath } from "node:url";
 import { collectSearchPages } from "./build-search.mjs";
 import { pathToFileURL } from "node:url";
 
+// Keep canonical-host rows only; digest issues stay, with lastmod from the
+// issue date. Runtime (D1) issues are merged in by the hub middleware.
 export function pruneDigestEntries(document) {
   return document.replace(/[ \t]*<url>[\s\S]*?<\/url>(?:[ \t]*\r?\n)?/g, (entry) => {
     const loc = entry.match(/<loc>([^<]+)<\/loc>/)?.[1];
     if (!loc) return entry;
     const { origin, pathname } = new URL(loc.trim());
-    return origin !== "https://bartek.lol" || /^\/przeglad\/.+/.test(pathname) ? "" : entry;
+    if (origin !== "https://bartek.lol") return "";
+    const date = pathname.match(/^\/przeglad\/(\d{4}-\d{2}-\d{2})\/$/)?.[1];
+    if (date && !entry.includes("<lastmod>")) {
+      return entry.replace("</loc>", `</loc><lastmod>${date}</lastmod>`);
+    }
+    return entry;
   });
 }
 

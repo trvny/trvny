@@ -9,7 +9,7 @@ test('published sitemap pages have canonical metadata, icons and shared local fo
   const sitemap = await readFile(new URL('sitemap.xml', site), 'utf8');
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]));
   const pages = (await collectSearchPages(fileURLToPath(site)))
-    .map(({ path }) => path).filter(path => !/^\/przeglad\/.+/.test(path));
+    .map(({ path }) => path);
   assert.deepEqual(urls.map(url => url.pathname), pages);
   for (const url of urls) {
     assert.equal(url.origin, 'https://bartek.lol');

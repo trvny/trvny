@@ -166,11 +166,44 @@ async function mergedDigestIndex(context) {
   return [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id));
 }
 
+// Static sitemap rows come from the build; runtime digest issues live in D1
+// and publish without a rebuild, so merge them in at request time.
+async function hubSitemap(context) {
+  // Fetch without conditional validators: a 304 from the static asset would
+  // skip the D1 merge and keep serving the pre-merge sitemap.
+  const asset = context.env?.ASSETS
+    ? await context.env.ASSETS.fetch(new URL("/sitemap.xml", ORIGIN).href)
+    : await context.next();
+  if (!asset.ok) return asset;
+  try {
+    const [xml, issues] = await Promise.all([asset.clone().text(), mergedDigestIndex(context)]);
+    const known = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc));
+    const rows = issues
+      .filter(issue => /^\d{4}-\d{2}-\d{2}$/.test(issue.id) && !known.has(`${ORIGIN}/przeglad/${issue.id}/`))
+      .map(issue => `  <url><loc>${ORIGIN}/przeglad/${issue.id}/</loc><lastmod>${String(issue.updated || issue.date || issue.id).slice(0, 10)}</lastmod></url>\n`)
+      .join("");
+    const body = rows ? xml.replace("</urlset>", rows + "</urlset>") : xml;
+    const headers = new Headers(asset.headers);
+    headers.set("content-type", "application/xml; charset=utf-8");
+    headers.delete("content-length");
+    headers.delete("etag");
+    headers.delete("last-modified");
+    return new Response(context.request.method === "HEAD" ? null : body, { status: asset.status, headers });
+  } catch {
+    return asset;
+  }
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
   const sitemap = await crossSiteSitemap(context, url);
   if (sitemap) return sitemap;
+
+  if (["GET", "HEAD"].includes(context.request.method)
+    && url.pathname === "/sitemap.xml" && url.origin === ORIGIN) {
+    return withPreviewNoindex(await hubSitemap(context), url.hostname);
+  }
 
   if (REDIRECT_HOSTS.has(url.hostname)) {
     url.protocol = "https:";

@@ -91,6 +91,8 @@ def icy_fields(song: dict) -> tuple[str, str]:
     title = " - ".join(x for x in (song.get("artist"), song.get("title")) if x)
     # "';" would end the ICY StreamTitle field early.
     title = " ".join(title.split()).replace("';", "\u2019;")
+    # Icecast drops the whole update above 4080 bytes; leave room for StreamUrl.
+    title = title.encode("utf-8")[:1000].decode("utf-8", "ignore")
     cover = PUBLIC_URL + (song.get("cover") or "/logo.png") if PUBLIC_URL else ""
     return title, cover
 

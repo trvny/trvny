@@ -37,6 +37,4 @@ Reported by review of this copy on 2026-12-16; the code here is as it runs, none
 - `www/app.js`: progress bar jumps back on each poll (`updatedAt` is used as current server time).
 - `radio-bartek-web-status.py`: can keep reporting `live: true` after playout stops; an interrupted cover copy
   leaves a truncated public image that is never retried.
-- `radio-bartek-sync.py`: duplicates can point at a track replaced in the same run; a case-only duplicate can break
-  an update run; cover cache is keyed by name, so a new cover is ignored; newlines in file names are accepted.
 - `nginx/radio.conf`: locations with their own `add_header` drop the server-level security headers.

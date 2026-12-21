@@ -1,5 +1,5 @@
 [Unit]
-Description=Mirror Google Drive MP3s every ten minutes
+Description=Check the Google Drive inbox every ten minutes
 
 [Timer]
 OnActiveSec=2min

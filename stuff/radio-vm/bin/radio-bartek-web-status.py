@@ -16,6 +16,7 @@ import urllib.request
 ROOT = Path("/srv/radio")
 STATE = ROOT / "rotation.json"
 CATALOG = ROOT / "catalog.json"
+SYNC_STATE = ROOT / "sync-state.json"
 COVERS = ROOT / "artwork"
 PUBLIC = Path("/var/www/radio-bartek")
 OUT = PUBLIC / "api" / "now.json"
@@ -46,14 +47,14 @@ def mirror_covers(tracks: list[dict]) -> int:
             continue
         source = COVERS / name
         dest = PUBLIC_COVERS / name
-        if source.is_file() and not dest.is_file():
+        if source.is_file() and (not dest.is_file() or dest.stat().st_mtime_ns < source.stat().st_mtime_ns):
             shutil.copyfile(source, dest)
             dest.chmod(0o644)
             copied += 1
     return copied
 
 
-def render(rotation: dict, catalog: list[dict]) -> dict:
+def render(rotation: dict, catalog: list[dict], added: list[dict] | None = None) -> dict:
     entries = {entry.get("file"): entry for entry in catalog}
     current = rotation.get("current_file")
     meta = entries.get(current, {})
@@ -83,6 +84,7 @@ def render(rotation: dict, catalog: list[dict]) -> dict:
         "position": index,
         "cycleSize": len(order),
         "librarySize": len(catalog),
+        "recentlyAdded": added or [],
         "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
     }
 
@@ -122,7 +124,7 @@ def publish() -> dict:
     rotation = load(STATE)
     catalog = load(CATALOG).get("tracks") or []
     mirrored = mirror_covers(catalog)
-    output = render(rotation, catalog)
+    output = render(rotation, catalog, load(SYNC_STATE).get("added"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     tmp = OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(output, ensure_ascii=False), encoding="utf-8")

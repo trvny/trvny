@@ -168,7 +168,7 @@ async function mergedDigestIndex(context) {
 
 // Static sitemap rows come from the build; runtime digest issues live in D1
 // and publish without a rebuild, so merge them in at request time.
-async function hubSitemap(context, url) {
+async function hubSitemap(context) {
   const asset = await context.next();
   if (!asset.ok || context.request.method === "HEAD") return asset;
   try {
@@ -197,7 +197,7 @@ export async function onRequest(context) {
 
   if (["GET", "HEAD"].includes(context.request.method)
     && url.pathname === "/sitemap.xml" && url.origin === ORIGIN) {
-    return withPreviewNoindex(await hubSitemap(context, url), url.hostname);
+    return withPreviewNoindex(await hubSitemap(context), url.hostname);
   }
 
   if (REDIRECT_HOSTS.has(url.hostname)) {

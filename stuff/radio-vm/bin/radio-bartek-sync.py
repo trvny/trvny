@@ -299,8 +299,9 @@ def sync(limit: int, dry_run: bool) -> int:
             # Outside the try: a failed state write is not a failed download.
             imported[file_id] = name
             atomic_json(STATE, state)
-    # Every inbox file that is already in the library, so nothing drops off the list early.
-    state["safe_to_delete"] = sorted({name for file_id, name in inbox if file_id in imported}, key=str.casefold)
+    # Drive allows two files with one name: list a name only once all of them are imported.
+    waiting = {name for file_id, name in inbox if file_id not in imported}
+    state["safe_to_delete"] = sorted({name for _, name in inbox} - waiting, key=str.casefold)
     atomic_json(STATE, state)
     if state.get("catalog_dirty") or catalog_is_stale():
         total, covers = rebuild_catalog()

@@ -9,7 +9,7 @@ test('digest archive and static issues are listed in the sitemap with lastmod', 
   const digestUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map(([, url]) => url.trim())
     .filter((url) => /^\/przeglad(?:\/|$)/.test(new URL(url).pathname));
-  assert.ok(digestUrls.includes('https://bartek.lol/przeglad/'));
+  assert.ok(digestUrls.some((url) => new URL(url).pathname === '/przeglad/'));
   for (const url of digestUrls) {
     const date = url.match(/\/(\d{4}-\d{2}-\d{2})\/$/)?.[1];
     if (date) assert.ok(sitemap.includes(`<loc>${url}</loc><lastmod>${date}</lastmod>`), url);

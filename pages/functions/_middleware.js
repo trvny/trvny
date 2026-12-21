@@ -169,8 +169,12 @@ async function mergedDigestIndex(context) {
 // Static sitemap rows come from the build; runtime digest issues live in D1
 // and publish without a rebuild, so merge them in at request time.
 async function hubSitemap(context) {
-  const asset = await context.next();
-  if (!asset.ok || context.request.method === "HEAD") return asset;
+  // Fetch without conditional validators: a 304 from the static asset would
+  // skip the D1 merge and keep serving the pre-merge sitemap.
+  const asset = context.env?.ASSETS
+    ? await context.env.ASSETS.fetch(new URL("/sitemap.xml", ORIGIN).href)
+    : await context.next();
+  if (!asset.ok) return asset;
   try {
     const [xml, issues] = await Promise.all([asset.clone().text(), mergedDigestIndex(context)]);
     const known = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc));
@@ -183,7 +187,8 @@ async function hubSitemap(context) {
     headers.set("content-type", "application/xml; charset=utf-8");
     headers.delete("content-length");
     headers.delete("etag");
-    return new Response(body, { status: asset.status, headers });
+    headers.delete("last-modified");
+    return new Response(context.request.method === "HEAD" ? null : body, { status: asset.status, headers });
   } catch {
     return asset;
   }

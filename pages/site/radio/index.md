@@ -84,11 +84,12 @@ Radio scripts and state run as user `radio`. Custom systemd units under `/etc/sy
 The Drive folder is an inbox: upload licensed MP3s, wait for the import, then delete them from Drive.
 The sync only adds. It never removes a track because it is gone from Drive.
 
-- The folder is checked once a day. To import right after an upload:
-  `gcloud compute ssh radio-bartek --tunnel-through-iap --command 'sudo systemctl start radio-bartek-sync.service'`.
+- The folder is checked once a day. To import right after an upload, start a run (if one is already
+  going, let it finish first: a second start only joins it):
+  `gcloud compute ssh radio-bartek --project=travny --zone=us-central1-a --tunnel-through-iap --command 'sudo systemctl start radio-bartek-sync.service'`
 - `safeToDelete` in <https://radio.bartek.lol/api/now.json> lists the files still in Drive that are
-  already in the library. It reflects the last run: run the sync after uploading, then delete only
-  what is listed. One run imports up to 40 tracks.
+  already in the library, as of the last run (published a few seconds after it ends). Delete only what
+  is listed, and nothing uploaded since that run started. One run imports up to 40 tracks.
 - Same content as an existing track: skipped. Same name, different content: replaces the track
   (old file kept in quarantine for 14 days).
 - Downloads stop when less than 2 GiB would stay free; the unit then fails and the files stay in Drive.

@@ -70,7 +70,7 @@ Or Compute Engine > VM instances > radio-bartek > SSH (authorized account). Do n
 | Cover cache, quarantined files | `/srv/radio/{artwork,quarantine}/` |
 | Playout | `radio-bartek.service`, `/usr/local/bin/radio-bartek-playout.py` |
 | Drive import | `radio-bartek-sync.service`, `/usr/local/bin/radio-bartek-sync.py` |
-| Sync timer | `radio-bartek-sync.timer` (every ten minutes) |
+| Sync timer | `radio-bartek-sync.timer` (daily, 05:00 Europe/Warsaw) |
 | Sync lock, Python venv | `/srv/radio/sync.lock`, `/opt/radio-bartek-venv/` |
 | Web status publisher | `radio-bartek-web-status.service`, `/usr/local/bin/radio-bartek-web-status.py` |
 | Public server files | `/var/www/radio-bartek/` (generated JSON and artwork) |
@@ -84,9 +84,11 @@ Radio scripts and state run as user `radio`. Custom systemd units under `/etc/sy
 The Drive folder is an inbox: upload licensed MP3s, wait for the import, then delete them from Drive.
 The sync only adds. It never removes a track because it is gone from Drive.
 
-- `radio-bartek-sync.timer` checks the folder ten minutes after the previous run.
+- The folder is checked once a day. To import right after an upload:
+  `gcloud compute ssh radio-bartek --tunnel-through-iap --command 'sudo systemctl start radio-bartek-sync.service'`.
 - `safeToDelete` in <https://radio.bartek.lol/api/now.json> lists the files still in Drive that are
-  already in the library. Delete from Drive only what is listed there.
+  already in the library. It reflects the last run: run the sync after uploading, then delete only
+  what is listed. One run imports up to 40 tracks.
 - Same content as an existing track: skipped. Same name, different content: replaces the track
   (old file kept in quarantine for 14 days).
 - Downloads stop when less than 2 GiB would stay free; the unit then fails and the files stay in Drive.

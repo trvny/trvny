@@ -1,10 +1,10 @@
 [Unit]
-Description=Check the Google Drive inbox every ten minutes
+Description=Daily check of the Google Drive inbox
 
 [Timer]
-OnActiveSec=2min
-OnUnitInactiveSec=10min
-AccuracySec=30s
+OnCalendar=*-*-* 05:00 Europe/Warsaw
+Persistent=true
+AccuracySec=5min
 Unit=radio-bartek-sync.service
 
 [Install]

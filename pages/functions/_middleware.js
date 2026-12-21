@@ -166,11 +166,39 @@ async function mergedDigestIndex(context) {
   return [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id));
 }
 
+// Static sitemap rows come from the build; runtime digest issues live in D1
+// and publish without a rebuild, so merge them in at request time.
+async function hubSitemap(context, url) {
+  const asset = await context.next();
+  if (!asset.ok || context.request.method === "HEAD") return asset;
+  try {
+    const [xml, issues] = await Promise.all([asset.clone().text(), mergedDigestIndex(context)]);
+    const known = new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc));
+    const rows = issues
+      .filter(issue => /^\d{4}-\d{2}-\d{2}$/.test(issue.id) && !known.has(`${ORIGIN}/przeglad/${issue.id}/`))
+      .map(issue => `  <url><loc>${ORIGIN}/przeglad/${issue.id}/</loc><lastmod>${String(issue.updated || issue.date || issue.id).slice(0, 10)}</lastmod></url>\n`)
+      .join("");
+    const body = rows ? xml.replace("</urlset>", rows + "</urlset>") : xml;
+    const headers = new Headers(asset.headers);
+    headers.set("content-type", "application/xml; charset=utf-8");
+    headers.delete("content-length");
+    headers.delete("etag");
+    return new Response(body, { status: asset.status, headers });
+  } catch {
+    return asset;
+  }
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
   const sitemap = await crossSiteSitemap(context, url);
   if (sitemap) return sitemap;
+
+  if (["GET", "HEAD"].includes(context.request.method)
+    && url.pathname === "/sitemap.xml" && url.origin === ORIGIN) {
+    return withPreviewNoindex(await hubSitemap(context, url), url.hostname);
+  }
 
   if (REDIRECT_HOSTS.has(url.hostname)) {
     url.protocol = "https:";

@@ -51,7 +51,7 @@ node scripts/build-badge-previews.mjs
 # Render shared navigation and SEO once for known static HTML routes.
 node scripts/build-static-shell.mjs
 
-# Build from canonical HTML. Keep only the digest archive.
+# Build from canonical HTML, digest issues included.
 node scripts/sitemap-variants.mjs
 
 # Agent-readable variants from the same published HTML.

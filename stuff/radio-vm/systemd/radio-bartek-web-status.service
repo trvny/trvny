@@ -1,0 +1,21 @@
+[Unit]
+Description=Radio Bartek web status publisher
+After=radio-bartek.service
+Wants=radio-bartek.service
+
+[Service]
+Type=simple
+User=radio
+Group=radio
+EnvironmentFile=/etc/radio/radio.env
+ExecStart=/usr/bin/python3 /usr/local/bin/radio-bartek-web-status.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/radio-bartek/api /var/www/radio-bartek/artwork
+ReadOnlyPaths=/srv/radio
+MemoryMax=90M
+
+[Install]
+WantedBy=multi-user.target

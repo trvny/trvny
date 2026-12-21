@@ -1,5 +1,5 @@
 [Unit]
-Description=TRAVNY Radio direct MP3 passthrough playout
+Description=Radio Bartek direct MP3 passthrough playout
 After=network-online.target icecast2.service
 Wants=network-online.target
 Requires=icecast2.service
@@ -10,7 +10,7 @@ User=radio
 Group=radio
 WorkingDirectory=/srv/radio
 EnvironmentFile=/etc/radio/radio.env
-ExecStart=/usr/bin/python3 /usr/local/bin/travny-radio-playout.py
+ExecStart=/usr/bin/python3 /usr/local/bin/radio-bartek-playout.py
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

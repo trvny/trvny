@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mirror public Drive MP3s into TRAVNY Radio. Drive is authoritative."""
+"""Mirror public Drive MP3s into Radio Bartek. Drive is authoritative."""
 from __future__ import annotations
 
 import argparse

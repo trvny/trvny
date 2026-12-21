@@ -28,7 +28,7 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
       radioCalls.push({ url, options });
       return Response.json({
         kind: "track", title: "Current Mix", artist: "DJ", album: "Album",
-        cover: "https://travny-radio.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg",
+        cover: "https://radio-bartek.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg",
       });
     },
     AbortSignal, Response,
@@ -96,8 +96,8 @@ for (const origin of ["https://bartek.lol", "https://bartek.travny.workers.dev"]
   assert.equal(track.now.title, "Current Mix");
   assert.equal(track.now.artist, "DJ");
   assert.equal(track.now.album, "Album");
-  assert.equal(track.now.cover, "https://travny-radio.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg");
-  assert.equal(track.streamUrl, origin === "https://bartek.lol" ? "https://radio.bartek.lol/radio.mp3" : "https://travny-radio.taild44c6c.ts.net/radio.mp3");
+  assert.equal(track.now.cover, "https://radio-bartek.taild44c6c.ts.net/artwork/0123456789abcdefabcd.jpg");
+  assert.equal(track.streamUrl, origin === "https://bartek.lol" ? "https://radio.bartek.lol/radiobartek.mp3" : "https://radio-bartek.taild44c6c.ts.net/radiobartek.mp3");
   assert.equal(track.playerUrl, origin + "/#radio");
   assert.equal(track.infoUrl, origin + "/radio/");
   assert.equal(tvResult.playlistUrl, "https://tvpi.bartek.lol/playlist.m3u");

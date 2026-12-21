@@ -1,5 +1,5 @@
 [Unit]
-Description=TRAVNY Radio incremental Google Drive sync
+Description=Radio Bartek incremental Google Drive sync
 After=network-online.target
 Wants=network-online.target
 
@@ -8,7 +8,7 @@ Type=oneshot
 User=radio
 Group=radio
 WorkingDirectory=/srv/radio
-ExecStart=/usr/bin/flock -n /srv/radio/sync.lock /opt/travny-radio-venv/bin/python /usr/local/bin/travny-radio-sync.py --limit 40
+ExecStart=/usr/bin/flock -n /srv/radio/sync.lock /opt/radio-bartek-venv/bin/python /usr/local/bin/radio-bartek-sync.py --limit 40
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/srv/radio

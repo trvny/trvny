@@ -2,7 +2,7 @@ import { readJson } from './radio-now.js';
 import { forwardHubRequest, hubHead } from '../_shared/hub-backend.js';
 
 const BBC = 'https://rms.api.bbc.co.uk/v2/services/bbc_radio_one/segments/latest?experience=domestic&offset=0&limit=1';
-const TRAVNY_ORIGIN = 'https://travny-radio.taild44c6c.ts.net';
+const TRAVNY_ORIGIN = 'https://radio-bartek.taild44c6c.ts.net';
 const TRAVNY_METADATA = TRAVNY_ORIGIN + '/api/now.json';
 const MAX_BYTES = 512 * 1024;
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -116,7 +116,7 @@ export async function radioStation({ request }) {
   const urlFor = date => station==='bbc1'?BBC:station==='trojka'?`https://trojka.polskieradio.pl/playlist?date=${date}`:`https://apipr.polskieradio.pl/api/playlist?date=${date}&antenneId=4`;
   const signal=AbortSignal.timeout(6000);
   async function fetchStation(date) {
-    const headers={'accept':'application/json','user-agent':'Mozilla/5.0 (compatible; TRAVNY Radio/1.0; +https://bartek.lol/)'};
+    const headers={'accept':'application/json','user-agent':'Mozilla/5.0 (compatible; Radio Bartek/1.0; +https://bartek.lol/)'};
     const upstream=await fetch(urlFor(date),{signal,headers,cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':20,'400-599':0}}});
     if(!upstream.ok)throw new Error('upstream unavailable');
     return readJson(upstream,MAX_BYTES);

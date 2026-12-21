@@ -162,7 +162,7 @@ function refreshTransport() {
 async function startPlayback() {
   try {
     // Reconnect rather than resume a stale buffered position.
-    if (!audio.getAttribute("src")) audio.src = "/radio.mp3";
+    if (!audio.getAttribute("src")) audio.src = "/radiobartek.mp3";
     status.textContent = "Connecting...";
     await audio.play();
     refreshTransport();

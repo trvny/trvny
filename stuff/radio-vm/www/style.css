@@ -59,3 +59,5 @@ h1{font-size:clamp(33px,4vw,57px);line-height:1.07;font-weight:780;letter-spacin
 .about-link:hover{color:var(--lime);border-color:var(--lime)}
 .about-link:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 @media(max-width:480px){.topbar-actions{flex-direction:column;align-items:flex-end;gap:6px}}
+.stream-link{display:inline-block;margin-top:18px;color:#afc7e8;font-size:12px;text-decoration:none}
+.stream-link:hover{color:var(--lime)}

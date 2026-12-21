@@ -229,6 +229,8 @@ def sync(limit: int, dry_run: bool) -> int:
     inbox = list_drive()
     state = read_state()
     imported = state["imported"]
+    # Drive id -> library file that already held the same content.
+    backed_by = state.setdefault("duplicates", {})
     pending = [(file_id, name) for file_id, name in inbox if file_id not in imported]
     print(json.dumps({
         "inbox": len(inbox),
@@ -265,13 +267,20 @@ def sync(limit: int, dry_run: bool) -> int:
                 part.unlink()
                 duplicates += 1
                 print(f"SKIP_IDENTICAL_CONTENT {name} = {duplicate}", flush=True)
+                backed_by[file_id] = duplicate
             else:
                 if existing:
                     quarantine(existing, QUARANTINE / datetime.now().strftime("%Y%m%d-%H%M%S"))
+                    # Skipped duplicates of the replaced content are wanted again.
+                    for other in [i for i, held in backed_by.items() if held == dest.name]:
+                        del backed_by[other]
+                        imported.pop(other, None)
                 part.replace(dest)
                 before[key] = [dest]
                 cache.pop(dest, None)
                 added += 1
+                # Survives an interrupted run, unlike comparing file names.
+                state["catalog_dirty"] = True
                 state["added"] = ([{
                     "file": dest.name,
                     "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -287,8 +296,10 @@ def sync(limit: int, dry_run: bool) -> int:
                 print("STOP_AFTER_FIVE_FAILURES", flush=True)
                 break
     atomic_json(STATE, state)
-    if added or catalog_is_stale():
+    if state.get("catalog_dirty") or catalog_is_stale():
         total, covers = rebuild_catalog()
+        state["catalog_dirty"] = False
+        atomic_json(STATE, state)
         print(f"CATALOG={total} artwork={covers}", flush=True)
     purge_old_quarantine()
     print(f"FINISHED added={added} failed={failed} skipped_same_content={duplicates}", flush=True)

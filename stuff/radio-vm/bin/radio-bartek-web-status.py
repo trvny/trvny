@@ -48,8 +48,10 @@ def mirror_covers(tracks: list[dict]) -> int:
         source = COVERS / name
         dest = PUBLIC_COVERS / name
         if source.is_file() and (not dest.is_file() or dest.stat().st_mtime_ns < source.stat().st_mtime_ns):
-            shutil.copyfile(source, dest)
-            dest.chmod(0o644)
+            partial = dest.with_name(dest.name + ".tmp")
+            shutil.copyfile(source, partial)
+            partial.chmod(0o644)
+            partial.replace(dest)
             copied += 1
     return copied
 

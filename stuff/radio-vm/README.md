@@ -35,6 +35,5 @@ web page images and generated `api/`, `artwork/`.
 Reported by review of this copy on 2026-12-16; the code here is as it runs, none of it was changed or reproduced.
 
 - `www/app.js`: progress bar jumps back on each poll (`updatedAt` is used as current server time).
-- `radio-bartek-web-status.py`: can keep reporting `live: true` after playout stops; an interrupted cover copy
-  leaves a truncated public image that is never retried.
+- `radio-bartek-web-status.py`: can keep reporting `live: true` after playout stops.
 - `nginx/radio.conf`: locations with their own `add_header` drop the server-level security headers.

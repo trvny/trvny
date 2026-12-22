@@ -28,7 +28,7 @@ const DEFAULT_WORK_PROVIDER_TIMEOUT_MS = 5 * 60_000;
 const REVIEW_TASK_MIN_PROVIDER_TIMEOUT_MS = 180_000;
 // Free inference needs queueing + reasoning time; leave room for another model.
 const REVIEW_PROVIDER_TIMEOUT_MS = 360_000;
-const REVIEW_MODEL_ATTEMPT_CAP_MS = 300_000;
+const REVIEW_MODEL_ATTEMPT_CAP_MS = 180_000;
 const FREE_PROVIDER_REQUEST_CAP = 3;
 // Paid review: large context + high reasoning; same ceiling for every paid provider.
 const PAID_REVIEW_PROVIDER_TIMEOUT_MS = 300_000;

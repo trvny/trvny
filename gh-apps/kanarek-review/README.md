@@ -82,7 +82,7 @@ binding, without mirroring another provider-model allowlist.
 
 ### Grok recovery gates (disabled in production)
 
-Run from `gh-apps/kanarek-companion` on Node 24. One stage per invocation;
+Run from `gh-apps/kanarek-companion` on Node 26. One stage per invocation;
 dry-run unless `--live` is explicit. Key via existing environment only.
 No CI inference, retries, production PR data, web search, or publication.
 

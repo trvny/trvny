@@ -53,10 +53,16 @@ export async function enqueueTelegramMediaGroup(
   return true;
 }
 export class TelegramMediaGroupGate {
+  private readonly state: DurableObjectStateLike;
+  private readonly env: Env;
+
   constructor(
-    private readonly state: DurableObjectStateLike,
-    private readonly env: Env,
-  ) {}
+    state: DurableObjectStateLike,
+    env: Env,
+  ) {
+    this.state = state;
+    this.env = env;
+  }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);

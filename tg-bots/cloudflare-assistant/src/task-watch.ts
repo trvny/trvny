@@ -49,7 +49,11 @@ function validTaskId(value: unknown): value is { taskId: string } {
 }
 
 export class TelegramTaskWatch {
-  constructor(private readonly state: DurableObjectStateLike) {}
+  private readonly state: DurableObjectStateLike;
+
+  constructor(state: DurableObjectStateLike) {
+    this.state = state;
+  }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);

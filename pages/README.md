@@ -138,7 +138,7 @@ Bulk Redirect retired. `travny.pages.dev` no longer serves the hub.
 Cloudflare Builds: same trigger, root `pages`, build
 `sh build.sh && sh worker/build-assets.sh`, deploy
 `npm run deploy:worker`.
-Watch `pages/**`; main only, Node 24, previews disabled. [Reactor](reactor/) is compiled into the Hub Worker; dependencies, tests and publisher live under `pages/reactor/`. Standalone Reactor Worker, custom domain and build trigger retired; do not recreate or redirect them.
+Watch `pages/**`; main only, Node 26, previews disabled. [Reactor](reactor/) is compiled into the Hub Worker; dependencies, tests and publisher live under `pages/reactor/`. Standalone Reactor Worker, custom domain and build trigger retired; do not recreate or redirect them.
 Wrangler, Pagefind and ESLint versions: `package.json` + `package-lock.json`.
 Do not deploy the base config directly; the generated config adds assets and
 the compiled Pages router.

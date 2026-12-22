@@ -8,7 +8,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit",
-    "test": "node --experimental-transform-types --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "queue:create": "wrangler queues create travny-tg-assistant-updates && wrangler queues create travny-tg-assistant-updates-dlq",
     "telegram:updates": "node scripts/telegram-webhook.mjs updates",
     "telegram:profile": "node scripts/telegram-profile.mjs",

@@ -171,6 +171,104 @@ test('free router skips a successful provider response with no assistant content
   assert.equal(payload.choices?.[0]?.message?.content, 'fallback worked');
 });
 
+test('invalid_response diagnostics flag an error body without leaking its message', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const response = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-review-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'write one short quip' }],
+  }), {
+    ...auth,
+    OPENROUTER_API_KEY: 'openrouter-key',
+    KANAREK_REVIEW_OPENROUTER_MODELS: 'broken/free',
+    KANAREK_REVIEW_ROUTING: { providerOrders: { general: ['openrouter'] } },
+  }, (() => Promise.resolve(Response.json({
+    error: { code: 502, message: 'SECRET-TEXT' },
+  }))) as typeof fetch);
+
+  assert.equal(response?.status, 502);
+  const lines = warn.mock.calls.map((call) => String(call.arguments[0]));
+  const failure = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
+    .find((entry) => entry.kanarekReviewRouter === 'provider_failed');
+  assert.ok(failure);
+  assert.equal(failure.category, 'invalid_response');
+  assert.equal(failure.reason, 'error_body');
+  assert.equal(failure.errorCode, '502');
+  assert.equal(failure.finishReason, undefined);
+  assert.equal(typeof failure.elapsedMs, 'number');
+  assert.ok(lines.every((line) => !line.includes('SECRET-TEXT')));
+});
+
+test('invalid_response diagnostics report empty content with its finish reason', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const response = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-review-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'write one short quip' }],
+  }), {
+    ...auth,
+    OPENROUTER_API_KEY: 'openrouter-key',
+    KANAREK_REVIEW_OPENROUTER_MODELS: 'empty/free',
+    KANAREK_REVIEW_ROUTING: { providerOrders: { general: ['openrouter'] } },
+  }, (() => Promise.resolve(Response.json({
+    model: 'empty/free',
+    choices: [{ finish_reason: 'length', message: { role: 'assistant', content: '' } }],
+  }))) as typeof fetch);
+
+  assert.equal(response?.status, 502);
+  const failure = warn.mock.calls
+    .map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
+    .find((entry) => entry.kanarekReviewRouter === 'provider_failed');
+  assert.ok(failure);
+  assert.equal(failure.category, 'invalid_response');
+  assert.equal(failure.reason, 'empty_content');
+  assert.equal(failure.finishReason, 'length');
+  assert.equal(failure.errorCode, undefined);
+  assert.equal(failure.nativeFinishReason, undefined);
+});
+
+test('invalid_response diagnostics flag a body stalled until the attempt timer aborts', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  let calls = 0;
+  const response = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-review-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'write one short quip' }],
+  }), {
+    ...auth,
+    OPENROUTER_API_KEY: 'openrouter-key',
+    KANAREK_REVIEW_OPENROUTER_MODELS: 'stall/free',
+    KANAREK_REVIEW_ROUTING: { providerOrders: { general: ['openrouter'] } },
+    KANAREK_REVIEW_ROUTER_TIMEOUT_MS: '1000',
+  }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+    calls += 1;
+    const signal = init?.signal;
+    // Body never produces a chunk; the attempt timer's abort errors the stream,
+    // like a real fetch body fails when its signal aborts mid-read.
+    const body = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        signal?.addEventListener('abort', () => {
+          streamController.error(new DOMException('The operation was aborted', 'AbortError'));
+        });
+      },
+    });
+    return Promise.resolve(new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }));
+  }) as typeof fetch);
+
+  assert.equal(response?.status, 502);
+  assert.equal(calls, 1);
+  const failure = warn.mock.calls
+    .map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
+    .find((entry) => entry.kanarekReviewRouter === 'provider_failed');
+  assert.ok(failure);
+  assert.equal(failure.category, 'invalid_response');
+  assert.equal(failure.reason, 'aborted');
+  assert.equal(typeof failure.elapsedMs, 'number');
+});
+
 test('strict free-review provider selection never falls through to another gateway', async () => {
   const urls: string[] = [];
   const req = request(routerToken, {

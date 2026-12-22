@@ -1282,6 +1282,55 @@ async function usableCompletionResponse(response: Response, input: JsonObject): 
   }
 }
 
+// Log-safe scalar: stringify, lowercase, keep [a-z0-9._-], collapse other runs
+// to "_", max 64 chars. Free-form body text never passes through here.
+function diagnosticLogValue(value: unknown): string | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined;
+  const sanitized = String(value).toLowerCase().replace(/[^a-z0-9._-]+/g, '_').slice(0, 64);
+  return sanitized || undefined;
+}
+
+// Why usableCompletionResponse rejected a 200. Reads a fresh clone before the
+// response is discarded; logs only fixed reasons and sanitized scalars, never
+// error.message, content, reasoning, refusal or any other body text.
+async function invalidResponseDiagnostics(
+  response: Response,
+  signal: AbortSignal,
+  startedAt: number,
+): Promise<JsonObject> {
+  const fields: JsonObject = { elapsedMs: Date.now() - startedAt };
+  let payload: unknown;
+  try {
+    payload = await response.clone().json();
+  } catch {
+    // Attempt timer cut the body read short, or the body is not JSON.
+    fields.reason = signal.aborted ? 'aborted' : 'unparseable';
+    return fields;
+  }
+  const body: JsonObject = isObject(payload) ? payload : {};
+  const choices = Array.isArray(body.choices) ? body.choices : [];
+  const choice = isObject(choices[0]) ? choices[0] : null;
+  const topError = body.error;
+  const choiceError = choice?.error;
+  if (topError != null || choiceError != null) {
+    fields.reason = 'error_body';
+    const errorCode = diagnosticLogValue(
+      (isObject(topError) ? topError.code : undefined) ??
+        (isObject(choiceError) ? choiceError.code : undefined),
+    );
+    if (errorCode !== undefined) fields.errorCode = errorCode;
+  } else {
+    fields.reason = 'empty_content';
+  }
+  if (choice) {
+    const finishReason = diagnosticLogValue(choice.finish_reason);
+    if (finishReason !== undefined) fields.finishReason = finishReason;
+    const nativeFinishReason = diagnosticLogValue(choice.native_finish_reason);
+    if (nativeFinishReason !== undefined) fields.nativeFinishReason = nativeFinishReason;
+  }
+  return fields;
+}
+
 // Mistral Large 4 always reasons and reports non-streaming messages as content
 // chunks (thinking + text); flatten them to the plain string the shared
 // completion contract and the companion parsers expect.
@@ -2594,6 +2643,7 @@ export async function handleReviewRouterRequest(
         providerInvalidRequest = false;
         break;
       }
+      const attemptStartedAt = Date.now();
       const controller = new AbortController();
       const deadlineAt = Date.now() + attemptTimeoutMs;
       const timeout = setTimeout(() => controller.abort(), attemptTimeoutMs);
@@ -2738,6 +2788,8 @@ export async function handleReviewRouterRequest(
             return upstreamResponse(translated, provider);
           }
           if (!(await usableCompletionResponse(response, input))) {
+            // Reason read from a fresh clone before the body is discarded.
+            const diagnostics = await invalidResponseDiagnostics(response, controller.signal, attemptStartedAt);
             await discard(response);
             providerFailureCategory = 'invalid_response';
             providerInvalidRequest = false;
@@ -2747,6 +2799,7 @@ export async function handleReviewRouterRequest(
               category: providerFailureCategory,
               attempt: attempt.label,
               model: attempt.model,
+              ...diagnostics,
             }));
             if (
               (provider.id === 'aihubmix' || provider.id === 'vercel' || provider.id === 'openrouter' ||

@@ -1,6 +1,9 @@
 export class PayloadTooLargeError extends Error {
-  constructor(readonly maxBytes: number) {
+  readonly maxBytes: number;
+
+  constructor(maxBytes: number) {
     super(`Request body exceeds ${maxBytes} bytes`);
+    this.maxBytes = maxBytes;
     this.name = "PayloadTooLargeError";
   }
 }

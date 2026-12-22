@@ -78,14 +78,23 @@ export class TelegramConfigurationError extends Error {
 }
 
 export class TelegramSendError extends Error {
+  readonly status: number;
+  readonly retryable: boolean;
+  readonly retryAfterSeconds?: number;
+  readonly ambiguous: boolean;
+
   constructor(
-    readonly status: number,
+    status: number,
     message: string,
-    readonly retryable: boolean,
-    readonly retryAfterSeconds?: number,
-    readonly ambiguous = false,
+    retryable: boolean,
+    retryAfterSeconds?: number,
+    ambiguous = false,
   ) {
     super(message);
+    this.status = status;
+    this.retryable = retryable;
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.ambiguous = ambiguous;
     this.name = "TelegramSendError";
   }
 }

@@ -36,15 +36,21 @@ type ProviderResult = {
 };
 
 export class AllProvidersFailedError extends Error {
-  constructor(readonly providerErrors: string[]) {
+  readonly providerErrors: string[];
+
+  constructor(providerErrors: string[]) {
     super(`All providers failed: ${providerErrors.join(" | ")}`);
+    this.providerErrors = providerErrors;
     this.name = "AllProvidersFailedError";
   }
 }
 
 export class GenerationStoppedError extends Error {
-  constructor(readonly partialText = "") {
+  readonly partialText: string;
+
+  constructor(partialText = "") {
     super("Telegram message generation stopped by user");
+    this.partialText = partialText;
     this.name = "GenerationStoppedError";
   }
 }

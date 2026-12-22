@@ -2,12 +2,19 @@ import type { Env } from "./types.ts";
 
 const TELEGRAM_API = "https://api.telegram.org";
 export class DocumentSendError extends Error {
+  readonly status: number;
+  readonly retryable: boolean;
+  readonly ambiguous: boolean;
+
   constructor(
-    readonly status: number,
-    readonly retryable: boolean,
-    readonly ambiguous = false,
+    status: number,
+    retryable: boolean,
+    ambiguous = false,
   ) {
     super("Telegram document delivery not confirmed");
+    this.status = status;
+    this.retryable = retryable;
+    this.ambiguous = ambiguous;
     this.name = "DocumentSendError";
   }
 }

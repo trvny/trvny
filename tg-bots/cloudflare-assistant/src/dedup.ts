@@ -20,7 +20,11 @@ function terminal(status: TelegramUpdateRecord["status"]): boolean {
 export class TelegramUpdateDedup {
   private serial: Promise<void> = Promise.resolve();
 
-  constructor(private readonly state: DurableObjectStateLike) {}
+  private readonly state: DurableObjectStateLike;
+
+  constructor(state: DurableObjectStateLike) {
+    this.state = state;
+  }
 
   // Serialize read-modify-write sequences, including under concurrent Queue deliveries.
   fetch(request: Request): Promise<Response> {

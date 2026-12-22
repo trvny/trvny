@@ -61,7 +61,11 @@ function sorted(reminders: Reminder[]): Reminder[] {
 }
 
 export class TelegramReminderStore {
-  constructor(private readonly state: DurableObjectStateLike) {}
+  private readonly state: DurableObjectStateLike;
+
+  constructor(state: DurableObjectStateLike) {
+    this.state = state;
+  }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);

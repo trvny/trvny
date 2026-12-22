@@ -31,11 +31,19 @@ export async function nextAutomationAt(env: Env, kind: AutomationKind, now = Dat
 }
 
 export class AutomationScheduler {
+  private readonly state: SchedulerState;
+  private readonly env: Env;
+  private readonly runDuty: (env: Env, kind: AutomationKind) => Promise<void>;
+
   constructor(
-    private readonly state: SchedulerState,
-    private readonly env: Env,
-    private readonly runDuty: (env: Env, kind: AutomationKind) => Promise<void>,
-  ) {}
+    state: SchedulerState,
+    env: Env,
+    runDuty: (env: Env, kind: AutomationKind) => Promise<void>,
+  ) {
+    this.state = state;
+    this.env = env;
+    this.runDuty = runDuty;
+  }
 
   private async armEarlier(at: number): Promise<void> {
     const current = await this.state.storage.getAlarm();

@@ -12,7 +12,11 @@ type RateState = {
 };
 
 export class TelegramPublicRateGate {
-  constructor(private readonly state: DurableObjectStateLike) {}
+  private readonly state: DurableObjectStateLike;
+
+  constructor(state: DurableObjectStateLike) {
+    this.state = state;
+  }
 
   async fetch(request: Request): Promise<Response> {
     if (request.method !== "POST" || new URL(request.url).pathname !== "/allow") {

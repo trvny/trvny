@@ -94,6 +94,8 @@ test("robots explicitly allow mainstream search and Mistral agents", async () =>
   const groups = robots.split(/\r?\n\s*\r?\n/).map(block => block.split(/\r?\n/));
   const crawlers = [
     "GPTBot",
+    "Claude-Agent",
+    "Claude-Web",
     "PerplexityBot",
     "Perplexity-User",
     "KimiBot",

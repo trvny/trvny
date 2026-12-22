@@ -54,7 +54,7 @@ Anchor bot call (server/CI only)
   -> OAuth session and replay guards kept in Gremlin
 ```
 
-Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relatively by two or more Workers, with no independent build or app-to-app `src/` imports.
+Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relatively by two or more Workers, with no independent build. Apps do not import each other's `src/`; the exception is `gh-apps/gremlin/`, which reuses the `kanarek-companion` runtime.
 
 ## Boundaries
 
@@ -68,9 +68,9 @@ Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relati
 | `pages/` | Hub Worker `bartek` (bartek.lol), shared Functions router, embedded reactor | TV stream data (stays in the tvpi Worker) |
 | `tg-bots/cloudflare-assistant/` | Telegram webhook, chat/RSS flows, Queue consumer | privileged host/repository work or its own provider routing (reuses Kanarek + Pet Dispatcher) |
 | `mcp/anchor/` | Anchor bot client and CI scripts | user OAuth, folder containment, replay guards (kept in Gremlin) |
-| `gh-apps/core/` | dependency-free modules shared by two or more Workers | independent build or app-to-app `src/` imports |
+| `gh-apps/core/` | dependency-free modules shared by two or more Workers | an independent build or app-specific code |
 | `gh-apps/kanarek-review/` | provider credentials, routing, cooldowns, model fallback | GitHub review publication (Companion owns that) |
-| `gh-apps/gremlin/` | guarded operator surface: GPT actions, specialist MCP/routes | unguarded mutations |
+| `gh-apps/gremlin/` | guarded operator surface: GPT actions, specialist MCP/routes (on the `kanarek-companion` runtime) | unguarded mutations |
 | `gh-apps/claudiusz/` | remote MCP server acting on GitHub as `claudiusz69[bot]` | other GitHub identities (Workers and Manufact share one App installation) |
 | `gh-apps/gptomek/` | GPTomek operator guide and transport contract | runtime code (lives in `gh-apps/kanarek-companion/`) |
 

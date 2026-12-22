@@ -80,37 +80,37 @@
       "taskModels": {
         "aihubmix": {
           "quip": [
-            "particle-1-free",
-            "agents-a1-free",
-            "intern-s2-free",
             "flint-v1.1-free",
-            "glm-latest-free",
             "lfm-2.5-2.6b-free",
             "gemma-4-31b-it-free",
             "gemma-4-26b-a4b-it-free",
             "xiaomi-mimo-v2.6-flash-free",
             "ernie-5.5-flash-preview-free",
-            "nemotron-3.5-lightning-free"
+            "nemotron-3.5-lightning-free",
+            "particle-1-free",
+            "agents-a1-free",
+            "intern-s2-free",
+            "glm-latest-free"
           ],
           "review": [
-            "glm-latest-free",
-            "coding-glm-5.4-free",
             "coding-glm-5.3-free",
             "flint-v1.1-free",
             "intellect-4-free",
             "xiaomi-mimo-v2.6-pro-free",
             "north-mini-code-free",
             "coding-minimax-m3-free",
-            "ernie-5.5-flash-preview-free"
+            "ernie-5.5-flash-preview-free",
+            "glm-latest-free",
+            "coding-glm-5.4-free"
           ],
           "judge": [
-            "glm-latest-free",
             "xiaomi-mimo-v2.6-pro-free",
             "intellect-4-free",
-            "coding-glm-5.4-free",
             "ernie-5.5-flash-preview-free",
             "coding-glm-5.3-free",
-            "north-mini-code-free"
+            "north-mini-code-free",
+            "glm-latest-free",
+            "coding-glm-5.4-free"
           ],
           "shitpost": [
             "dots-3-note-preview-free",
@@ -120,12 +120,7 @@
             "ernie-5.5-flash-preview-free"
           ],
           "general": [
-            "particle-1-free",
-            "agents-a1-free",
-            "intern-s2-free",
             "flint-v1.1-free",
-            "coding-glm-5.4-free",
-            "glm-latest-free",
             "glm-5.3-free",
             "intellect-4-free",
             "xiaomi-mimo-v2.6-pro-free",
@@ -140,7 +135,12 @@
             "coding-glm-5.3-flash-free",
             "gemma-4-31b-it-free",
             "gemma-4-26b-a4b-it-free",
-            "nemotron-3-nano-omni-30b-a3b-reasoning-free"
+            "nemotron-3-nano-omni-30b-a3b-reasoning-free",
+            "particle-1-free",
+            "agents-a1-free",
+            "intern-s2-free",
+            "coding-glm-5.4-free",
+            "glm-latest-free"
           ]
         },
         "orcarouter": {
@@ -162,13 +162,13 @@
             "openrouter/free"            
           ],
           "review": [
-            "~recursive/flint-latest:free",
             "prime-intellect/intellect-4:free",
             "recursive/flint-v1.1:free",
             "z-ai/glm-5.3:free",
-            "openrouter/free",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
-            "nvidia/nemotron-3.5-super-vl:free"
+            "nvidia/nemotron-3.5-super-vl:free",
+            "~recursive/flint-latest:free",
+            "openrouter/free"
           ],
           "judge": [
             "nvidia/nemotron-3.5-lightning:free",
@@ -182,17 +182,17 @@
             "openrouter/free"
           ],
           "general": [
-            "~recursive/flint-latest:free",
-            "openrouter/free",
             "nvidia/nemotron-3.5-lightning:free",
             "prime-intellect/intellect-4:free",
             "z-ai/glm-5.3:free",
+            "recursive/flint-v1.1:free",
             "google/gemma-4-31b-it:free",
             "google/gemma-4-26b-a4b-it:free",
             "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "nvidia/nemotron-3.5-super-vl:free",
-            "recursive/flint-v1.1:free"
+            "~recursive/flint-latest:free",
+            "openrouter/free"
           ]
         },
         "vercel": {

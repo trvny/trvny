@@ -364,6 +364,53 @@ test('OpenRouter snaps reasoning effort to what the model accepts', async () => 
   assert.deepEqual(bodies.map((body) => body.reasoning), [{ effort: 'low' }]);
 });
 
+test('catalog profiles snap OpenRouter effort and cap Vercel output tokens', async () => {
+  const openRouterBodies: Array<Record<string, unknown>> = [];
+  const openRouterResponse = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-code-review-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'review carefully' }],
+  }), {
+    ...auth,
+    OPENROUTER_API_KEY: 'openrouter-key',
+    KANAREK_REVIEW_OPENROUTER_MODELS: 'prime-intellect/intellect-4:free',
+    KANAREK_REVIEW_REASONING_EFFORT: 'medium',
+  }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+    openRouterBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return Promise.resolve(Response.json({
+      model: 'prime-intellect/intellect-4:free',
+      choices: [{ message: { role: 'assistant', content: 'review complete' } }],
+    }));
+  }) as typeof fetch);
+
+  assert.equal(openRouterResponse?.status, 200);
+  assert.equal(openRouterBodies.length, 1);
+  const effort = (openRouterBodies[0]?.reasoning as { effort?: string } | undefined)?.effort;
+  assert.ok(effort && ['low', 'high', 'max'].includes(effort), `reasoning.effort ${effort} not in catalog list`);
+
+  let vercelBody: Record<string, unknown> = {};
+  const vercelResponse = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-code-review-free',
+    stream: false,
+    max_tokens: 65_536,
+    messages: [{ role: 'user', content: 'review carefully' }],
+  }), {
+    ...auth,
+    AI_GATEWAY_API_KEY: 'vercel-key',
+    KANAREK_REVIEW_VERCEL_MODELS: 'nvidia/nemotron-3.5-lightning-free',
+  }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+    vercelBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return Promise.resolve(Response.json({
+      model: vercelBody.model,
+      choices: [{ message: { role: 'assistant', content: 'ok' } }],
+    }));
+  }) as typeof fetch);
+
+  assert.equal(vercelResponse?.status, 200);
+  assert.equal(vercelBody.model, 'nvidia/nemotron-3.5-lightning-free');
+  assert.equal(vercelBody.max_tokens, 65_000);
+});
+
 test('code review tries OpenRouter models sequentially without a fallback chain', async () => {
   const bodies: Array<Record<string, unknown>> = [];
   const response = await handleReviewRouterRequest(request(routerToken, {

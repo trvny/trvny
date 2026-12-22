@@ -64,6 +64,15 @@ function validateRouting(routing: unknown) {
   }
 }
 
+// Cloudflare rejects a larger binding at deploy time (API error 10054); dry-run does not check.
+test('every var fits the Workers binding size limit', () => {
+  for (const [name, value] of Object.entries(config.vars)) {
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    const bytes = new TextEncoder().encode(text).length;
+    assert.ok(bytes <= 5 * 1024, `${name} is ${bytes} B, limit 5120 B`);
+  }
+});
+
 test('kanarek-review stays reachable only through the Service Binding', () => {
   assert.equal(config.workers_dev, false);
   assert.equal(config.preview_urls, false);

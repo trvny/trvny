@@ -507,6 +507,9 @@ Edit [`wrangler.jsonc`](wrangler.jsonc). The single
   that pool for the task.
 - `decisionModels`: independent decision model queue per provider.
 
+Cloudflare caps each var at 5 KiB (CI checks it). The routing binding is close:
+in a task list name only what must run before the `general` order.
+
 Provider lists never append omitted providers. Model lists append only explicit
 `general` entries, with at most three outbound requests per free multi-model
 provider per router call. Keep Workers AI absent unless deliberately

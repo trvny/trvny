@@ -56,16 +56,15 @@
 | 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | One read-only health roll-up for TVPI, Feedseek, Weather, Kanarek, and Autka. |
 | 🐾 **[Pet Dispatcher](mcp/pet-dispatcher/)** | local MCP + Worker | Workspace-confined development-machine tools with an outbound-only Cloudflare control plane. |
 | 🌀 **[Loopling](https://github.com/travnie/twojstar/tree/main/pets/loopling)** | ChatGPT/Codex pet | Procedurally generated desktop pet, installers, previews, and validation assets. |
-| 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | Public AI configuration core + private profile, archive, and project skills. |
+| 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | Public AI configuration core + private profile and archive. |
 
 ### 🗄️ Drawers
 
-[`playlists`](stuff/playlists/) · [`configs`](stuff/configs/) ·
-[`feeds`](stuff/feeds/) · [`quotes`](https://gist.github.com/trvny/167d2271e3cf7d21e118aa7d906a7d2c) · [`other`](stuff/other/)
+[`quotes`](https://gist.github.com/trvny/167d2271e3cf7d21e118aa7d906a7d2c) ·
+[`radio-vm`](stuff/radio-vm/) · [`other`](stuff/other/)
 
-- **Playlists**: working and test M3U/M3U8 files for Streambench and players.
-- **Configs**: shared pieces that are not worth putting in a separate repository.
-- **Feeds and quotes**: helper sources used by automations and widgets.
+- **Quotes**: helper sources used by automations and widgets.
+- **Radio VM**: reference and rebuild copy of the `radio-bartek` Compute Engine VM (Icecast/ezstream playout, nginx, web status); nothing here deploys automatically.
 
 ### 🧪 Other repositories
 

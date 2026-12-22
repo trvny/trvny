@@ -14,7 +14,6 @@
 | AI providers | Kanarek Companion, Pet Dispatcher, Telegram assistant | quips/reviews/operator/delegated agent execution and lightweight assistant replies | provider API keys stay centralized in Kanarek; Telegram assistant uses the private router service binding |
 | Microsoft MXC / ProcessContainer | Pet Dispatcher | confined local process execution | local machine only |
 | MCP | status-mcp, Pet Dispatcher | remote tool protocol | component-specific authentication/capability checks |
-| Remotely Save release assets | patch verification workflow | verify patch anchors against current upstream `main.js` | read-only GitHub release download |
 
 ## Pet Dispatcher control plane
 
@@ -26,7 +25,7 @@ The Telegram assistant reuses this control plane for heavyweight Legion/Hermes h
 
 `tg-assistant` is the lightweight always-on Telegram side. Telegram webhook updates are queued through `travny-tg-assistant-updates`; one SQLite Durable Object records `update_id` delivery state, a second stores bounded per-chat conversation context, and exhausted/ambiguous failures go to `travny-tg-assistant-updates-dlq`.
 
-Model calls first use a same-account Service Binding to the private OpenAI-compatible router in `kanarek-companion`. That keeps OpenRouter, OrcaRouter, AIHubMix and provider cooldowns in one maintained place. Workers AI remains disabled in Kanarek Review and SpaceMolt; the local Telegram binding uses the account neuron allocation for voice, vision and emergency fallback.
+Model calls try the local Workers AI binding first and fall back to a same-account Service Binding to the private OpenAI-compatible router in `kanarek-companion`. That keeps OpenRouter, OrcaRouter, AIHubMix and provider cooldowns in one maintained place. Workers AI remains disabled in Kanarek Review and SpaceMolt; the local Telegram binding uses the account neuron allocation for text, voice and vision.
 
 The assistant needs the existing `KANAREK_REVIEW_ROUTER_TOKEN`, not copies of individual provider keys. `.github/workflows/automation-sync.yml` mirrors that repository-held router bearer into the deployed `tg-assistant` Worker; use the same target after credential rotation or Worker recreation. Telegram bot/webhook/owner secrets remain specific to the assistant Worker.
 

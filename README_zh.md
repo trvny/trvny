@@ -56,16 +56,15 @@
 | 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | 汇总检查 TVPI、Feedseek、Weather、Kanarek 和 Autka 健康状态的单一工具。 |
 | 🐾 **[Pet Dispatcher](mcp/pet-dispatcher/)** | 本地 MCP + Worker | 限定在工作区内的开发机工具，以及仅出站连接的 Cloudflare 控制平面。 |
 | 🌀 **[Loopling](https://github.com/travnie/twojstar/tree/main/pets/loopling)** | ChatGPT/Codex pet | 程序化生成的桌面宠物、安装脚本、预览与验证资源。 |
-| 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | 公共 AI 配置核心，以及私有配置、归档和项目 skills。 |
+| 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | 公共 AI 配置核心，以及私有配置和归档。 |
 
 ### 🗄️ 抽屉
 
-[`playlists`](stuff/playlists/) · [`configs`](stuff/configs/) ·
-[`feeds`](stuff/feeds/) · [`quotes`](https://gist.github.com/trvny/167d2271e3cf7d21e118aa7d906a7d2c) · [`other`](stuff/other/)
+[`quotes`](https://gist.github.com/trvny/167d2271e3cf7d21e118aa7d906a7d2c) ·
+[`radio-vm`](stuff/radio-vm/) · [`other`](stuff/other/)
 
-- **Playlists**：供 Streambench 和播放器使用的工作/测试 M3U/M3U8 文件。
-- **Configs**：值得共享，但没必要单独建仓库的配置片段。
-- **Feeds 与 quotes**：自动化和小组件使用的辅助源。
+- **Quotes**：自动化和小组件使用的辅助源。
+- **Radio VM**：`radio-bartek` Compute Engine 虚拟机的参考与重建副本（Icecast/ezstream 播放、nginx 和网页状态）；此处内容不会自动部署。
 
 ### 🧪 其他仓库
 

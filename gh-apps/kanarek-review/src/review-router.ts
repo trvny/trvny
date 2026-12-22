@@ -124,6 +124,8 @@ const OPENROUTER_MODEL_PROFILES = new Map<string, ModelProfile>([
   ['nvidia/nemotron-3.5-lightning:free', { contextTokens: 1_000_000, maxOutputTokens: 65_536 }],
   ['cohere/north-mini-code:free', { contextTokens: 256_000, maxOutputTokens: 64_000 }],
   ['nvidia/nemotron-3-ultra-550b-a55b:free', { contextTokens: 1_000_000, maxOutputTokens: 65_536 }],
+  // Reasoning is mandatory and only low/high/max are accepted.
+  ['z-ai/glm-5.3:free', { contextTokens: 1_048_576, maxOutputTokens: 943_718, efforts: ['low', 'high', 'max'] }],
 ]);
 const OPENROUTER_REASONING_MODELS = new Set<string>(OPENROUTER_MODEL_PROFILES.keys());
 // OpenRouter rejects longer `models` fallback lists; the rest are tried individually.
@@ -140,6 +142,7 @@ type ModelProfile = {
 const AIHUBMIX_MODEL_PROFILES = new Map<string, ModelProfile>([
   // K3 always thinks at max; other effort values rejected per AIHubMix K3 guide.
   ['coding-kimi-k3-free', { contextTokens: 1_048_576, thinks: true }],
+  ['intellect-4-free', { contextTokens: 1_048_576, maxOutputTokens: 131_072, thinks: true }],
   ['coding-glm-5.3-free', {
     contextTokens: 1_048_576,
     maxOutputTokens: 131_072,
@@ -174,6 +177,12 @@ const AIHUBMIX_MODEL_PROFILES = new Map<string, ModelProfile>([
   ['lfm-2.5-2.6b-free', { contextTokens: 131_072, thinks: true }],
 ]);
 const ORCAROUTER_MODEL_PROFILES = new Map<string, ModelProfile>([
+  ['deepseek/deepseek-v4.1-flash-1214-free', {
+    contextTokens: 1_048_576,
+    maxOutputTokens: 384_000,
+    thinks: true,
+    efforts: ['low', 'medium', 'high'],
+  }],
   ['deepseek/deepseek-v4.1-flash-free', {
     contextTokens: 1_000_000,
     maxOutputTokens: 384_000,
@@ -2027,6 +2036,8 @@ function providerAttempts(
       label: 'default' | 'primary_only' | 'model_fallback',
     ): ProviderAttempt => {
       const profile = OPENROUTER_MODEL_PROFILES.get(model);
+      const wanted = useReasoning ? reasoningEffort : 'low';
+      const effort = profile?.efforts ? nearestReasoningEffort(wanted, profile.efforts) ?? wanted : wanted;
       return {
         model,
         label,
@@ -2036,7 +2047,7 @@ function providerAttempts(
         ...(OPENROUTER_REASONING_MODELS.has(model)
           ? {
               minimumMaxTokens: configuredReasoningMinimumMaxTokens(env),
-              requestFields: { reasoning: { effort: useReasoning ? reasoningEffort : 'low' } },
+              requestFields: { reasoning: { effort } },
             }
           : {}),
       };

@@ -341,6 +341,29 @@ test('review router prefers OpenRouter before the paid review reserves', async (
   assert.equal(call.authorization, 'Bearer openrouter-key');
 });
 
+test('OpenRouter snaps reasoning effort to what the model accepts', async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  const response = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-code-review-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'review carefully' }],
+  }), {
+    ...auth,
+    OPENROUTER_API_KEY: 'openrouter-key',
+    KANAREK_REVIEW_OPENROUTER_MODELS: 'z-ai/glm-5.3:free',
+    KANAREK_REVIEW_REASONING_EFFORT: 'medium',
+  }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return Promise.resolve(Response.json({
+      model: 'z-ai/glm-5.3:free',
+      choices: [{ message: { role: 'assistant', content: 'review complete' } }],
+    }));
+  }) as typeof fetch);
+
+  assert.equal(response?.status, 200);
+  assert.deepEqual(bodies.map((body) => body.reasoning), [{ effort: 'low' }]);
+});
+
 test('code review tries OpenRouter models sequentially without a fallback chain', async () => {
   const bodies: Array<Record<string, unknown>> = [];
   const response = await handleReviewRouterRequest(request(routerToken, {

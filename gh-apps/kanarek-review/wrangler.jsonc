@@ -97,6 +97,7 @@
             "coding-glm-5.4-free",
             "coding-glm-5.3-free",
             "flint-v1.1-free",
+            "intellect-4-free",
             "xiaomi-mimo-v2.6-pro-free",
             "north-mini-code-free",
             "coding-minimax-m3-free",
@@ -105,6 +106,7 @@
           "judge": [
             "glm-latest-free",
             "xiaomi-mimo-v2.6-pro-free",
+            "intellect-4-free",
             "coding-glm-5.4-free",
             "ernie-5.5-flash-preview-free",
             "coding-glm-5.3-free",
@@ -125,6 +127,7 @@
             "coding-glm-5.4-free",
             "glm-latest-free",
             "glm-5.3-free",
+            "intellect-4-free",
             "xiaomi-mimo-v2.6-pro-free",
             "coding-minimax-m3-free",
             "north-mini-code-free",
@@ -141,7 +144,14 @@
           ]
         },
         "orcarouter": {
+          "quip": [
+            "z-ai/glm-5.3-flash-free"
+          ],
+          "judge": [
+            "z-ai/glm-5.3-flash-free"
+          ],
           "general": [
+            "deepseek/deepseek-v4.1-flash-1214-free",
             "z-ai/glm-5.3-flash-free"
           ]
         },
@@ -155,6 +165,7 @@
             "~recursive/flint-latest:free",
             "prime-intellect/intellect-4:free",
             "recursive/flint-v1.1:free",
+            "z-ai/glm-5.3:free",
             "openrouter/free",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "nvidia/nemotron-3.5-super-vl:free"
@@ -175,6 +186,7 @@
             "openrouter/free",
             "nvidia/nemotron-3.5-lightning:free",
             "prime-intellect/intellect-4:free",
+            "z-ai/glm-5.3:free",
             "google/gemma-4-31b-it:free",
             "google/gemma-4-26b-a4b-it:free",
             "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",

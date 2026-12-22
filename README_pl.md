@@ -64,7 +64,7 @@
 [`radio-vm`](stuff/radio-vm/) · [`other`](stuff/other/)
 
 - **Cytaty**: źródła pomocnicze używane przez automaty i widżety.
-- **Radio VM**: kopia referencyjna i do odbudowy VM `radio-bartek` (Compute Engine) — playout Icecast/ezstream, nginx i status WWW; nic stąd nie wdraża się automatycznie.
+- **Radio VM**: kopia konfiguracji VM `radio-bartek` (Compute Engine) do wglądu i odbudowy — playout Icecast/ezstream, nginx i status WWW; nic stąd nie wdraża się automatycznie.
 
 ### 🧪 Pozostałe repozytoria
 

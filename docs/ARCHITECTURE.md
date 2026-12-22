@@ -45,7 +45,7 @@ MCP request (Claude)
   -> GitHub comments, reactions and reviews as claudiusz69[bot]
 
 Bot command
-  -> gh-apps/gptomek
+  -> gh-apps/kanarek-companion/src/gptomek (Automation Worker)
   -> bot-authored commits, patches, comments, review replies, reactions
 
 Anchor bot call (server/CI only)
@@ -71,8 +71,8 @@ Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relati
 | `gh-apps/core/` | dependency-free modules shared by two or more Workers | independent build or app-to-app `src/` imports |
 | `gh-apps/kanarek-review/` | provider credentials, routing, cooldowns, model fallback | GitHub review publication (Companion owns that) |
 | `gh-apps/gremlin/` | guarded operator surface: GPT actions, specialist MCP/routes | unguarded mutations |
-| `gh-apps/claudiusz/` | remote MCP server acting on GitHub as `claudiusz69[bot]` | per-host App installations (Workers and Manufact share one) |
-| `gh-apps/gptomek/` | bot-authored commits, patches, comments, review replies, reactions | shell access |
+| `gh-apps/claudiusz/` | remote MCP server acting on GitHub as `claudiusz69[bot]` | other GitHub identities (Workers and Manufact share one App installation) |
+| `gh-apps/gptomek/` | GPTomek operator guide and transport contract | runtime code (lives in `gh-apps/kanarek-companion/`) |
 
 ## Design rules
 

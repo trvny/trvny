@@ -150,23 +150,13 @@
           "quip": [
             "z-ai/glm-5.3-flash-free",
             "tencent/hy4-preview-free",
-            "tencent/hy3-free",
-            "deepseek/deepseek-v4.1-flash-free"
-          ],
-          "review": [
-            "deepseek/deepseek-v4.1-flash-free",
-            "z-ai/glm-5.3-flash-free",
-            "tencent/hy4-preview-free"
+            "tencent/hy3-free"
           ],
           "judge": [
-            "z-ai/glm-5.3-flash-free",
-            "deepseek/deepseek-v4.1-flash-free",
-            "tencent/hy4-preview-free"
+            "z-ai/glm-5.3-flash-free"
           ],
           "shitpost": [
-            "tencent/hy4-preview-free",
-            "deepseek/deepseek-v4.1-flash-free",
-            "z-ai/glm-5.3-flash-free"
+            "tencent/hy4-preview-free"
           ],
           "general": [
             "deepseek/deepseek-v4.1-flash-free",
@@ -272,7 +262,6 @@
           ]
         },
         "ollama": {
-          "review": ["gpt-oss:120b"],
           "quip": ["gpt-oss:20b"],
           "general": [
             "gpt-oss:120b",

@@ -198,19 +198,22 @@
         "vercel": {
           "quip": [
             "mistral/mistral-5-nano",
-            "inception/mercury-3",
             "tencent/hy4-flash"
           ],
           "review": [
             "alibaba/qwen3.8-omni-flash",
             "recursive/flint-v1.1",
+            "reflection/beam-contributor",
+            "stealth/glyph-cluster",
             "tencent/hy4-flash",
             "xiaomi/mimo-v2.6-flash",
             "alibaba/qwen3-coder-30b-a3b"
           ],
           "judge": [
             "recursive/flint-v1.1",
-            "meta/muse-ember",
+            "reflection/beam-contributor",
+            "stealth/glyph-cluster",
+            "meta/muse-ember-1.1",
             "mistral/mistral-5-nano",
             "tencent/hy4-flash",
             "nvidia/nemotron-3.5-lightning-free",
@@ -226,9 +229,8 @@
           "general": [
             "recursive/flint-v1.1",
             "tencent/hy4-flash",
-            "inception/mercury-3",
             "xiaomi/mimo-v2.6-flash",
-            "meta/muse-ember",
+            "meta/muse-ember-1.1",
             "minimax/minimax-m3.1-flash",
             "nvidia/nemotron-3.5-lightning-free",
             "nvidia/nemotron-3.5-super-vl",

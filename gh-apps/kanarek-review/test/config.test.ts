@@ -64,6 +64,16 @@ function validateRouting(routing: unknown) {
   }
 }
 
+// These keep or train on prompts; `general` also serves callers with non-public input.
+test('prompt-retaining models stay out of the general pool', () => {
+  for (const task of ['general', 'quip', 'shitpost']) {
+    const models = configuredRoutingList(config.vars.KANAREK_REVIEW_ROUTING, 'taskModels', 'vercel', task) ?? [];
+    for (const model of ['reflection/beam-contributor', 'stealth/glyph-cluster']) {
+      assert.ok(!models.includes(model), `${model} in ${task}`);
+    }
+  }
+});
+
 // Cloudflare rejects a larger binding at deploy time (API error 10054); dry-run does not check.
 test('every var fits the Workers binding size limit', () => {
   for (const [name, value] of Object.entries(config.vars)) {

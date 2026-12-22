@@ -271,7 +271,10 @@ The cap stays enforced at Vercel instead of being duplicated here.
 A Gateway HTTP 402 stops the gateway sweep and activates provider cooldown;
 other models cannot restore the exhausted scope. Context/output limits are
 checked before dispatch, and a model-specific context rejection can fall
-through without cooling that model for smaller requests.
+through without cooling that model for smaller requests. A model the team's data
+policy rejects (400 `no_providers_available`, 403) is skipped.
+`beam-contributor` and `glyph-cluster` keep or train on prompts, so they sit only
+in the `review` and `judge` lists, never in `general`.
 
 Hugging Face PublicAI is omitted from production queues: the Hub provider
 catalog returned no PublicAI models and the former Bielik model has no

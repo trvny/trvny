@@ -195,7 +195,7 @@ Cooldown and context skips do not consume the request budget. Non-review
 OpenRouter fallback chains can contain multiple models in one request.
 
 Production deadlines per provider (wall time, not CPU): general 120s, quip 90s,
-judge 180s, free review 360s (300s model slice when another attempt remains),
+judge 180s, free review 360s (180s model slice when another attempt remains),
 shitpost 25min (10min model slice when another attempt remains, except
 OpenRouter's upstream fallback chain). Paid review
 retains its existing deadline. Caller deadlines can end the request earlier:

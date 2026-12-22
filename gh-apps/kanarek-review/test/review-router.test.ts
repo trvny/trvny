@@ -4138,8 +4138,8 @@ test('a model that failed is skipped next time while its provider keeps serving'
 
 test('task model deadline reserves one more attempt', () => {
   assert.equal(modelAttemptTimeoutMs(60_000, 'review', true, 'aihubmix'), 60_000);
-  assert.equal(modelAttemptTimeoutMs(360_000, 'review', true, 'aihubmix'), 300_000);
-  assert.equal(modelAttemptTimeoutMs(360_000, 'review', true, 'openrouter'), 300_000);
+  assert.equal(modelAttemptTimeoutMs(360_000, 'review', true, 'aihubmix'), 180_000);
+  assert.equal(modelAttemptTimeoutMs(360_000, 'review', true, 'openrouter'), 180_000);
   assert.equal(modelAttemptTimeoutMs(360_000, 'review', false, 'openrouter'), 360_000);
   assert.equal(modelAttemptTimeoutMs(1_500_000, 'shitpost', true, 'openrouter'), 1_500_000);
   assert.equal(modelAttemptTimeoutMs(1_500_000, 'shitpost', true, 'aihubmix'), 600_000);

@@ -96,6 +96,7 @@ test("robots explicitly allow mainstream search and Mistral agents", async () =>
     "GPTBot",
     "Claude-Agent",
     "Claude-Web",
+    "Google-Agent",
     "PerplexityBot",
     "Perplexity-User",
     "KimiBot",

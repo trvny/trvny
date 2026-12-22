@@ -171,8 +171,9 @@ test('robots policy explicitly welcomes AI crawlers and everyone else', async ()
   assert.match(text, /User-agent: GPTBot/);
   assert.match(text, /User-agent: ChatGPT-User/);
   assert.match(text, /User-agent: ClaudeBot/);
-  assert.match(text, /User-agent: Claude-Agent/);
-  assert.match(text, /User-agent: Claude-Web/);
+  assert.match(text, /^User-agent: Claude-Agent$/m);
+  assert.match(text, /^User-agent: Claude-Web$/m);
+  assert.match(text, /^User-agent: Google-Agent$/m);
   assert.match(text, /User-agent: PerplexityBot/);
   assert.match(text, /User-agent: Meta-ExternalAds/);
   assert.match(text, /User-agent: facebookexternalhit/);

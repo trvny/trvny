@@ -211,27 +211,26 @@ The optional `workers-ai` entry follows the same explicit ordering if enabled.
 Production keeps Workers AI disabled to preserve the shared account's neuron
 budget for Botek; no Workers AI route is present in production queues.
 
-The private System One routeThe private System One route is intentionally separate from the OpenAI-compatible
+The private System One route is intentionally separate from the OpenAI-compatible
 chat router. It forwards at most 16 typed `choice` / `noul` / `score`
 questions through a rotating decision-only pool:
 
 1. AIHubMix `decision-model-preview`, then `mammoth-1-free` (27B),
    `elephant-1-free` (9B), both with 16K context, and `span-01-lite-free`
-2. OpenRouter Decisions: `inception/mercury-decide:free`, then free fallbacks `baseten/mammoth-1:free` (27B, 16K context), `baseten/elephant-1:free` (9B), `respan/span-01-lite:free`
+2. OpenRouter Decisions: the `decisionModels.openrouter` queue
 3. QwenCloud `decision-model-preview`
-4. Vercel AI Gateway `convaiinnovations/laya-free` through its TypeSafe-compatible System One API
+
+The Vercel AI Gateway adapter stays in code but is out of the provider order:
+its free `laya-free` ID is gone and `laya` is billed.
 
 The primary provider is rotated deterministically from the review state so all
-four access paths receive real traffic while they are free; the remaining
+three access paths receive real traffic while they are free; the remaining
 configured providers are fallbacks. AIHubMix uses `/v1/systemone`; its decision
 models never enter the chat pool.
-OpenRouter uses its native `/api/alpha/decisions` runtime and tries Mercury,
-Mammoth, Elephant, then Span-01 Lite before abandoning OpenRouter.
+OpenRouter uses its native `/api/alpha/decisions` runtime.
 Answers must match each requested question type and criteria, with finite
 probabilities in `0..1`. Free model IDs may resolve to versioned response IDs.
-Vercel uses the promotional `laya-free` model ID so the
-route stops serving when the free promotion ends instead of silently becoming
-billable. Each decision provider keeps an independent short-lived cooldown. The experimental decision pool has its own 25-second total budget so
+Each decision provider keeps an independent short-lived cooldown. The experimental decision pool has its own 25-second total budget so
 it cannot consume the normal generative judge's time. If the entire decision
 pool fails, Kanarek Companion still gives the existing generative L2 judge its
 normal pass; if that judge also fails, verified L1 findings are published
@@ -314,8 +313,7 @@ Qwen 3 Coder does not receive synthetic reasoning fields and its requests are
 clamped to its 8K output limit. Known lower per-model output ceilings are applied
 before dispatch, while callers asking for a larger supported ceiling keep it.
 
-OrcaRouter calls named free models only (`deepseek/deepseek-v4.1-flash-free`,
-`z-ai/glm-5.3-flash-free`, `tencent/hy4-preview-free`, `tencent/hy3-free`); the
+OrcaRouter calls named free models only (currently `z-ai/glm-5.3-flash-free`); the
 `orcarouter/auto` and `orcarouter/free` routes were unreliable and are not used. Per-model cooldowns skip a model that
 rotates out until it recovers. Spend limits and routing policy
 must remain enforced in OrcaRouter itself.
@@ -507,8 +505,8 @@ Edit [`wrangler.jsonc`](wrangler.jsonc). The single
   that pool for the task.
 - `decisionModels`: independent decision model queue per provider.
 
-Cloudflare caps each var at 5 KiB (CI checks it). The routing binding is close:
-in a task list name only what must run before the `general` order.
+Cloudflare caps each var at 5 KiB (CI checks it); in a task list name only what
+must run before the `general` order.
 
 Provider lists never append omitted providers. Model lists append only explicit
 `general` entries, with at most three outbound requests per free multi-model

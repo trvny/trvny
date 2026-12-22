@@ -13,6 +13,8 @@ on:
       - "gh-apps/core/test-mcp-app.mjs"
       - "gh-apps/core/http-response.ts"
       - ".github/workflows/status-mcp-ci.yml"
+      - "assets/status-mcp.svg"
+      - ".agents/plugins/marketplace.json"
   pull_request:
     branches: [main]
     paths:
@@ -25,6 +27,8 @@ on:
       - "gh-apps/core/test-mcp-app.mjs"
       - "gh-apps/core/http-response.ts"
       - ".github/workflows/status-mcp-ci.yml"
+      - "assets/status-mcp.svg"
+      - ".agents/plugins/marketplace.json"
   workflow_dispatch:
 
 concurrency:

@@ -5,6 +5,7 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "pages/**"
+      - "gh-apps/core/**"
       - ".github/scripts/indexnow*.cjs"
       - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"
@@ -12,6 +13,7 @@ on: # yamllint disable-line rule:truthy
     branches: [main]
     paths:
       - "pages/**"
+      - "gh-apps/core/**"
       - ".github/scripts/indexnow*.cjs"
       - ".github/scripts/coczydziennik-publish*.cjs"
       - ".github/workflows/travny-pages.yml"

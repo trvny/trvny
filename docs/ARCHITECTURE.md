@@ -30,7 +30,8 @@ Page request
 Telegram update
   -> tg-bots/cloudflare-assistant
   -> Queue + Durable Object delivery/chat state
-  -> Kanarek router service binding or Pet Dispatcher task handoff
+  -> model reply: local Workers AI, Kanarek router binding as fallback
+  -> heavy work: Pet Dispatcher task handoff
 
 Review request (Companion service binding)
   -> gh-apps/kanarek-review
@@ -51,7 +52,7 @@ Bot command
 Anchor bot call (server/CI only)
   -> mcp/anchor client
   -> shared transport gh-apps/core/anchor-transport.ts
-  -> OAuth session and replay guards kept in Gremlin
+  -> Anchor MCP, direct tools/call (not via Gremlin's OAuth and replay guards)
 ```
 
 Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relatively by two or more Workers, with no independent build. Apps do not import each other's `src/`; the exception is `gh-apps/gremlin/`, which reuses the `kanarek-companion` runtime.
@@ -66,7 +67,7 @@ Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relati
 | `mcp/pet-dispatcher/control-plane/` | authenticated remote task state, Queue delivery, direct tool sessions | local filesystem authority |
 | `.ai/` | AI configuration core, overlays and reference material | application runtime code |
 | `pages/` | Hub Worker `bartek` (bartek.lol), shared Functions router, embedded reactor | TV stream data (stays in the tvpi Worker) |
-| `tg-bots/cloudflare-assistant/` | Telegram webhook, chat/RSS flows, Queue consumer | privileged host/repository work or its own provider routing (reuses Kanarek + Pet Dispatcher) |
+| `tg-bots/cloudflare-assistant/` | Telegram webhook, chat/RSS flows, Queue consumer, local Workers AI calls | privileged host/repository work or its own free-provider stack (reuses Kanarek + Pet Dispatcher) |
 | `mcp/anchor/` | Anchor bot client and CI scripts | user OAuth, folder containment, replay guards (kept in Gremlin) |
 | `gh-apps/core/` | dependency-free modules shared by two or more Workers | an independent build or app-specific code |
 | `gh-apps/kanarek-review/` | provider credentials, routing, cooldowns, model fallback | GitHub review publication (Companion owns that) |

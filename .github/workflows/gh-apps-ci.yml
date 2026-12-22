@@ -139,6 +139,10 @@ jobs:
                   grep -Ev '\.md$' >/dev/null; then
                 companion=true
               fi
+              # A Companion test reads the Gremlin Builder instructions.
+              if grep -qx '.ai/private/openai/gremlin-builder-instructions.md' <<<"$files"; then
+                companion=true
+              fi
               if grep -E '^gh-apps/kanarek-review/|^gh-apps/core/' <<<"$files" |
                   grep -Ev '\.md$' >/dev/null; then
                 review=true

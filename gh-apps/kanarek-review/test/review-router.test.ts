@@ -227,7 +227,7 @@ test('invalid_response diagnostics report empty content with its finish reason',
   assert.equal(failure.nativeFinishReason, undefined);
 });
 
-test('invalid_response diagnostics flag a body stalled until the attempt timer aborts', async (t) => {
+test('a response body stalled until the attempt timer aborts is classed timeout', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   let calls = 0;
   const response = await handleReviewRouterRequest(request(routerToken, {
@@ -260,13 +260,103 @@ test('invalid_response diagnostics flag a body stalled until the attempt timer a
 
   assert.equal(response?.status, 502);
   assert.equal(calls, 1);
+  const failures = warn.mock.calls
+    .map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
+    .filter((entry) => entry.kanarekReviewRouter === 'provider_failed');
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0]?.category, 'timeout');
+  assert.equal(failures[0]?.reason, 'aborted');
+  assert.equal(typeof failures[0]?.elapsedMs, 'number');
+});
+
+test('a stalled Vercel response body fails over as timeout without cooling the model', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  // The quip model is a validated completion contract, so the router reads the 200
+  // body instead of passing it through untouched.
+  assert.equal(reviewRouterTaskProfile('kanarek-quip-free'), 'quip');
+  // A slow first model gets a time slice shorter than the whole provider budget.
+  const providerBudgetMs = taskProviderTimeoutMs(1_000, 'quip', 'vercel');
+  assert.ok(modelAttemptTimeoutMs(providerBudgetMs, 'quip', true, 'vercel') < providerBudgetMs);
+  const cooldowns = cooldownNamespace();
+  const calls: string[] = [];
+  const response = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-quip-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'one short quip' }],
+  }), {
+    ...auth,
+    AI_GATEWAY_API_KEY: 'vercel-key',
+    KANAREK_REVIEW_VERCEL_MODELS: 'stall/free,live/free',
+    KANAREK_REVIEW_ROUTER_TIMEOUT_MS: '1000',
+    KANAREK_REVIEW_COOLDOWNS: cooldowns,
+    KANAREK_REVIEW_ROUTING: { providerOrders: { quip: ['vercel'] } },
+  }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    calls.push(body.model);
+    if (body.model === 'stall/free') {
+      const signal = init?.signal;
+      // Body never produces a chunk; the attempt timer's abort errors the stream,
+      // like a real fetch body fails when its signal aborts mid-read.
+      const stream = new ReadableStream<Uint8Array>({
+        start(streamController) {
+          signal?.addEventListener('abort', () => {
+            streamController.error(new DOMException('The operation was aborted', 'AbortError'));
+          });
+        },
+      });
+      return Promise.resolve(new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }));
+    }
+    return Promise.resolve(Response.json({
+      model: body.model,
+      choices: [{ message: { role: 'assistant', content: 'quip from the second model' } }],
+    }));
+  }) as typeof fetch);
+
+  assert.equal(response?.status, 200);
+  assert.equal(response?.headers.get('x-kanarek-review-provider'), 'vercel');
+  assert.deepEqual(calls, ['stall/free', 'live/free']);
+  assert.equal(await cooldownActive(cooldowns, 'vercel#stall/free'), false);
+  assert.equal(await cooldownActive(cooldowns, 'vercel'), false);
   const failure = warn.mock.calls
     .map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
     .find((entry) => entry.kanarekReviewRouter === 'provider_failed');
   assert.ok(failure);
-  assert.equal(failure.category, 'invalid_response');
+  assert.equal(failure.category, 'timeout');
   assert.equal(failure.reason, 'aborted');
-  assert.equal(typeof failure.elapsedMs, 'number');
+});
+
+test('an empty Vercel response body still cools the model down', async () => {
+  const cooldowns = cooldownNamespace();
+  const calls: string[] = [];
+  const response = await handleReviewRouterRequest(request(routerToken, {
+    model: 'kanarek-quip-free',
+    stream: false,
+    messages: [{ role: 'user', content: 'one short quip' }],
+  }), {
+    ...auth,
+    AI_GATEWAY_API_KEY: 'vercel-key',
+    KANAREK_REVIEW_VERCEL_MODELS: 'empty/free,live/free',
+    KANAREK_REVIEW_ROUTER_TIMEOUT_MS: '1000',
+    KANAREK_REVIEW_COOLDOWNS: cooldowns,
+    KANAREK_REVIEW_ROUTING: { providerOrders: { quip: ['vercel'] } },
+  }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    calls.push(body.model);
+    return Promise.resolve(Response.json({
+      model: body.model,
+      choices: [{
+        finish_reason: 'stop',
+        message: { role: 'assistant', content: body.model === 'empty/free' ? '' : 'quip' },
+      }],
+    }));
+  }) as typeof fetch);
+
+  assert.equal(response?.status, 200);
+  assert.deepEqual(calls, ['empty/free', 'live/free']);
+  assert.equal(await cooldownActive(cooldowns, 'vercel#empty/free'), true);
 });
 
 test('strict free-review provider selection never falls through to another gateway', async () => {

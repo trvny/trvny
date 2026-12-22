@@ -313,7 +313,8 @@ Qwen 3 Coder does not receive synthetic reasoning fields and its requests are
 clamped to its 8K output limit. Known lower per-model output ceilings are applied
 before dispatch, while callers asking for a larger supported ceiling keep it.
 
-OrcaRouter calls named free models only (currently `z-ai/glm-5.3-flash-free`); the
+OrcaRouter calls named free models only (currently `deepseek/deepseek-v4.1-flash-1214-free` and
+`z-ai/glm-5.3-flash-free`); the
 `orcarouter/auto` and `orcarouter/free` routes were unreliable and are not used. Per-model cooldowns skip a model that
 rotates out until it recovers. Spend limits and routing policy
 must remain enforced in OrcaRouter itself.

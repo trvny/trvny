@@ -3138,6 +3138,37 @@ test('Vercel skips undersized context before dispatch without poisoning compact 
   assert.deepEqual(calls, ['meta/muse-ember', 'recursive/flint-v1.1']);
 });
 
+test('Vercel moves past a model the team policy rejects', async () => {
+  const rejections = [
+    Response.json({
+      error: 'No providers available that disallow prompt training for model: a/one.',
+      type: 'no_providers_available',
+    }, { status: 400 }),
+    new Response('forbidden', { status: 403 }),
+  ];
+  for (const rejection of rejections) {
+    const calls: string[] = [];
+    const response = await handleReviewRouterRequest(request(routerToken, {
+      model: 'kanarek-code-review-free', stream: false,
+      messages: [{ role: 'user', content: 'review' }],
+    }), {
+      ...auth,
+      AI_GATEWAY_API_KEY: 'vercel-key',
+      KANAREK_REVIEW_VERCEL_MODELS: 'a/one,b/two',
+      KANAREK_REVIEW_COOLDOWNS: cooldownNamespace(),
+    }, ((_input: RequestInfo | URL, init?: RequestInit) => {
+      const { model } = JSON.parse(String(init?.body)) as { model: string };
+      calls.push(model);
+      return Promise.resolve(model === 'a/one'
+        ? rejection
+        : Response.json({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+    }) as typeof fetch);
+
+    assert.equal(response?.status, 200);
+    assert.deepEqual(calls, ['a/one', 'b/two']);
+  }
+});
+
 test('Vercel 402 stops model sweep and cools the whole gateway', async () => {
   const calls: string[] = [];
   const env = {

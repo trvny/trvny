@@ -87,6 +87,9 @@ const VERCEL_REASONING_MODELS = new Set<string>([
   'alibaba/qwen3.8-omni-flash',
   'inclusionai/ling-3.1-flash-free',
   'poolside/laguna-s-2.1-free',
+  'meta/muse-ember-1.1',
+  'reflection/beam-contributor',
+  'stealth/glyph-cluster',
 ]);
 // Context/output limits from ai-gateway.vercel.sh/v1/models.
 // Keep conservative output ceilings where a route has historically advertised less.
@@ -94,6 +97,9 @@ const VERCEL_MODEL_PROFILES = new Map<string, ModelProfile>([
   ['recursive/flint-v1.1', { contextTokens: 262_144, maxOutputTokens: 262_144 }],
   ['tencent/hy4-flash', { contextTokens: 1_024_000, maxOutputTokens: 64_000 }],
   ['meta/muse-ember', { contextTokens: 1_048_576, maxOutputTokens: 1_048_576 }],
+  ['meta/muse-ember-1.1', { contextTokens: 1_048_576, maxOutputTokens: 1_048_576 }],
+  ['reflection/beam-contributor', { contextTokens: 1_048_576, maxOutputTokens: 131_072 }],
+  ['stealth/glyph-cluster', { contextTokens: 256_000, maxOutputTokens: 256_000 }],
   ['meituan/longcat-2.5', { contextTokens: 1_048_576, maxOutputTokens: 131_072 }],
   ['inclusionai/ling-3.1-flash-1019', { contextTokens: 1_000_000, maxOutputTokens: 262_144 }],
   ['minimax/minimax-m3.1-flash', { contextTokens: 1_000_000, maxOutputTokens: 524_288 }],
@@ -2037,7 +2043,7 @@ function providerAttempts(
     ): ProviderAttempt => {
       const profile = OPENROUTER_MODEL_PROFILES.get(model);
       const wanted = useReasoning ? reasoningEffort : 'low';
-      const effort = profile?.efforts ? nearestReasoningEffort(wanted, profile.efforts) ?? wanted : wanted;
+      const effort = profile?.efforts ? nearestReasoningEffort(wanted, profile.efforts) ?? profile.efforts[0] : wanted;
       return {
         model,
         label,
@@ -2233,9 +2239,10 @@ function shouldTryNextAttempt(
     if (status === 400) {
       return category === 'http_400_invalid_model' ||
         category === 'http_400_context_length' ||
-        category === 'http_400_unsupported_parameter';
+        category === 'http_400_unsupported_parameter' ||
+        category === 'http_400_no_providers';
     }
-    return status === 404 || status === 408 || status === 409 ||
+    return status === 403 || status === 404 || status === 408 || status === 409 ||
       status === 425 || status === 429 || status >= 500;
   }
   return false;
@@ -2270,6 +2277,8 @@ function classifyBadRequest(preview: string | null): string {
     normalized.includes('too many tokens') ||
     normalized.includes('token limit')
   ) return 'http_400_context_length';
+  // Vercel: team data policy leaves this model without a provider.
+  if (normalized.includes('no providers available')) return 'http_400_no_providers';
   if (
     normalized.includes('models') &&
     (normalized.includes('invalid') || normalized.includes('unknown') || normalized.includes('not found'))

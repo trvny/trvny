@@ -14,7 +14,6 @@
 | AI providers | Kanarek Companion, Pet Dispatcher, Telegram assistant | quips/reviews/operator/delegated agent execution and lightweight assistant replies | provider API keys stay centralized in Kanarek; Telegram assistant uses the private router service binding |
 | Microsoft MXC / ProcessContainer | Pet Dispatcher | confined local process execution | local machine only |
 | MCP | status-mcp, Pet Dispatcher | remote tool protocol | component-specific authentication/capability checks |
-| Remotely Save release assets | patch verification workflow | verify patch anchors against current upstream `main.js` | read-only GitHub release download |
 
 ## Pet Dispatcher control plane
 

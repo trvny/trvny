@@ -56,16 +56,15 @@
 | 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | Jedno narzędzie do zbiorczego sprawdzania zdrowia TVPI, Feedseek, Weather, Kanarka i Autek. |
 | 🐾 **[Pet Dispatcher](mcp/pet-dispatcher/)** | lokalny MCP + Worker | Narzędzia do pracy na maszynie deweloperskiej ograniczone do workspace oraz wychodzący control plane Cloudflare. |
 | 🌀 **[Loopling](https://github.com/travnie/twojstar/tree/main/pets/loopling)** | pet ChatGPT/Codex | Proceduralnie generowany desktopowy pet, instalatory, podglądy i walidacja assetów. |
-| 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | Publiczny rdzeń konfiguracji AI + prywatny profil, archiwum i projektowe skillsy. |
+| 🤖 **[AI core](https://github.com/trvny/.ai)** | [.ai/](.ai/) | Publiczny rdzeń konfiguracji AI + prywatny profil i archiwum. |
 
 ### 🗄️ Szuflady
 
-[`playlists`](stuff/playlists/) · [`configs`](stuff/configs/) ·
-[`feeds`](stuff/feeds/) · [`quotes`](https://gist.github.com/trvny/167d2271e3cf7d21e118aa7d906a7d2c) · [`other`](stuff/other/)
+[`quotes`](https://gist.github.com/trvny/167d2271e3cf7d21e118aa7d906a7d2c) ·
+[`radio-vm`](stuff/radio-vm/) · [`other`](stuff/other/)
 
-- **Playlisty**: robocze i testowe M3U/M3U8 dla Streambencha oraz odtwarzaczy.
-- **Konfiguracje**: rzeczy współdzielone, których nie warto zamykać w osobnym repo.
-- **Feedy i cytaty**: źródła pomocnicze używane przez automaty i widżety.
+- **Cytaty**: źródła pomocnicze używane przez automaty i widżety.
+- **Radio VM**: kopia referencyjna i do odbudowy VM `radio-bartek` (Compute Engine) — playout Icecast/ezstream, nginx i status WWW; nic stąd nie wdraża się automatycznie.
 
 ### 🧪 Pozostałe repozytoria
 

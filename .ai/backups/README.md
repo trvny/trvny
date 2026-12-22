@@ -6,16 +6,10 @@ specific and expect to find it here.
 
 ```text
 backups/
-├── archive/       superseded instructions, profiles, schema and styles
-├── skills/        retired and project-specific skill bundles
-└── llm-wiki.zip   wiki snapshot
+└── archive/       superseded instructions, profiles, schema and styles
 ```
 
 `archive/` holds files replaced by the public core or by `.ai/profile.yaml`.
 They are kept for reference and migration, not for use. Do not edit an archived
 copy of a public-core file and synchronize it back — reusable changes go
 directly to `trvny/.ai`.
-
-`skills/` holds skill bundles that are no longer wired into anything, plus ones
-that only ever made sense for a single project. Public, reusable skills belong
-in `trvny/.ai` instead.

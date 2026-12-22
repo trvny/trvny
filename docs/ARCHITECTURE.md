@@ -21,7 +21,40 @@ Remote task / direct tool call
   -> Queue + Durable Object task state
   -> outbound-only Legion poller
   -> workspace-confined local session / MXC process sandbox
+
+Page request
+  -> pages/ (Worker `bartek`)
+  -> shared router in functions/ + embedded reactor (pages/reactor/)
+  -> bartek.lol hub pages and feeds
+
+Telegram update
+  -> tg-bots/cloudflare-assistant
+  -> Queue + Durable Object delivery/chat state
+  -> Kanarek router service binding or Pet Dispatcher task handoff
+
+Review request (Companion service binding)
+  -> gh-apps/kanarek-review
+  -> provider routing, cooldowns, model fallback
+
+GPT action / specialist MCP call
+  -> gh-apps/gremlin
+  -> guarded operator mutations (GPTomek transport/replay contract)
+
+MCP request (Claude)
+  -> gh-apps/claudiusz
+  -> GitHub comments, reactions and reviews as claudiusz69[bot]
+
+Bot command
+  -> gh-apps/gptomek
+  -> bot-authored commits, patches, comments, review replies, reactions
+
+Anchor bot call (server/CI only)
+  -> mcp/anchor client
+  -> shared transport gh-apps/core/anchor-transport.ts
+  -> OAuth session and replay guards kept in Gremlin
 ```
+
+Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relatively by two or more Workers, with no independent build or app-to-app `src/` imports.
 
 ## Boundaries
 
@@ -32,6 +65,14 @@ Remote task / direct tool call
 | `mcp/pet-dispatcher/src/` | local workspace confinement, Git sessions, provider/tool execution | unrestricted host-shell access |
 | `mcp/pet-dispatcher/control-plane/` | authenticated remote task state, Queue delivery, direct tool sessions | local filesystem authority |
 | `.ai/` | AI configuration core, overlays and reference material | application runtime code |
+| `pages/` | Hub Worker `bartek` (bartek.lol), shared Functions router, embedded reactor | TV stream data (stays in the tvpi Worker) |
+| `tg-bots/cloudflare-assistant/` | Telegram webhook, chat/RSS flows, Queue consumer | privileged host/repository work or its own provider routing (reuses Kanarek + Pet Dispatcher) |
+| `mcp/anchor/` | Anchor bot client and CI scripts | user OAuth, folder containment, replay guards (kept in Gremlin) |
+| `gh-apps/core/` | dependency-free modules shared by two or more Workers | independent build or app-to-app `src/` imports |
+| `gh-apps/kanarek-review/` | provider credentials, routing, cooldowns, model fallback | GitHub review publication (Companion owns that) |
+| `gh-apps/gremlin/` | guarded operator surface: GPT actions, specialist MCP/routes | unguarded mutations |
+| `gh-apps/claudiusz/` | remote MCP server acting on GitHub as `claudiusz69[bot]` | per-host App installations (Workers and Manufact share one) |
+| `gh-apps/gptomek/` | bot-authored commits, patches, comments, review replies, reactions | shell access |
 
 ## Design rules
 

@@ -95,7 +95,8 @@ jobs:
             echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
           else
             changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
-            if grep -q '^pages/' <<<"$changed"; then
+            # Keep in step with the Workers Builds watch paths of `bartek`.
+            if grep -Eq '^(pages|gh-apps/core)/' <<<"$changed"; then
               echo "worker_deploy_expected=true" >> "$GITHUB_OUTPUT"
             else
               echo "worker_deploy_expected=false" >> "$GITHUB_OUTPUT"

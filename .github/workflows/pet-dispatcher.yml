@@ -11,6 +11,8 @@ on: # yamllint disable-line rule:truthy
       - ".github/scripts/sync-pet-oauth-credentials.sh"
       - "assets/pet-dispatcher.svg"
       - "assets/pet-dispatcher.png"
+      - ".github/workflows/automation-sync.yml"
+      - ".agents/plugins/marketplace.json"
   pull_request:
     branches: [main]
     paths:
@@ -21,6 +23,8 @@ on: # yamllint disable-line rule:truthy
       - ".github/scripts/sync-pet-oauth-credentials.sh"
       - "assets/pet-dispatcher.svg"
       - "assets/pet-dispatcher.png"
+      - ".github/workflows/automation-sync.yml"
+      - ".agents/plugins/marketplace.json"
   workflow_dispatch:
     inputs:
       task:

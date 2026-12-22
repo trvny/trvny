@@ -12,6 +12,7 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/kanarek-review/**"
       - "gh-apps/core/**"
       - "gh-apps/gptomek/**"
+      - ".ai/private/openai/gremlin-builder-instructions.md"
       - ".github/workflows/gh-apps-ci.yml"
   pull_request:
     branches: [main]
@@ -24,6 +25,7 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/kanarek-review/**"
       - "gh-apps/core/**"
       - "gh-apps/gptomek/**"
+      - ".ai/private/openai/gremlin-builder-instructions.md"
       - ".github/workflows/gh-apps-ci.yml"
   workflow_dispatch:
 

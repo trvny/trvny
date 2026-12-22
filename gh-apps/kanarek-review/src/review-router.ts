@@ -2791,6 +2791,15 @@ export async function handleReviewRouterRequest(
             // Reason read from a fresh clone before the body is discarded.
             const diagnostics = await invalidResponseDiagnostics(response, controller.signal, attemptStartedAt);
             await discard(response);
+            if (diagnostics.reason === 'aborted') {
+              // A 200 whose body stalled until the attempt timer aborted is a timeout,
+              // exactly like a request that timed out before headers. Re-throw as
+              // AbortError so the catch applies the usual timeout rules and logs once.
+              throw Object.assign(
+                new DOMException('Response body stalled until the attempt timer aborted', 'AbortError'),
+                { reason: 'aborted', elapsedMs: diagnostics.elapsedMs },
+              );
+            }
             providerFailureCategory = 'invalid_response';
             providerInvalidRequest = false;
             console.warn(JSON.stringify({
@@ -2896,9 +2905,16 @@ export async function handleReviewRouterRequest(
         const category = error instanceof DOMException && error.name === 'AbortError' ? 'timeout' : 'network';
         providerFailureCategory = category;
         providerInvalidRequest = false;
+        // Only the re-thrown stalled-body abort carries diagnostics; a plain
+        // timeout or network error logs without them.
+        const stalledBody = error instanceof DOMException && error.name === 'AbortError' &&
+          (error as unknown as JsonObject).reason === 'aborted'
+          ? { reason: 'aborted', elapsedMs: (error as unknown as JsonObject).elapsedMs }
+          : {};
         console.warn(JSON.stringify({
           kanarekReviewRouter: 'provider_failed', task, provider: provider.id, category,
           attempt: attempt.label, model: attempt.model,
+          ...stalledBody,
         }));
         const localBudgetCutoff = category === 'timeout' && controller.signal.aborted &&
           attemptTimeoutMs < remainingProviderMs;

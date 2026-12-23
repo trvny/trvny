@@ -39,6 +39,30 @@ export async function pruneRetiredIssues(root, ids) {
   }
 }
 
+// The interactive benchmark renders these rows in the browser. Preserve the
+// published dataset in Markdown without maintaining a second data source.
+function tokenWorldcupMarkdown(html) {
+  const match = /<script\b(?=[^>]*\bid=["']token-worldcup-data["'])[^>]*>([\s\S]*?)<\/script>/iu.exec(html);
+  if (!match) throw new Error("Missing published Token Worldcup dataset");
+  const rows = JSON.parse(match[1]);
+  const keys = ["rank", "tokens", "claude_tokens", "deepseek_tokens", "cl100k_tokens", "harmony_tokens", "r50k_tokens"];
+  if (!Array.isArray(rows) || !rows.length || rows.some(row =>
+    typeof row.name !== "string" || typeof row.lang !== "string" || typeof row.text !== "string" ||
+    keys.some(key => !Number.isSafeInteger(row[key]) || row[key] < 1))) {
+    throw new Error("Invalid published Token Worldcup dataset");
+  }
+  const cell = value => String(value).replaceAll("|", "\\|").replaceAll("\n", " ");
+  const table = [
+    "## Published token counts",
+    "",
+    "| Language | Locale | GPT-5 rank | GPT-5 | Claude Opus 5.5 | DeepSeek V4.1 | cl100k_base | o200k_harmony | r50k_base |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ...rows.map(row => "| " + [row.name, row.lang, ...keys.map(key => row[key])].map(cell).join(" | ") + " |"),
+  ];
+  const samples = rows.map(row => ["### " + row.name + " (" + row.lang + ")", "", row.text].join("\n\n"));
+  return [...table, "", "## Benchmark samples", "", samples.join("\n\n")].join("\n");
+}
+
 // The static article catalog is the source of truth. Render Markdown from
 // published HTML, not another copy of the article. The atlas has its own guide.
 export async function buildArticleMarkdown(root = site) {
@@ -55,7 +79,8 @@ export async function buildArticleMarkdown(root = site) {
     if (!sections.length) throw new Error("Missing published article: " + slug);
     const body = sections.join("\n\n---\n\n");
     const text = /^# /u.test(body) ? body : "# " + title + "\n\n" + body;
-    await writeFile(new URL("index.md", base), text + "\n");
+    const supplemental = slug === "token-worldcup" ? "\n\n" + tokenWorldcupMarkdown(html) : "";
+    await writeFile(new URL("index.md", base), text + supplemental + "\n");
   }
 }
 

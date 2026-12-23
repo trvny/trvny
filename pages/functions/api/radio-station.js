@@ -31,6 +31,13 @@ async function travnyTrack() {
     const data = await readJson(upstream, 32768);
     const title = clean(data?.song?.title);
     if (data?.live !== true || !title) throw new Error('not live');
+    // The publisher can keep serving the last song with live:true after the
+    // stream itself stops. When timing is present, a song that should have
+    // ended minutes ago means no signal, whatever the flag says.
+    const started = Date.parse(data.song.startedAt);
+    const duration = Number(data.song.duration);
+    if (Number.isFinite(started) && Number.isFinite(duration) && duration > 0 &&
+        Date.now() > started + duration * 1000 + 180000) throw new Error('stale metadata');
     return Response.json({
       title,
       artist:clean(data.song.artist) || 'Radio Bartek',

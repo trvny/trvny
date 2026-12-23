@@ -61,7 +61,7 @@ export async function loadPrivateJson<T>(
     }
     return signal.aborted ? empty : local(context);
   }
-  let timer: number | null = null;
+  let timer!: ReturnType<typeof setTimeout>;
   const deadline = new Promise<T>(resolve => {
     timer = setTimeout(() => {
       controller.abort();

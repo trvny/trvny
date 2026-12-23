@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["functions/**/*.ts", "functions/**/*.js", "types/**/*.d.ts"]
+  "include": ["**/*.ts", "**/*.js", "../types/**/*.d.ts"]
 }

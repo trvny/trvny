@@ -26,7 +26,7 @@ export async function onRequest(context: HubContext): Promise<Response> {
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok || !contentType.includes("text/html")) return response;
 
-  let timer: number | null = null;
+  let timer!: ReturnType<typeof setTimeout>;
   const deadline = new Promise<Post[]>(resolve => {
     timer = setTimeout(() => { console.warn("digest_lookup_timeout"); resolve([]); }, 4000);
   });

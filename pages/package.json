@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p functions",
     "deploy:worker": "wrangler deploy --config worker/dist/wrangler.json"
   },
   "dependencies": {

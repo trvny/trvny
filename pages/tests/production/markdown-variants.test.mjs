@@ -36,6 +36,15 @@ test("published article catalog has readable Markdown derived from the published
   assert.match(bilingual, /Zaczęło się od alpaki/u);
   const tokens = await readFile(new URL("teksty/token-worldcup/index.md", site), "utf8");
   assert.match(tokens, /Tokenowy Mundial AI/u);
+  const html = await readFile(new URL("teksty/token-worldcup/index.html", site), "utf8");
+  const embedded = /<script\b(?=[^>]*\bid=["']token-worldcup-data["'])[^>]*>([\s\S]*?)<\/script>/iu.exec(html);
+  const rows = JSON.parse(embedded[1]);
+  const keys = ["rank", "tokens", "claude_tokens", "deepseek_tokens", "cl100k_tokens", "harmony_tokens", "r50k_tokens"];
+  assert.ok(rows.length > 1);
+  for (const row of rows) {
+    assert.ok(tokens.includes("| " + [row.name, row.lang, ...keys.map(key => row[key])].join(" | ") + " |"), row.name);
+    assert.ok(tokens.includes(row.text), row.name);
+  }
 });
 
 test("rebuild removes retired edition HTML and Markdown but retains other assets", async t => {

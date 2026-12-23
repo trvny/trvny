@@ -33,7 +33,7 @@ test("published article catalog has readable Markdown derived from the published
   }
   const bilingual = await readFile(new URL("teksty/grass-mud-horse/index.md", site), "utf8");
   assert.match(bilingual, /The animal that shouldn't exist/u);
-  assert.match(bilingual, /harmoni/u);
+  assert.match(bilingual, /Zaczęło się od alpaki/u);
   const tokens = await readFile(new URL("teksty/token-worldcup/index.md", site), "utf8");
   assert.match(tokens, /Tokenowy Mundial AI/u);
 });

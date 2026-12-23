@@ -129,8 +129,8 @@ test('modern tool-list caching fields match shared Gremlin protocol; legacy omit
   assert.equal(modern.result.resultType, 'complete');
   assert.equal(modern.result.ttlMs, 300_000);
   assert.equal(modern.result.cacheScope, 'private');
-  assert.equal(modern.result.tools.length, 13);
   assert.ok(modern.result.tools.some(tool => tool.name === 'ibc_console'));
   const legacy = await rpc('tools/list', {});
+  assert.deepEqual(modern.result.tools.map(tool => tool.name), legacy.result.tools.map(tool => tool.name));
   for (const key of ['resultType', 'ttlMs', 'cacheScope']) assert.ok(!(key in legacy.result));
 });

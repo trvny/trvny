@@ -2,7 +2,7 @@ import { machineIdentity } from './identity.mjs';
 import { reactorGet, reactorPreview, reactorWrite } from './reactor-admin.mjs';
 import { callDigestTool } from './digest.mjs';
 import { isObject } from '../../../gh-apps/core/http-response.ts';
-import { MAX_REQUEST_BYTES, readBoundedRequest } from '../../functions/_shared/digest-runtime.js';
+import { MAX_REQUEST_BYTES, readBoundedRequest } from '../../functions/_shared/digest-runtime.ts';
 import { HUB_ORIGIN } from '../urls.mjs';
 
 const route = /^\/(shitpost\/api\/posts|api\/przeglad\/issues)\/([^/]+)(\/preview)?$/u;

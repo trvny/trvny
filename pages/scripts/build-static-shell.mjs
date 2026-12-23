@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { argv } from "node:process";
 import { pathToFileURL } from "node:url";
-import { NAV_BODY, pageShellHead } from "../functions/_shared/page-shell.js";
+import { NAV_BODY, pageShellHead } from "../functions/_shared/page-shell.ts";
 import { worldcupData, renderWorldcupPolish, renderWorldcupEnglish } from "./worldcup-seo.mjs";
 
 // Only verified static documents. Legacy redirects and dynamic HTML stay in Functions.

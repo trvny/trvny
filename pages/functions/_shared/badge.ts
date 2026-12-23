@@ -1,15 +1,35 @@
 // Brand badges: light icon tile + gradient label, 28px. Same look as the static
 // set in travnie/.github assets/badges (build.py BADGES); keep brand rows in sync.
 import { CHAR_WIDTHS, LOBE_VERSION, MODEL_ICONS } from "./model-icons.js";
+import type { IconParts, RenderBadgeOptions } from "./types.ts";
 
 const H = 28;
 const TILE = 34;
 const PAD = 12;
 const NEUTRAL = { c1: "#3a3f47", c2: "#161b22" };
 
+export interface BrandExtra {
+  ink?: string;
+  tile?: string;
+  text?: string;
+}
+
+export interface Brand {
+  label: string;
+  icon: string;
+  color: boolean;
+  c1: string;
+  c2: string;
+  ink?: string;
+  tile?: string;
+  text?: string;
+}
+
+type BrandRow = [label: string, icon: string, color: boolean, c1: string, c2: string, extra?: BrandExtra];
+
 // slug -> [label, lobe icon, colour icon?, gradient start, gradient end, extra]
 // extra: ink = mono icon colour, tile = tile bg, text = label colour
-const BRAND_ROWS = {
+const BRAND_ROWS: Record<string, BrandRow> = {
   cloudflare: ["Cloudflare", "cloudflare", true, "#f6821f", "#c85a08"],
   "workers-ai": ["Workers AI", "workersai", true, "#f38020", "#a8420a"],
   mcp: ["MCP", "mcp", false, "#33302c", "#0b0b0b"],
@@ -63,7 +83,7 @@ const BRAND_ROWS = {
   "dots-studio": ["Dots Studio", "dotsstudio", false, "#373737", "#141414"],
 };
 
-export const BRANDS = Object.fromEntries(
+export const BRANDS: Record<string, Brand> = Object.fromEntries(
   Object.entries(BRAND_ROWS).map(([slug, [label, icon, color, c1, c2, extra = {}]]) => [
     slug,
     { label, icon, color, c1, c2, ...extra },
@@ -71,24 +91,41 @@ export const BRANDS = Object.fromEntries(
 );
 
 // Model badges reuse brand colours by icon; anything else stays neutral.
-const ICON_COLOURS = {};
+const ICON_COLOURS: Record<string, Brand> = {};
 for (const brand of Object.values(BRANDS)) ICON_COLOURS[brand.icon] ??= brand;
 ICON_COLOURS.moonshot = BRANDS.kimi;
 ICON_COLOURS.chatglm = BRANDS.glm;
 ICON_COLOURS.glmv = BRANDS.glm;
 
-const MATCHERS = MODEL_ICONS.map((entry) => ({
+interface ModelMatcher {
+  icon: string;
+  keywords: string[];
+  color?: boolean;
+  regexes: RegExp[];
+}
+
+const MATCHERS: ModelMatcher[] = MODEL_ICONS.map((entry) => ({
   ...entry,
   regexes: entry.keywords.map((keyword) => new RegExp(keyword, "i")),
 }));
 
-export function matchModel(model) {
+export function matchModel(model: unknown): ModelMatcher | null {
   const id = String(model ?? "").toLowerCase();
   if (!id) return null;
   return MATCHERS.find((entry) => entry.regexes.some((re) => re.test(id))) ?? null;
 }
 
-export function modelStyle(model) {
+export interface ModelStyle {
+  c1: string;
+  c2: string;
+  ink?: string;
+  tile?: string;
+  text?: string;
+  icon: string | null;
+  color?: boolean;
+}
+
+export function modelStyle(model: unknown): ModelStyle {
   const hit = matchModel(model);
   if (!hit) return { ...NEUTRAL, icon: null };
   const brand = ICON_COLOURS[hit.icon];
@@ -99,25 +136,28 @@ export function modelStyle(model) {
   };
 }
 
-export function iconUrl(icon, color) {
+export function iconUrl(icon: string, color?: boolean): string {
   return `https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@${LOBE_VERSION}/icons/${icon}${color ? "-color" : ""}.svg`;
 }
 
-export function labelWidth(text) {
+// Generated CHAR_WIDTHS has literal keys; view it as a char -> px map.
+const WIDTHS: Record<string, number> = CHAR_WIDTHS;
+
+export function labelWidth(text: string): number {
   let width = 0;
-  for (const ch of text) width += CHAR_WIDTHS[ch] ?? 8;
+  for (const ch of text) width += WIDTHS[ch] ?? 8;
   return width;
 }
 
 // Drop XML 1.0-invalid chars (C0 controls, lone surrogates, U+FFFE/F); collapse whitespace.
-export function cleanLabel(value) {
+export function cleanLabel(value: unknown): string {
   return String(value ?? "")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF￾￿]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-export function escapeXml(value) {
+export function escapeXml(value: unknown): string {
   return cleanLabel(value)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -128,8 +168,9 @@ export function escapeXml(value) {
 
 // Icon file (lobe / octicon) -> { attrs, body } with ids namespaced; null when unusable.
 // fill: force a fill on the root (octicons ship without one).
-export function iconParts(source, id, ink, { fill = false } = {}) {
-  const m = /^\s*<svg([^>]*)>([\s\S]*)<\/svg>\s*$/.exec(source ?? "");
+export function iconParts(source: unknown, id: string, ink: string, { fill = false }: { fill?: boolean } = {}): IconParts | null {
+  // String() keeps RegExp.exec's own ToString coercion of the source.
+  const m = /^\s*<svg([^>]*)>([\s\S]*)<\/svg>\s*$/.exec(String(source ?? ""));
   if (!m) return null;
   const [, attrs, raw] = m;
   // Any quote style (or none) for href; only same-document #refs allowed, also in url().
@@ -148,17 +189,17 @@ export function iconParts(source, id, ink, { fill = false } = {}) {
   return { keep, body, viewBox };
 }
 
-export function placeIcon(parts) {
+export function placeIcon(parts: IconParts | null): string | null {
   return parts ? `<svg x="8" y="5" width="18" height="18" viewBox="${parts.viewBox ?? "0 0 24 24"}"${parts.keep}>${parts.body}</svg>` : null;
 }
 
 // Back-compat wrapper used by tests and model badges.
-export function iconMarkup(source, id, ink, opts) {
+export function iconMarkup(source: unknown, id: string, ink: string, opts?: { fill?: boolean }): string | null {
   return placeIcon(iconParts(source, id, ink, opts));
 }
 
 // Standalone square mark (no pill), for logos in READMEs/sites.
-export function renderMark(parts, size, label) {
+export function renderMark(parts: IconParts, size: number, label: unknown): string {
   const safe = escapeXml(label);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${parts.viewBox ?? "0 0 24 24"}" role="img" aria-label="${safe}"${parts.keep}><title>${safe}</title>${parts.body}</svg>
 `;
@@ -166,7 +207,7 @@ export function renderMark(parts, size, label) {
 
 // [icon tile] [label on gradient] [optional value on light segment]
 // Preserve dark brand value text; bright gradients need neutral ink on the pale value tile.
-function defaultValueText(hex) {
+function defaultValueText(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const rgb = [n >> 16, (n >> 8) & 255, n & 255].map(v => {
     const c = v / 255;
@@ -188,7 +229,7 @@ export function renderBadge({
   valueBg = "#f6f8fa",
   valueText = null,
   credit = "",
-}) {
+}: RenderBadgeOptions): string {
   const safe = escapeXml(label);
   const val = value == null ? "" : cleanLabel(value);
   const safeVal = escapeXml(val);

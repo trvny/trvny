@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequestGet } from "../functions/api/radio-now.js";
+import { onRequestGet } from "../functions/api/radio-now.ts";
 
 test("radio metadata exposes a bounded, safe track from the main mix", async (t) => {
   let requested = "";

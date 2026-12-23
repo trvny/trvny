@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "deploy:worker": "wrangler deploy --config worker/dist/wrangler.json"
   },
   "dependencies": {
@@ -11,8 +12,10 @@
     "micromark-extension-gfm": "3.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
     "eslint": "10.17.0",
     "pagefind": "1.6.0",
+    "typescript": "7.1.2",
     "wrangler": "4.176.0"
   }
 }

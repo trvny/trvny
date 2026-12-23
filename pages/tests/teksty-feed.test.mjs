@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { getLatestShitpost, getShitposts } from "../functions/_shared/shitpost.js";
-import { onRequestGet, onRequestHead } from "../functions/teksty/feed.xml.js";
+import { getLatestShitpost, getShitposts } from "../functions/_shared/shitpost.ts";
+import { onRequestGet, onRequestHead } from "../functions/teksty/feed.xml.ts";
 
 const origin = "https://shitpost.bartek.lol";
 const mounted = "https://bartek.lol/shitpost";
@@ -292,7 +292,7 @@ test("Reactor delegates privately, bounds stalls and falls back on invalid respo
   const url = "https://bartek.lol/__hub/reactor";
   assert.equal((await worker.fetch(new Request(url + "?view=unknown"), ctx.env)).status, 400);
   assert.equal((await worker.fetch(new Request(url + "?view=feed", { method: "POST" }), ctx.env)).status, 405);
-  const { onRequest } = await import("../functions/_middleware.js");
+  const { onRequest } = await import("../functions/_middleware.ts");
   const response = await onRequest({
     request: new Request(url + "?view=feed"),
     env: ctx.env,

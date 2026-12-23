@@ -3,7 +3,7 @@ import Rails from '../components/Rails.astro';
 import RadioPanel from '../components/RadioPanel.astro';
 import RadioRouter from '../components/RadioRouter.astro';
 import schema from '../lib/home-schema.json';
-import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.js';
+import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.ts';
 import '../styles/home-texts.css';
 
 const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`;

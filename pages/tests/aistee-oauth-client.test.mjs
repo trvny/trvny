@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { staticHeaders } from "../scripts/build-static-shell.mjs";
-import { onRequest } from "../functions/_middleware.js";
+import { onRequest } from "../functions/_middleware.ts";
 
 test("Aistee public OAuth metadata matches its native redirect contract", async () => {
   const metadata = JSON.parse(await readFile(new URL("../site/.well-known/aistee-oauth-client.json", import.meta.url), "utf8"));

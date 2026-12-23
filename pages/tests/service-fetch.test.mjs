@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { serviceFetch } from "../functions/_shared/service-fetch.js";
+import { serviceFetch } from "../functions/_shared/service-fetch.ts";
 
 const weather = "https://weather.travny.workers.dev/state.json";
 const reactor = "https://bartek.lol/shitpost/feed.json";

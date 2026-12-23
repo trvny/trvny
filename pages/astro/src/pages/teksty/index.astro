@@ -2,11 +2,11 @@
 import { getCollection } from 'astro:content';
 import '../../styles/texts.css';
 import RadioRouter from '../../components/RadioRouter.astro';
-import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shell.js';
+import { NAV_BODY, pageShellHead } from '../../../../functions/_shared/page-shell.ts';
 import RadioDock from '../../components/RadioDock.astro';
 
-import { latestFirst, publicationPath } from '../../../../functions/_shared/digests.js';
-import { publicationLang } from '../../../../functions/_shared/publication-lang.js';
+import { latestFirst, publicationPath } from '../../../../functions/_shared/digests.ts';
+import { publicationLang } from '../../../../functions/_shared/publication-lang.ts';
 
 const posts = (await getCollection('texts')).map(entry => entry.data).sort(latestFirst);
 const [latestDigest] = (await getCollection('digests', ({ data }) => !data.draft))

@@ -5,9 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
 import { editorialApi } from '../reactor/social/editorial-api.mjs';
-import { onRequest } from '../functions/_middleware.js';
-import { getDigestPosts, latestFirst } from '../functions/_shared/digests.js';
-import { digestApi, digestHash, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.js';
+import { onRequest } from '../functions/_middleware.ts';
+import { getDigestPosts, latestFirst } from '../functions/_shared/digests.ts';
+import { digestApi, digestHash, parseDigestEnvelope, renderDigestMarkdown, listPublishedIssues, getPublishedIssue } from '../functions/_shared/digest-runtime.ts';
 
 const schema = await readFile(new URL('../worker/migrations/0001_coczydziennik.sql', import.meta.url), 'utf8');
 const activeDateSchema = await readFile(new URL('../worker/migrations/0002_active_digest_date.sql', import.meta.url), 'utf8');

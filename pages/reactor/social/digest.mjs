@@ -1,7 +1,7 @@
 import { AUTHORS } from './authors.mjs';
 import { boundedText, isObject } from '../../../gh-apps/core/http-response.ts';
 import { MAX_REQUEST_BYTES, digestHash, getPublishedIssue, listPublishedIssues, parseDigestEnvelope,
-  publishDigestIssue, editDigestIssue, staticDigestIndex, validDate } from '../../functions/_shared/digest-runtime.js';
+  publishDigestIssue, editDigestIssue, staticDigestIndex, validDate } from '../../functions/_shared/digest-runtime.ts';
 import { relayDigest } from './relay.mjs';
 
 const ORIGIN = 'https://bartek.lol';

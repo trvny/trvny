@@ -2,8 +2,8 @@
 import RadioRouter from '../components/RadioRouter.astro';
 import RadioDock from '../components/RadioDock.astro';
 import '../styles/lab.css';
-import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.js';
-import { markdownPath } from '../../../functions/_shared/markdown.js';
+import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.ts';
+import { markdownPath } from '../../../functions/_shared/markdown.ts';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
 import homeSchema from '../lib/home-schema.json';
 const { title = 'Laboratory', description = 'Experiments from the TRAVNY workshop.', noindex = false } = Astro.props.frontmatter ?? Astro.props;

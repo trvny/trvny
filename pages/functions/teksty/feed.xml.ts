@@ -1,7 +1,8 @@
-import { getDigestPosts, publicationPath } from "../_shared/digests.js";
+import { getDigestPosts, publicationPath } from "../_shared/digests.ts";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
+import type { HubContext, Post, Shitpost } from "../_shared/types.ts";
 
-function escapeXml(value) {
+function escapeXml(value: unknown): string {
   return String(value ?? "")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu, "") // skipcq: JS-0004 — XML-invalid characters
     .replaceAll("&", "&amp;")
@@ -11,16 +12,18 @@ function escapeXml(value) {
     .replaceAll("'", "&apos;");
 }
 
-async function getPosts(context) {
+async function getPosts(context: HubContext): Promise<Post[]> {
   const url = new URL("/teksty/posts.json", context.request.url);
   const response = await context.env.ASSETS.fetch(url.toString());
   if (!response.ok) throw new Error(`posts.json: ${response.status}`);
-  const posts = await response.json();
+  const posts: unknown = await response.json();
   if (!Array.isArray(posts) || posts.length === 0) throw new Error("posts.json is empty");
-  return posts;
+  // Build contract: scripts emit posts.json rows matching the texts
+  // collection schema in astro/src/content.config.mjs.
+  return posts as Post[];
 }
 
-function renderEntry(post) {
+function renderEntry(post: Post): string {
   const path = publicationPath(post);
   const href = `https://bartek.lol${path}`;
   // Stable Atom IDs, not navigation URLs. Preserve across host migrations.
@@ -40,7 +43,7 @@ ${categories}
   </entry>`;
 }
 
-function renderShitpostEntry(post) {
+function renderShitpostEntry(post: Shitpost): string {
   const title = post.title;
   const publishedLine = post.published ? `    <published>${escapeXml(post.published)}</published>\n` : "";
   const categories = post.tags
@@ -58,20 +61,26 @@ ${categories}
   </entry>`;
 }
 
-function latestUpdated(entries) {
+function latestUpdated(entries: { updated?: string }[]): string {
   return new Date(entries.reduce((latest, entry) => {
     const time = Date.parse(String(entry.updated || ""));
     return Number.isFinite(time) && time > latest ? time : latest;
   }, 0)).toISOString();
 }
 
-async function feedResponse(context, headOnly = false) {
+async function feedResponse(context: HubContext, headOnly = false): Promise<Response> {
   try {
-    const [posts, digests, shitposts] = await Promise.all([getPosts(context), getDigestPosts(context), loadReactorPosts(context)]);
+    const [posts, digests, shitposts] = await Promise.all([
+      getPosts(context),
+      getDigestPosts(context),
+      // worker/reactor-data.js contract: normalized Shitpost rows, fixed views.
+      loadReactorPosts(context) as Promise<Shitpost[]>,
+    ]);
     const entries = [
       ...[...posts, ...digests].filter((post) => publicationPath(post)).map((post) => ({ updated: post.updated, xml: renderEntry(post) })),
       ...shitposts.map((post) => ({ updated: post.updated, xml: renderShitpostEntry(post) })),
-    ].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)).slice(0, 100);
+    // A missing updated parses as NaN either way, so ?? "" keeps the order.
+    ].sort((a, b) => Date.parse(b.updated ?? "") - Date.parse(a.updated ?? "")).slice(0, 100);
     const xml = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>TRAVNY · Teksty i Reactor</title>
@@ -99,10 +108,10 @@ ${entries.map((entry) => entry.xml).join("\n")}
   }
 }
 
-export function onRequestGet(context) {
+export function onRequestGet(context: HubContext): Promise<Response> {
   return feedResponse(context);
 }
 
-export function onRequestHead(context) {
+export function onRequestHead(context: HubContext): Promise<Response> {
   return feedResponse(context, true);
 }

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { pageShellHead } from "../functions/_shared/page-shell.js";
+import { pageShellHead } from "../functions/_shared/page-shell.ts";
 import { buildApiCatalog } from "../scripts/build-api-catalog.mjs";
 import { staticHeaders } from "../scripts/build-static-shell.mjs";
-import { catalogue } from "../functions/badge/[[path]].js";
-import { onRequest } from "../functions/_middleware.js";
+import { catalogue } from "../functions/badge/[[path]].ts";
+import { onRequest } from "../functions/_middleware.ts";
 
 test("ARD manifest advertises real, well-formed public capability URLs", async () => {
   const catalog = JSON.parse(await readFile(new URL("../site/.well-known/ard.json", import.meta.url), "utf8"));

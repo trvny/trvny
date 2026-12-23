@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 
-import { iconMarkup, matchModel, renderBadge } from "../functions/_shared/badge.js";
-import { ECO, MARKS, paletteColour } from "../functions/_shared/eco.js";
-import { catalogue, onRequestGet, resolve } from "../functions/badge/[[path]].js";
+import { iconMarkup, matchModel, renderBadge } from "../functions/_shared/badge.ts";
+import { ECO, MARKS, paletteColour } from "../functions/_shared/eco.ts";
+import { catalogue, onRequestGet, resolve } from "../functions/badge/[[path]].ts";
 
 const ICON = '<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24"><title>X</title><path d="M0 0h24v24H0z"></path></svg>';
 const OCTICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M1 1h22v22H1z"></path></svg>';

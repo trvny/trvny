@@ -1,4 +1,4 @@
-import { ORIGIN, pageSeoHead } from "./page-seo.js";
+import { ORIGIN, pageSeoHead } from "./page-seo.ts";
 
 // Bump with shared navigation asset changes.
 const NAV_ASSET_VERSION = "6";
@@ -23,7 +23,7 @@ export const NAV_BODY = `
 <script src="/assets/nav.js?v=${NAV_ASSET_VERSION}" defer data-astro-rerun></script>
 <script src="/assets/webmcp.js?v=6" defer></script>`;
 
-export function pageShellHead(pathname, page) {
+export function pageShellHead(pathname: string, page: string | null): string {
   const canonical = page === "papagenerator"
     ? `<link rel="canonical" href="${ORIGIN}/papagenerator/">`
     : page === "token-worldcup"

@@ -1,17 +1,18 @@
 import { randomBytes } from "node:crypto";
-import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, prefersMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.js";
-import { NAV_BODY, pageShellHead } from "./_shared/page-shell.js";
+import { isAstroShellPage, isStaticMarkdownPage, markdownPath, negotiateMarkdown, prefersMarkdown, varyAccept, withMarkdownCanonical, withMarkdownVary } from "./_shared/markdown.ts";
+import { NAV_BODY, pageShellHead } from "./_shared/page-shell.ts";
 import { loadHomeData } from "../worker/home-data.js";
-import { loadHomePublications } from "./_shared/home-publications.js";
-import { ORIGIN } from "./_shared/page-seo.js";
-import { crossSiteSitemap } from "./_shared/cross-site-sitemap.js";
+import { loadHomePublications } from "./_shared/home-publications.ts";
+import { ORIGIN } from "./_shared/page-seo.ts";
+import { crossSiteSitemap } from "./_shared/cross-site-sitemap.ts";
 import { isTvRoute, tvRoute } from "../worker/tv-api.js";
-import { forwardHubRequest } from "./_shared/hub-backend.js";
+import { forwardHubRequest } from "./_shared/hub-backend.ts";
 import { breadcrumbJson } from "../astro/src/lib/breadcrumbs.mjs";
 import { digestArticleJson } from "../astro/src/lib/digest-article.mjs";
 import { MAGAZINE_HEAD } from "../astro/src/lib/digest-magazine.mjs";
 import { renderDigestMagazine } from "../astro/src/lib/digest-render.mjs";
-import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.js";
+import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.ts";
+import type { DigestIssue, DigestIssueListItem, HubContext, StaticDigestItem } from "./_shared/types.ts";
 
 // Edge rules also cover static paths that bypass Functions.
 const CANONICAL_HOST = new URL(ORIGIN).hostname;
@@ -28,11 +29,11 @@ const AGENT_DISCOVERY = new Map([
   ["/.well-known/aistee-oauth-client.json", "application/json"],
 ]);
 
-function isPreviewHost(hostname) {
+function isPreviewHost(hostname: string): boolean {
   return hostname.endsWith(PREVIEW_SUFFIX);
 }
 
-const CONDITIONS = {
+const CONDITIONS: Record<string, [string, string]> = {
   clear: ["Słonecznie", "☀"],
   clouds: ["Pochmurno", "☁"],
   fewclouds: ["Mało chmur", "⛅"],
@@ -45,7 +46,7 @@ const CONDITIONS = {
   unknown: ["Brak danych", "•"],
 };
 
-function escapeHtml(value) {
+function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -54,12 +55,38 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-function roundMedian(group) {
+interface MedianGroup {
+  median?: unknown;
+}
+
+interface WeatherState {
+  ensemble?: {
+    tempC?: MedianGroup;
+    feelsC?: MedianGroup;
+    windMs?: MedianGroup;
+    humidity?: MedianGroup;
+    condition?: string;
+  };
+  airQuality?: {
+    europeanAqi?: unknown;
+    topPollen?: { species?: unknown; grains?: unknown };
+  };
+  warnings?: unknown;
+}
+
+interface WeatherView {
+  temperature: string;
+  condition: string;
+  meta: string;
+  warning: string;
+}
+
+function roundMedian(group: MedianGroup | undefined): number | null {
   const value = group?.median;
   return Number.isFinite(Number(value)) ? Math.round(Number(value)) : null;
 }
 
-function aqiClass(value) {
+function aqiClass(value: unknown): [string, string] {
   const aqi = Number(value);
   if (!Number.isFinite(aqi)) return ["mid", "?"];
   if (aqi <= 40) return ["good", String(Math.round(aqi))];
@@ -67,7 +94,7 @@ function aqiClass(value) {
   return ["bad", String(Math.round(aqi))];
 }
 
-function renderWeather(state) {
+function renderWeather(state: WeatherState | null | undefined): WeatherView | null {
   if (!state) return null;
 
   const ensemble = state.ensemble || {};
@@ -75,7 +102,9 @@ function renderWeather(state) {
   const feels = roundMedian(ensemble.feelsC);
   const wind = roundMedian(ensemble.windMs);
   const humidity = roundMedian(ensemble.humidity);
-  const [conditionText, conditionIcon] = CONDITIONS[ensemble.condition] || CONDITIONS.unknown;
+  // No "" key exists in CONDITIONS, so ?? "" selects the same fallback as
+  // the original undefined index did.
+  const [conditionText, conditionIcon] = CONDITIONS[ensemble.condition ?? ""] || CONDITIONS.unknown;
   const air = state.airQuality || {};
   const [airClass, airValue] = aqiClass(air.europeanAqi);
 
@@ -84,9 +113,8 @@ function renderWeather(state) {
       ? ` · pyłki: <span class="g">${escapeHtml(air.topPollen.species)} ${escapeHtml(air.topPollen.grains)}</span>`
       : "";
 
-  const warnings = Array.isArray(state.warnings)
-    ? state.warnings.filter((warning) => warning?.event)
-    : [];
+  const warnings = (Array.isArray(state.warnings) ? state.warnings : [])
+    .filter((warning): warning is { event: unknown } => Boolean(warning && typeof warning === "object" && "event" in warning && warning.event));
 
   return {
     temperature: `${temperature ?? "—"}°`,
@@ -104,35 +132,40 @@ function renderWeather(state) {
 }
 
 class SetAttribute {
-  constructor(name, value) {
+  declare name: string;
+  declare value: string;
+  constructor(name: string, value: string) {
     this.name = name;
     this.value = value;
   }
-  element(element) {
+  element(element: Element): void {
     element.setAttribute(this.name, this.value);
   }
 }
 
 class SetText {
-  constructor(value, html = false) {
+  declare value: string;
+  declare html: boolean;
+  constructor(value: string, html = false) {
     this.value = value;
     this.html = html;
   }
-  element(element) {
+  element(element: Element): void {
     element.setInnerContent(this.value, { html: this.html });
   }
 }
 
 class AppendHtml {
-  constructor(value) {
+  declare value: string;
+  constructor(value: string) {
     this.value = value;
   }
-  element(element) {
+  element(element: Element): void {
     element.append(this.value, { html: true });
   }
 }
 
-function identifyPage(pathname) {
+function identifyPage(pathname: string): string | null {
   if (pathname === "/" || pathname === "/index.html") return "home";
   if (pathname === "/tv" || pathname === "/tv/" || pathname === "/tv/index.html") return "tv";
   if (pathname === "/papagenerator" || pathname === "/papagenerator/" || pathname === "/papagenerator/index.html") return "papagenerator";
@@ -143,7 +176,7 @@ function identifyPage(pathname) {
   return null;
 }
 
-function withPreviewNoindex(response, hostname) {
+function withPreviewNoindex(response: Response, hostname: string): Response {
   if (!isPreviewHost(hostname)) return response;
   const headers = new Headers(response.headers);
   headers.set("x-robots-tag", "noindex, follow");
@@ -154,21 +187,23 @@ function withPreviewNoindex(response, hostname) {
   });
 }
 
-function digestUnavailable() {
+function digestUnavailable(): Response {
   console.warn("digest_index_unavailable");
   return new Response("Digest temporarily unavailable", { status: 503, headers: { "cache-control": "no-store" } });
 }
 
-async function mergedDigestIndex(context) {
+type MergedIssue = StaticDigestItem | DigestIssueListItem;
+
+async function mergedDigestIndex(context: HubContext): Promise<MergedIssue[]> {
   const [historical, runtime] = await Promise.all([staticDigestIndex(context), listPublishedIssues(context.env)]);
-  const byDate = new Map(historical.map(item => [item.id, item]));
+  const byDate = new Map<string, MergedIssue>(historical.map(item => [item.id, item]));
   for (const issue of runtime) if (!byDate.has(issue.id)) byDate.set(issue.id, issue);
   return [...byDate.values()].sort((a, b) => b.id.localeCompare(a.id));
 }
 
 // Static sitemap rows come from the build; runtime digest issues live in D1
 // and publish without a rebuild, so merge them in at request time.
-async function hubSitemap(context) {
+async function hubSitemap(context: HubContext): Promise<Response> {
   // Fetch without conditional validators: a 304 from the static asset would
   // skip the D1 merge and keep serving the pre-merge sitemap.
   const asset = context.env?.ASSETS
@@ -194,7 +229,7 @@ async function hubSitemap(context) {
   }
 }
 
-export async function onRequest(context) {
+export async function onRequest(context: HubContext): Promise<Response> {
   const url = new URL(context.request.url);
 
   const sitemap = await crossSiteSitemap(context, url);
@@ -244,7 +279,8 @@ export async function onRequest(context) {
     const asset = await context.next();
     if (!asset.ok) return withPreviewNoindex(asset, url.hostname);
     const headers = new Headers(asset.headers);
-    headers.set("content-type", AGENT_DISCOVERY.get(url.pathname) + "; charset=utf-8");
+    // has() above guarantees the key exists.
+    headers.set("content-type", (AGENT_DISCOVERY.get(url.pathname) as string) + "; charset=utf-8");
     headers.set("access-control-allow-origin", "*");
     if (url.pathname === "/.well-known/api-catalog") {
       headers.set("link", '</.well-known/api-catalog>; rel="api-catalog"');
@@ -259,7 +295,8 @@ export async function onRequest(context) {
   }
 
   if (isTvRoute(url.pathname)) {
-    const local = ctx => tvRoute(ctx, url);
+    // isTvRoute above guarantees tvRoute finds a match (never returns null).
+    const local = (ctx: HubContext): Promise<Response> => tvRoute(ctx, url) as Promise<Response>;
     const response = ["GET", "HEAD"].includes(context.request.method)
       ? await forwardHubRequest(context, local, { fallbackOnMissingRoute: true })
       : await local(context);
@@ -286,7 +323,7 @@ export async function onRequest(context) {
   const runtimeDateMatch = /^\/przeglad\/(\d{4}-\d{2}-\d{2})(\/(?:index\.md)?|\/index\.html)?$/u.exec(url.pathname);
   if (runtimeDateMatch) {
     const date = runtimeDateMatch[1];
-    let issue;
+    let issue: DigestIssue | null = null;
     if (context.env?.DIGEST_DB) {
       try {
         const historical = (await staticDigestIndex(context)).some(item => item.id === date);
@@ -334,7 +371,7 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
       // Remove the Astro transition marker in both navigation directions.
       // Nonce only original trusted shell scripts, never inserted article markup.
       const scriptNonce = randomBytes(16).toString("base64");
-      let rewriter = new globalThis.HTMLRewriter()
+      let rewriter = new HTMLRewriter()
         .on("meta[name=\"astro-view-transitions-enabled\"]", { element(element) { element.remove(); } })
         .on("script:not([src])", { element(element) { element.setAttribute("nonce", scriptNonce); } })
         .on("title", { element(element) { element.setInnerContent(issue.title + " · TRAVNY"); } })
@@ -418,7 +455,8 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
     ? "pl" : (isEnglishPage ? "en" : "pl");
   const [assetResponse, { weatherState }, publications] = await Promise.all([
     context.next(),
-    page === "home" ? loadHomeData(context) : { weatherState: null },
+    // worker/home-data.js contract: { weatherState } from the private reader.
+    page === "home" ? (loadHomeData(context) as Promise<{ weatherState: WeatherState | null }>) : { weatherState: null },
     page === "home" ? loadHomePublications(context) : "",
   ]);
 
@@ -431,8 +469,8 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
   // Astro renders the shared shell for home, texts, Lab and digests at build time.
   let transformed = assetResponse;
   if (page === "home") {
-    let rewriter = new globalThis.HTMLRewriter()
-      .on(".fastext", { element: element => element.before(publications, { html: true }) });
+    let rewriter = new HTMLRewriter()
+      .on(".fastext", { element: element => { element.before(publications, { html: true }); } });
 
     const weather = renderWeather(weatherState);
     if (weather) {
@@ -459,7 +497,7 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
         const runtime = rows.filter((_, index) => items[index].runtime);
         if (runtime.length) {
           const cards = rows.map(issue => `<a class="issue" href="/przeglad/${issue.id}/"><span class="date">${escapeHtml(issue.date)}</span><h2>${escapeHtml(issue.title)}</h2><p>${escapeHtml(issue.summary)}</p></a>`).join("");
-          transformed = new globalThis.HTMLRewriter()
+          transformed = new HTMLRewriter()
             .on("#runtime-issues", {
               element(element) {
                 element.setAttribute("data-issues", JSON.stringify(runtime));
@@ -480,14 +518,14 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
   } else if (page === "grass-mud-horse") {
     // Native Astro shell; select the Polish edition even without JavaScript.
     if (pageLanguage === "pl") {
-      transformed = new globalThis.HTMLRewriter()
+      transformed = new HTMLRewriter()
         .on("html", new SetAttribute("lang", pageLanguage))
-        .on("#lang-en", { element: element => element.removeAttribute("checked") })
+        .on("#lang-en", { element: element => { element.removeAttribute("checked"); } })
         .on("#lang-pl", new SetAttribute("checked", ""))
         .transform(assetResponse);
     }
   } else if (page !== "texts" && !url.pathname.startsWith("/przeglad/inbox") && !isAstroShellPage(url.pathname)) {
-    transformed = new globalThis.HTMLRewriter()
+    transformed = new HTMLRewriter()
       .on("html", new SetAttribute("lang", pageLanguage))
       .on("head", new AppendHtml(pageShellHead(url.pathname, page)))
       .on("body", new AppendHtml(NAV_BODY))

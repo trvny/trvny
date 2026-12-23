@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { onRequest } from "../functions/_middleware.js";
+import { onRequest } from "../functions/_middleware.ts";
 
 function source(name) {
   return readFile(new URL("../site/" + name, import.meta.url), "utf8");

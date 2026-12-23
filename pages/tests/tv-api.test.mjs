@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { tvCatalog, tvRoute, buildHubPlaylist } from "../worker/tv-api.js";
-import { onRequest } from "../functions/_middleware.js";
+import { onRequest } from "../functions/_middleware.ts";
 import worker from "../worker/index.js";
 
 const item = { id: "399697", number: "101", slug: "tvp1", name: "TVP 1 HD",

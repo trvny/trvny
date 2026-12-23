@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
-import { onRequestGet as now } from '../functions/api/radio-now.js';
-import { onRequestGet as station } from '../functions/api/radio-station.js';
+import { onRequestGet as now } from '../functions/api/radio-now.ts';
+import { onRequestGet as station } from '../functions/api/radio-station.ts';
 
 test('Pages forwards the original request and response via the private binding', async () => {
   for (const [handler, path] of [[now, '/api/radio-now'], [station, '/api/radio-station?station=bbc1']]) {
@@ -44,7 +44,7 @@ test('Worker dispatches only known GET routes and preserves query parameters', a
 });
 
 test('badge routes retain query customization and distinguish missing routes from unknown badges', async () => {
-  const { onRequestGet: badge } = await import('../functions/badge/[[path]].js');
+  const { onRequestGet: badge } = await import('../functions/badge/[[path]].ts');
   const request = new Request('https://bartek.lol/badge/twojstar.svg?label=Custom');
   const params = { path: ['twojstar.svg'] };
   const old = { HUB_BACKEND: { fetch: () => new Response('Not found', { status: 404 }) } };
@@ -76,9 +76,9 @@ test('Worker HEAD preserves GET status and headers without a response body', asy
 test('public Pages HEAD routes preserve status and headers with old, missing or current bindings', async t => {
   t.mock.method(globalThis, 'fetch', () => Promise.resolve(Response.json({ title: 'Song', artist: 'Artist' })));
   const routes = [
-    [await import('../functions/api/radio-now.js'), '/api/radio-now', {}],
-    [await import('../functions/api/radio-station.js'), '/api/radio-station?station=invalid', {}],
-    [await import('../functions/badge/[[path]].js'), '/badge/twojstar.svg', { path: ['twojstar.svg'] }],
+    [await import('../functions/api/radio-now.ts'), '/api/radio-now', {}],
+    [await import('../functions/api/radio-station.ts'), '/api/radio-station?station=invalid', {}],
+    [await import('../functions/badge/[[path]].ts'), '/badge/twojstar.svg', { path: ['twojstar.svg'] }],
   ];
   const old = { fetch(request) {
     if (new URL(request.url).pathname.startsWith('/badge/')) return new Response('Not found', { status: 404 });
@@ -122,7 +122,7 @@ async function assertWeatherResponse(handler, env, delegated) {
 }
 
 test('weather uses the private backend with local rollback and preserves HEAD', async t => {
-  const { onRequest } = await import('../functions/weather.js');
+  const { onRequest } = await import('../functions/weather.ts');
   const env = weatherEnv();
   const publicFetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected public fetch'); });
   const old = { fetch: () => new Response('Not found', { status: 404 }) };
@@ -135,7 +135,7 @@ test('weather uses the private backend with local rollback and preserves HEAD', 
 });
 
 test('weather passes through upstream errors without retrying public fetch', async t => {
-  const { onRequest } = await import('../functions/weather.js');
+  const { onRequest } = await import('../functions/weather.ts');
   const env = { WEATHER_SERVICE: { fetch: () => new Response('unavailable', { status: 503 }) } };
   const publicFetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('unexpected public fetch'); });
   const current = { fetch: request => worker.fetch(request, env) };
@@ -169,7 +169,7 @@ test('home reads weather via one private binding; old Worker falls back', async 
 
 test('home data stays private and never fetches TV', async t => {
   const { HOME_DATA_PATH } = await import('../worker/home-data.js');
-  const { onRequest } = await import('../functions/_middleware.js');
+  const { onRequest } = await import('../functions/_middleware.ts');
   const request = new Request('https://bartek.lol' + HOME_DATA_PATH);
   const tvFetch = t.mock.fn(() => { throw new Error('unexpected TV fetch'); });
   const env = { ...weatherEnv(), TVPI_SERVICE: { fetch: tvFetch } };

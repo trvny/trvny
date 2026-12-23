@@ -1,11 +1,16 @@
 export const ORIGIN = "https://bartek.lol";
 
-const home = [{ name: "TRAVNY", path: "/" }];
+interface TrailStep {
+  name: string;
+  path: string;
+}
+
+const home: TrailStep[] = [{ name: "TRAVNY", path: "/" }];
 const texts = [...home, { name: "Teksty", path: "/teksty/" }];
 const tokenCup = [...texts, { name: "Tokenowy Mundial AI", path: "/teksty/token-worldcup/" }];
 const githubWorld = [...texts, { name: "GitHubowa Kraina", path: "/teksty/githubowa-kraina/" }];
 
-const trails = {
+const trails: Record<string, TrailStep[]> = {
   "/badges/": [...home, { name: "Badges", path: "/badges/" }],
   "/tv/": [...home, { name: "TVPI", path: "/tv/" }],
   "/radio/": [...home, { name: "Radio Bartek", path: "/radio/" }],
@@ -21,7 +26,7 @@ const trails = {
 
 const NOINDEX = new Set(["/teksty/token-worldcup/effort-matrix"]);
 
-function canonicalPath(pathname) {
+function canonicalPath(pathname: string): string {
   if (pathname === "/teksty/token-worldcup/token-worldcup.html" || pathname === "/teksty/token-worldcup/token-worldcup") {
     return "/teksty/token-worldcup/";
   }
@@ -32,7 +37,7 @@ function canonicalPath(pathname) {
   return pathname;
 }
 
-export function pageSeoHead(pathname) {
+export function pageSeoHead(pathname: string): string {
   const path = canonicalPath(pathname);
   const trail = trails[path];
   if (!trail) return "";

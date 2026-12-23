@@ -1,6 +1,6 @@
-import { radioNow } from '../functions/api/radio-now.js';
-import { radioStation } from '../functions/api/radio-station.js';
-import { badgeResponse } from '../functions/badge/[[path]].js';
+import { radioNow } from '../functions/api/radio-now.ts';
+import { radioStation } from '../functions/api/radio-station.ts';
+import { badgeResponse } from '../functions/badge/[[path]].ts';
 import { HOME_DATA_PATH, homeDataResponse } from './home-data.js';
 import { REACTOR_DATA_PATH, reactorDataResponse } from './reactor-data.js';
 import { weatherResponse } from './weather-api.js';

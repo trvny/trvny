@@ -1,4 +1,9 @@
-// Flat config for Pages Functions and the hub Worker.
+// Flat config for the remaining JavaScript: hub Worker, tests, build scripts
+// and the two generated/data files left in functions/ (model-icons.js,
+// mistral-marks.js). Pages Functions logic is TypeScript now: ESLint only
+// matches .js, so functions/*.ts is covered by `npm run typecheck` (tsc
+// strict, noUnusedLocals/noUnusedParameters, allowUnreachableCode:false,
+// noFallthroughCasesInSwitch) instead.
 //
 // Run by .github/workflows/travny-pages.yml (repo MegaLinter has no
 // JAVASCRIPT_ES). No extra config dependencies.
@@ -47,8 +52,7 @@ export default [
       reportUnusedDisableDirectives: true,
     },
     rules: {
-      // Correctness only. Formatting is prettier's job (JAVASCRIPT_PRETTIER),
-      // so nothing here argues about whitespace or quotes.
+      // Correctness only; nothing here argues about whitespace or quotes.
       "no-undef": "error",
       "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "no-unreachable": "error",

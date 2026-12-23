@@ -29,7 +29,7 @@ npm run typecheck
 node --test tests/*.test.mjs
 ```
 
-[Hub CI](../.github/workflows/travny-pages.yml) runs lint and typecheck. Pages Functions logic is TypeScript (`functions/**/*.ts`, strict `tsconfig.json`; `model-icons.js` and `mistral-marks.js` stay JavaScript). Native Workers Builds deploys main. CI validates and notifies IndexNow after the matching Worker build succeeds; no Cloudflare settings mutation. Do not move Astro's output into `site/` directly, duplicate the publication feed, or alter legacy Atom IDs/URLs. Design tokens are opt-in `--tr-*`; existing pages keep their palette.
+[Hub CI](../.github/workflows/travny-pages.yml) runs lint and typecheck. Pages Functions logic is TypeScript (`functions/**/*.ts`, strict `functions/tsconfig.json`; `model-icons.js` and `mistral-marks.js` stay JavaScript). Native Workers Builds deploys main. CI validates and notifies IndexNow after the matching Worker build succeeds; no Cloudflare settings mutation. Do not move Astro's output into `site/` directly, duplicate the publication feed, or alter legacy Atom IDs/URLs. Design tokens are opt-in `--tr-*`; existing pages keep their palette.
 
 ## Static routing
 

@@ -2,8 +2,8 @@
 // GET /badge/model/<model-id>.svg     icon picked from the model id (lobe-icons ModelIcon rules)
 // GET /badge/o/<octicon>.svg          any Primer Octicon; ?label= text, ?color= palette name or hex
 // GET /badge/selfhst/<slug>.svg        selfh.st icon in the same badge style
-// GET /badge/feedseek/feeds.svg       live counters (COUNTERS in _shared/eco.js)
-// GET /badge/status/<slug>.svg        live up/down (STATUS in _shared/eco.js)
+// GET /badge/feedseek/feeds.svg       live counters (COUNTERS in _shared/eco.ts)
+// GET /badge/status/<slug>.svg        live up/down (STATUS in _shared/eco.ts)
 // GET /badge/mark/<slug>.svg          bare square mark; ?size=16..512 (default 64)
 // GET /badge/index.json               catalogue for /badges/
 // Common: ?label= (max 40), ?value= adds a right segment (max 40), ?color= recolours.

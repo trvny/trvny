@@ -131,6 +131,19 @@ test('Radio Bartek drops unsafe cover paths and missing artists', async t => {
   assert.deepEqual(await response.json(),{title:'Safe',artist:'Radio Bartek',album:'',cover:'',kind:'track'});
 });
 
+test('Radio Bartek rejects stale live metadata past song end', async t => {
+  const stale = new Date(Date.now() - 3600000).toISOString();
+  const fetchMock = t.mock.method(globalThis,'fetch',()=>Promise.resolve(Response.json({
+    live:true,song:{title:'Old',artist:'DJ',startedAt:stale,duration:180},
+  })));
+  assert.equal((await onRequestGet(request('travny'))).status,502);
+  const fresh = new Date(Date.now() - 60000).toISOString();
+  fetchMock.mock.mockImplementation(()=>Promise.resolve(Response.json({
+    live:true,song:{title:'Now',artist:'DJ',startedAt:fresh,duration:180},
+  })));
+  assert.equal((await onRequestGet(request('travny'))).status,200);
+});
+
 test('Radio Bartek rejects offline, invalid, and oversized upstream responses', async t => {
   const fetchMock=t.mock.method(globalThis,'fetch',()=>Promise.resolve(Response.json({live:false,song:{title:'Old'}})));
   assert.equal((await onRequestGet(request('travny'))).status,502);

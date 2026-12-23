@@ -57,9 +57,44 @@ test("home inline script remains executable and parseable", () => {
   assert.match(home, /row.append\(link, play\)/);
 });
 
+test("masthead shows SOME ✕ STUFF, ISO clock slot and a checking live signal", () => {
+  assert.match(home, /<h1>TRAVNY<\/h1>/);
+  assert.doesNotMatch(home, /h1seo|STREAMS/);
+  assert.match(home, /SOME <b>✕<\/b> STUFF/);
+  assert.match(home, /<time class="clk" id="clk">/);
+  assert.match(home, /id="liveSignal" data-state="checking" role="status">SPRAWDZAM SYGNAŁ…</);
+  // Entity summary remains in the DOM, visually hidden for SEO/GEO/AEO.
+  assert.match(home, /<p class="entity" lang="en">TRAVNY is Bartek's personal hub/);
+  assert.match(home, /\.entity\{position:absolute;width:1px;height:1px/);
+});
+
+for (const onAir of [true, false]) {
+  test(`masthead signal follows Radio Bartek (${onAir ? "live" : "no signal"})`, async () => {
+    const clock = { isConnected: true };
+    const liveSignal = { isConnected: true, dataset: { state: "checking" }, textContent: "" };
+    const document = {
+      getElementById: (id) => ({ clk: clock, liveSignal })[id] ?? {},
+      addEventListener() {},
+    };
+    homeRuntime().runInNewContext({
+      document, AbortController, setTimeout: () => 1, clearTimeout() {},
+      window: { requestIdleCallback() {} },
+      fetch: (path) => path.startsWith("/api/radio-station")
+        ? Promise.resolve({ ok: onAir })
+        : new Promise(() => {}),
+    });
+    await setImmediate();
+    assert.match(clock.textContent, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
+    assert.equal(clock.dateTime, clock.textContent);
+    assert.equal(liveSignal.dataset.state, onAir ? "on" : "off");
+    assert.equal(liveSignal.textContent, onAir ? "NADAJE NA ŻYWO · LIVE" : "BRAK SYGNAŁU");
+  });
+}
+
 for (const fails of [false, true]) {
   test(`home cancels requests and ignores late ${fails ? "errors" : "results"}`, async () => {
     const clock = { isConnected: true };
+    const liveSignal = { isConnected: true, dataset: { state: "checking" }, textContent: "" };
     const requests = new Map();
     const weather = {};
     let staleQueries = 0;
@@ -67,7 +102,7 @@ for (const fails of [false, true]) {
     const document = {
       getElementById(id) {
         if (!clock.isConnected) staleQueries++;
-        return { clk: clock }[id] ?? weather;
+        return { clk: clock, liveSignal }[id] ?? weather;
       },
       addEventListener(name, callback) {
         if (name === "astro:before-swap") beforeSwap = callback;
@@ -78,7 +113,7 @@ for (const fails of [false, true]) {
       window: { requestIdleCallback(callback) { idle = callback; } },
       fetch: (path, { signal }) => new Promise(resolve => requests.set(path, { resolve, signal })),
     });
-    assert.deepEqual([...requests.keys()], ["/weather"]);
+    assert.deepEqual([...requests.keys()], ["/api/radio-station?station=travny", "/weather"]);
     beforeSwap();
     for (const { signal } of requests.values()) assert.equal(signal.aborted, true);
     clock.isConnected = false;

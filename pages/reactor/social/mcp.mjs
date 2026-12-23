@@ -14,11 +14,12 @@ import { consoleHtml } from './console.mjs';
 import { BADGE_ORIGIN } from './authors.mjs';
 import { reactorList, reactorGet, reactorPreview, reactorWrite } from './reactor-admin.mjs';
 import { hubSchema } from './reactor-schema.mjs';
+import { PUBLICATION_TOOLS, callPublicationTool } from './publications.mjs';
 
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const VERSIONS = [MODERN_MCP_VERSION, ...LEGACY];
-const SERVER = { name: 'imperial-social', title: 'Imperial Broadcasting Corporation', version: '0.2.0',
-  description: 'Editorial desk for Reactor and Bluesky.', websiteUrl: 'https://bartek.lol/shitpost/',
+const SERVER = { name: 'imperial-social', title: 'Imperial Broadcasting Corporation', version: '0.3.0',
+  description: 'Editorial desk for Hub publications and Bluesky.', websiteUrl: 'https://bartek.lol/shitpost/',
   icons: [{ src: 'https://bartek.lol/shitpost/favicon.svg', mimeType: 'image/svg+xml', sizes: ['any'] }] };
 const INSTRUCTIONS = 'Read imperial-editorial skill. No visible genre labels; sign only via publisher. Preview then publish identical draft; skip weak ideas.';
 const CAPABILITIES = { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } };
@@ -111,7 +112,12 @@ async function makeSurface(env, author, editorial, url, fetcher) {
     digestTools.push({ ...tool(name, description, inputSchema, false),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } });
   }
-  const tools = [...READ, ...(author === 'owner' ? OWNER : WRITE), ...digestTools];
+  const publicationTools = PUBLICATION_TOOLS.map(([name, description, inputSchema]) => {
+    const entry = tool(name, description, inputSchema, true);
+    if (name.startsWith('bluesky_')) entry.annotations.openWorldHint = true;
+    return entry;
+  });
+  const tools = [...READ, ...(author === 'owner' ? OWNER : WRITE), ...digestTools, ...publicationTools];
   const manifest = await skillManifest(editorial);
   const surface = {
     serverInfo: SERVER, instructions: INSTRUCTIONS, tools: () => tools,
@@ -125,6 +131,9 @@ async function makeSurface(env, author, editorial, url, fetcher) {
             hubPublishEnabled: env.IBC_HUB_PUBLISH_ENABLED === 'true', hubEditEnabled: env.IBC_HUB_EDIT_ENABLED === 'true',
             digestPublishEnabled: canPublishDigest(env, author), digestEditEnabled: canEditDigest(env, author),
             recent: await socialHistory(env.FEED, author === 'owner') });
+        }
+        if (PUBLICATION_TOOLS.some(([toolName]) => toolName === name)) {
+          return result(await callPublicationTool(env, name, input, fetcher));
         }
         if (name.startsWith('digest_')) {
           const value = await callDigestTool(env, author, name, input, fetcher);

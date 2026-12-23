@@ -22,9 +22,23 @@ test('MCP authenticates shared editorial credential, rejects digest token and pr
   assert.equal((await handleSocialRequest(req('tools/list', {}, env.IBC_DIGEST_TOKEN), env, editorial)).status, 401);
   assert.equal((await handleSocialRequest(req('tools/list', {}), { ...env, IBC_OWNER_TOKEN: env.IBC_TOKEN }, editorial)).status, 401);
   const agent = await rpc('tools/list', {});
-  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'digest_list', 'digest_get', 'digest_preview', 'read_skill', 'ibc_console']);
+  assert.deepEqual(agent.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'preview_post', 'publish_post', 'digest_list', 'digest_get', 'digest_preview', 'article_list', 'article_get', 'bluesky_list', 'bluesky_get', 'read_skill', 'ibc_console']);
+  for (const name of ['article_list', 'article_get', 'bluesky_list', 'bluesky_get']) {
+    const item = agent.result.tools.find(tool => tool.name === name);
+    assert.deepEqual(item.annotations, { readOnlyHint: true, destructiveHint: false,
+      idempotentHint: true, openWorldHint: name.startsWith('bluesky_') });
+  }
   const owner = await rpc('tools/list', {}, env.IBC_OWNER_TOKEN);
-  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'digest_list', 'digest_get', 'digest_preview', 'read_skill', 'ibc_console']);
+  assert.deepEqual(owner.result.tools.map(tool => tool.name), ['editorial_status', 'reactor_list', 'reactor_get', 'reactor_preview', 'reactor_publish', 'reactor_edit', 'reconcile_post', 'digest_list', 'digest_get', 'digest_preview', 'article_list', 'article_get', 'bluesky_list', 'bluesky_get', 'read_skill', 'ibc_console']);
+});
+
+test('published read tools are routed without enabling publication', async () => {
+  const article = await rpc('tools/call', { name: 'article_list', arguments: {} });
+  assert.equal(article.result.content[0].text, 'article_assets_unavailable');
+  assert.equal(article.result.isError, true);
+  const post = await rpc('tools/call', { name: 'bluesky_get', arguments: { rkey: 'invalid' } });
+  assert.equal(post.result.content[0].text, 'invalid_arguments');
+  assert.equal(post.result.isError, true);
 });
 
 test('native skills discovery and legacy fallback share exact SKILL.md', async () => {

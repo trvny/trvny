@@ -24,6 +24,20 @@ test("published Astro documents have one shell and clean Markdown counterparts",
   await assert.rejects(readFile(new URL("lab/field-notes/index.md", site)), { code: "ENOENT" });
 });
 
+test("published article catalog has readable Markdown derived from the published HTML", async () => {
+  const posts = JSON.parse(await readFile(new URL("teksty/posts.json", site), "utf8"));
+  for (const { slug } of posts) {
+    const md = await readFile(new URL("teksty/" + slug + "/index.md", site), "utf8");
+    assert.match(md, /^# .+/m, slug);
+    assert.doesNotMatch(md, /<script\b|trvny-nav-drawer/i, slug);
+  }
+  const bilingual = await readFile(new URL("teksty/grass-mud-horse/index.md", site), "utf8");
+  assert.match(bilingual, /The animal that shouldn't exist/u);
+  assert.match(bilingual, /harmoni/u);
+  const tokens = await readFile(new URL("teksty/token-worldcup/index.md", site), "utf8");
+  assert.match(tokens, /Tokenowy Mundial AI/u);
+});
+
 test("rebuild removes retired edition HTML and Markdown but retains other assets", async t => {
   const directory = await mkdtemp(join(tmpdir(), "hub-markdown-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));

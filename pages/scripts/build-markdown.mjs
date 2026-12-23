@@ -39,6 +39,26 @@ export async function pruneRetiredIssues(root, ids) {
   }
 }
 
+// The static article catalog is the source of truth. Render Markdown from
+// published HTML, not another copy of the article. The atlas has its own guide.
+export async function buildArticleMarkdown(root = site) {
+  const posts = JSON.parse(await readFile(new URL("teksty/posts.json", root), "utf8"));
+  for (const { slug, title } of posts) {
+    if (typeof slug !== "string" || !/^[a-z0-9-]{1,120}$/u.test(slug) ||
+        typeof title !== "string" || !title.trim()) throw new Error("Invalid article catalog");
+    if (slug === "githubowa-kraina") continue; // maintained Markdown guide
+    const base = new URL("teksty/" + slug + "/", root);
+    const html = await readFile(new URL("index.html", base), "utf8");
+    // Bilingual articles have two main elements, one per language.
+    const sections = [...html.matchAll(/<main\b[^>]*>([\s\S]*?)<\/main>/gi)]
+      .map(match => converter.turndown(match[1]).trim()).filter(Boolean);
+    if (!sections.length) throw new Error("Missing published article: " + slug);
+    const body = sections.join("\n\n---\n\n");
+    const text = /^# /u.test(body) ? body : "# " + title + "\n\n" + body;
+    await writeFile(new URL("index.md", base), text + "\n");
+  }
+}
+
 export async function buildMarkdown(root = site) {
   const issues = JSON.parse(await readFile(new URL("przeglad/index.json", root), "utf8"));
   const ids = issues.map(({ id }) => {
@@ -52,6 +72,7 @@ export async function buildMarkdown(root = site) {
   }));
   await pruneRetiredIssues(root, ids);
   await Promise.all(documents.map(([file, content]) => writeFile(file, content)));
+  await buildArticleMarkdown(root);
 }
 
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) await buildMarkdown();

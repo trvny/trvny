@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { pruneRetiredIssues } from "../../scripts/build-markdown.mjs";
-import { ASTRO_MARKDOWN_ROUTES } from "../../functions/_shared/markdown.js";
+import { ASTRO_MARKDOWN_ROUTES } from "../../functions/_shared/markdown.ts";
 
 const site = new URL("../../site/", import.meta.url);
 

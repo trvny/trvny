@@ -1,7 +1,8 @@
-import { ORIGIN } from "./page-seo.js";
-import { publicationLang } from "./publication-lang.js";
+import { ORIGIN } from "./page-seo.ts";
+import { publicationLang } from "./publication-lang.ts";
 import { POST_ID } from "../../reactor/urls.mjs";
 import { authorBadge } from "../../reactor/social/authors.mjs";
+import type { Shitpost } from "./types.ts";
 
 const SHITPOST_ORIGIN = "https://shitpost.bartek.lol";
 const WORKER_ORIGIN = "https://shitpost-reactor.travny.workers.dev";
@@ -11,13 +12,13 @@ const SOURCE_ORIGINS = new Set([SHITPOST_ORIGIN, WORKER_ORIGIN]);
 const UNDATED_UPDATED = "1970-01-01T00:00:00.000Z";
 const MAX_SOURCE_ITEMS = 500;
 
-function parseTimestamp(value) {
+function parseTimestamp(value: unknown): string {
   const parsed = Date.parse(String(value || ""));
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : "";
 }
 
-function postUrl(value) {
-  let url;
+function postUrl(value: unknown): { href: string; path: string } | null {
+  let url: URL;
   try {
     url = new URL(String(value || ""));
   } catch {
@@ -33,8 +34,9 @@ function postUrl(value) {
   return { href: url.href, path };
 }
 
-function normalizeShitpostItem(item) {
-  if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+function normalizeShitpostItem(raw: unknown): Shitpost | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const item = raw as Record<string, unknown>;
   const sourceUrl = postUrl(item.url || item.id);
   if (!sourceUrl) return null;
   const sourceId = postUrl(item.id);
@@ -54,17 +56,18 @@ function normalizeShitpostItem(item) {
   // Atom requires updated; stable sentinel for genuinely undated source entries.
   const updated = modified || published || UNDATED_UPDATED;
 
-  const tags = Array.isArray(item.tags)
-    ? item.tags
-      .filter((tag) => typeof tag === "string" && tag.trim() && !/^(?:shitpost|text|meme)$/iu.test(tag.trim()))
-      .slice(0, 4)
-      .map((tag) => tag.trim())
-    : [];
+  const rawTags: unknown[] = Array.isArray(item.tags) ? item.tags : [];
+  const tags = rawTags
+    .filter((tag): tag is string => typeof tag === "string" && Boolean(tag.trim()) && !/^(?:shitpost|text|meme)$/iu.test(tag.trim()))
+    .slice(0, 4)
+    .map((tag) => tag.trim());
 
   const lang = publicationLang(item.language);
-  const author = item._ibc_author;
+  const author: unknown = item._ibc_author;
   const badge = authorBadge(author);
-  const ibcAuthor = badge && sourceUrl.path.startsWith("/posts/ibc-" + author + "-") ? author : null;
+  // authorBadge only answers for string authors, so the typeof check below
+  // never changes which items keep their byline.
+  const ibcAuthor = badge && typeof author === "string" && sourceUrl.path.startsWith("/posts/ibc-" + author + "-") ? author : null;
   return {
     id,
     path,
@@ -82,7 +85,11 @@ function normalizeShitpostItem(item) {
 }
 
 // Null distinguishes an unavailable feed from a valid empty feed.
-export async function readShitposts(fetchImpl = fetch, limit = 50, compare = (a, b) => b.updated.localeCompare(a.updated)) {
+export async function readShitposts(
+  fetchImpl: typeof fetch = fetch,
+  limit = 50,
+  compare: (a: Shitpost, b: Shitpost) => number = (a, b) => b.updated.localeCompare(a.updated),
+): Promise<Shitpost[] | null> {
   try {
     const response = await fetchImpl(SHITPOST_FEED_URL, {
       headers: { accept: "application/feed+json, application/json" },
@@ -93,7 +100,7 @@ export async function readShitposts(fetchImpl = fetch, limit = 50, compare = (a,
       console.warn("shitpost_feed_unavailable", { reason: "http", status: response.status });
       return null;
     }
-    const feed = await response.json();
+    const feed = (await response.json()) as Record<string, unknown> | null;
     if (!feed || !Array.isArray(feed.items)) {
       console.warn("shitpost_feed_unavailable", { reason: "invalid_feed" });
       return null;
@@ -103,7 +110,7 @@ export async function readShitposts(fetchImpl = fetch, limit = 50, compare = (a,
     if (count === 0) return [];
 
     // Source feed is newest-first. Bound CPU even if its archive grows.
-    const newestByUrl = new Map();
+    const newestByUrl = new Map<string, Shitpost>();
     for (const item of feed.items.slice(0, MAX_SOURCE_ITEMS)) {
       const post = normalizeShitpostItem(item);
       if (!post) continue;
@@ -120,16 +127,20 @@ export async function readShitposts(fetchImpl = fetch, limit = 50, compare = (a,
   }
 }
 
-export async function getShitposts(fetchImpl, limit, compare) {
+export async function getShitposts(
+  fetchImpl?: typeof fetch,
+  limit?: number,
+  compare?: (a: Shitpost, b: Shitpost) => number,
+): Promise<Shitpost[]> {
   return (await readShitposts(fetchImpl, limit, compare)) ?? [];
 }
 
-export async function getLatestShitpost(fetchImpl = fetch) {
+export async function getLatestShitpost(fetchImpl: typeof fetch = fetch): Promise<Shitpost | null> {
   return (await getShitposts(fetchImpl, 1))[0] || null;
 }
 
 // Fixed canonical URLs and labels; never render feed-provided HTML or image URLs.
-export function renderAuthorBadge(author) {
+export function renderAuthorBadge(author: unknown): string {
   const badge = authorBadge(author);
   return badge ? `<img src="${badge.url}" alt="${badge.name}" height="22" style="height:22px;width:auto;vertical-align:middle" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : "";
 }

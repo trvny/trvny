@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-import { pageSeoHead } from "../functions/_shared/page-seo.js";
-import { onRequest } from "../functions/_middleware.js";
+import { pageSeoHead } from "../functions/_shared/page-seo.ts";
+import { onRequest } from "../functions/_middleware.ts";
 import { STATIC_PAGES, renderStaticShell } from "../scripts/build-static-shell.mjs";
 
 function crumbs(path) {

@@ -1,5 +1,11 @@
+import type { HubContext } from "./types.ts";
+
 // Keep local handlers available during deployment and binding outages.
-export async function forwardHubRequest(context, local, { fallbackOnMissingRoute = false } = {}) {
+export async function forwardHubRequest(
+  context: HubContext,
+  local: (context: HubContext) => Response | Promise<Response>,
+  { fallbackOnMissingRoute = false }: { fallbackOnMissingRoute?: boolean } = {},
+): Promise<Response> {
   if (context.env?.HUB_BACKEND && context.request) {
     try {
       const response = await context.env.HUB_BACKEND.fetch(context.request);
@@ -13,7 +19,10 @@ export async function forwardHubRequest(context, local, { fallbackOnMissingRoute
 }
 
 // Explicit Pages HEAD handlers preserve GET headers even with the local fallback.
-export async function hubHead(context, get) {
+export async function hubHead(
+  context: HubContext,
+  get: (context: HubContext) => Response | Promise<Response>,
+): Promise<Response> {
   // GET through the binding also works against pre-HEAD Worker deployments.
   const request = new Request(context.request, { method: 'GET' });
   const response = await get({ ...context, request });
@@ -22,17 +31,26 @@ export async function hubHead(context, get) {
 }
 
 // Bound internal JSON reads, including decode and local fallback.
-export async function loadPrivateJson(context, { path, local, valid, empty, timeoutMs }) {
+export async function loadPrivateJson<T>(
+  context: HubContext,
+  { path, local, valid, empty, timeoutMs }: {
+    path: string;
+    local: (context: HubContext) => T | Promise<T>;
+    valid: (data: unknown) => data is T;
+    empty: T;
+    timeoutMs: number;
+  },
+): Promise<T> {
   const controller = new AbortController();
   const { signal } = controller;
   const binding = context.env?.HUB_BACKEND;
   const bindingRequest = binding ? new Request(new URL(path, context.request.url), { signal }) : null;
-  async function read() {
-    if (binding) {
+  async function read(): Promise<T> {
+    if (binding && bindingRequest) {
       try {
         const response = await binding.fetch(bindingRequest);
         if (response.ok) {
-          const data = await response.json();
+          const data: unknown = await response.json();
           if (valid(data)) return data;
         } else {
           void response.body?.cancel().catch(() => {});
@@ -43,8 +61,8 @@ export async function loadPrivateJson(context, { path, local, valid, empty, time
     }
     return signal.aborted ? empty : local(context);
   }
-  let timer;
-  const deadline = new Promise(resolve => {
+  let timer!: ReturnType<typeof setTimeout>;
+  const deadline = new Promise<T>(resolve => {
     timer = setTimeout(() => {
       controller.abort();
       // Retain the request until abort propagation completes (Node 24 Request signals).

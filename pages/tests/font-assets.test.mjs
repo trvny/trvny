@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pageShellHead } from '../functions/_shared/page-shell.js';
+import { pageShellHead } from '../functions/_shared/page-shell.ts';
 
 const site = new URL('../site/', import.meta.url);
 

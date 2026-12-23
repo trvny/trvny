@@ -1,5 +1,5 @@
-import { serviceFetch, WEATHER_STATE_URL } from '../functions/_shared/service-fetch.js';
-import { loadPrivateJson } from '../functions/_shared/hub-backend.js';
+import { serviceFetch, WEATHER_STATE_URL } from '../functions/_shared/service-fetch.ts';
+import { loadPrivateJson } from '../functions/_shared/hub-backend.ts';
 
 export const HOME_DATA_PATH = '/__hub/home-data';
 

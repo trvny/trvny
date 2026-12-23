@@ -16,8 +16,8 @@
 | Astro Teksty, lab + digests | [`astro/`](astro/README.md); native `/teksty/` directory, additive `/lab/`, `/przeglad/`; published digests stay in `/przeglad/` and the shared `/teksty/feed.xml` Atom feed |
 | Token Worldcup | [`token-worldcup/*.qmd`](token-worldcup/README.md); Quarto HTML copied into `site/teksty/token-worldcup/` |
 | Papagenerator | `astro/src/pages/papagenerator/index.astro`, `astro/public/papagenerator/brainrot.js`; static output, [demos](papagenerator/README.md) |
-| Hub Worker | `worker/`; `bartek`, Static Assets + shared API handlers; radio API logic in `functions/api/radio-*.js` |
-| Badges | `astro/src/pages/badges/index.astro`, `functions/badge/[[path]].js`; public [/badges/](https://bartek.lol/badges/) catalog, `/badge/<slug>.svg`, `/badge/o/<octicon>.svg`, `/badge/selfhst/<slug>.svg`, `/badge/model/<model-id>.svg`, live status badges |
+| Hub Worker | `worker/`; `bartek`, Static Assets + shared API handlers; radio API logic in `functions/api/radio-*.ts` |
+| Badges | `astro/src/pages/badges/index.astro`, `functions/badge/[[path]].ts`; public [/badges/](https://bartek.lol/badges/) catalog, `/badge/<slug>.svg`, `/badge/o/<octicon>.svg`, `/badge/selfhst/<slug>.svg`, `/badge/model/<model-id>.svg`, live status badges |
 
 ## Edit / validate
 
@@ -25,17 +25,18 @@
 cd pages
 npm ci
 bash build.sh
+npm run typecheck
 node --test tests/*.test.mjs
 ```
 
-[Hub CI](../.github/workflows/travny-pages.yml) runs lint. Native Workers Builds deploys main. CI validates and notifies IndexNow after the matching Worker build succeeds; no Cloudflare settings mutation. Do not move Astro's output into `site/` directly, duplicate the publication feed, or alter legacy Atom IDs/URLs. Design tokens are opt-in `--tr-*`; existing pages keep their palette.
+[Hub CI](../.github/workflows/travny-pages.yml) runs lint and typecheck. Pages Functions logic is TypeScript (`functions/**/*.ts`, strict `functions/tsconfig.json`; `model-icons.js` and `mistral-marks.js` stay JavaScript). Native Workers Builds deploys main. CI validates and notifies IndexNow after the matching Worker build succeeds; no Cloudflare settings mutation. Do not move Astro's output into `site/` directly, duplicate the publication feed, or alter legacy Atom IDs/URLs. Design tokens are opt-in `--tr-*`; existing pages keep their palette.
 
 ## Static routing
 
 `site/_routes.json`: bypass Functions for known static runtime assets and data.
 Build-time shell: Token Worldcup, effort matrix,
 Papagenerator, TV and badges catalogue. `scripts/build-static-shell.mjs`
-uses shared `functions/_shared/page-shell.js`, writes navigation, SEO and
+uses shared `functions/_shared/page-shell.ts`, writes navigation, SEO and
 static `_headers`; exact document aliases bypass Functions.
 Run `sh build.sh` before serving `site/` locally; generated shell and route
 headers are build output. CI rejects committed shell markers in tracked HTML.
@@ -57,7 +58,7 @@ Keep this rule while static paths bypass middleware. `tvpi.pages.dev` uses
 its own Pages project. Worker previews disabled.
 
 Self-hosted badges use [selfh.st/icons](https://selfh.st/icons/) (CC BY 4.0).
-The pinned revision and catalogue examples live in `functions/_shared/selfhst-icons.js`.
+The pinned revision and catalogue examples live in `functions/_shared/selfhst-icons.ts`.
 The builder also accepts other upstream slugs. The organization catalogue snapshots the listed examples.
 
 Submit `https://bartek.lol/sitemap.xml` in Google Search Console and Bing

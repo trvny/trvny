@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { crossSiteSitemap } from "../functions/_shared/cross-site-sitemap.js";
-import { onRequest } from "../functions/_middleware.js";
+import { crossSiteSitemap } from "../functions/_shared/cross-site-sitemap.ts";
+import { onRequest } from "../functions/_middleware.ts";
 
 test("retired service maps redirect to their own canonical sitemap", async () => {
   for (const host of ["bartek.lol", "travny.pages.dev", "bartek.travny.workers.dev"]) {

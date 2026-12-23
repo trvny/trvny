@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequest } from "../functions/_middleware.js";
+import { onRequest } from "../functions/_middleware.ts";
 
 test("custom domain aliases redirect to the durable hub", async () => {
   for (const origin of ["https://travny.pages.dev", "http://travny.pages.dev", "https://www.bartek.lol"]) {

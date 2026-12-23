@@ -2,7 +2,7 @@ import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { argv } from "node:process";
-import { ASTRO_MARKDOWN_ROUTES, markdownPath } from "../functions/_shared/markdown.js";
+import { ASTRO_MARKDOWN_ROUTES, markdownPath } from "../functions/_shared/markdown.ts";
 
 const require = createRequire(new URL("../astro/package.json", import.meta.url));
 const TurndownService = require("turndown");

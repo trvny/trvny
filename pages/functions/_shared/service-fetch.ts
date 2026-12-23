@@ -1,6 +1,7 @@
 // Private reads of known public JSON endpoints. Preserve the existing 5m cache
 // when a service binding bypasses the upstream hostname's edge cache.
-import { SHITPOST_FEED_URL } from "./shitpost.js";
+import { SHITPOST_FEED_URL } from "./shitpost.ts";
+import type { HubContext } from "./types.ts";
 
 export const WEATHER_STATE_URL = "https://weather.travny.workers.dev/state.json";
 const CACHE_TTL = 300;
@@ -9,15 +10,17 @@ const SOURCES = {
   WEATHER_SERVICE: WEATHER_STATE_URL,
   REACTOR_LOCAL: SHITPOST_FEED_URL,
 };
+type ServiceName = keyof typeof SOURCES;
 
-export function serviceFetch(context, name, fetchImpl = fetch) {
+export function serviceFetch(context: HubContext, name: ServiceName, fetchImpl: typeof fetch = fetch) {
   const binding = context?.env?.[name];
-  return async (url, init = {}) => {
+  return async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
     if (!binding || SOURCES[name] !== String(url) || (init.method ?? "GET").toUpperCase() !== "GET") return fetchImpl(url, init);
 
-    let cache, key;
+    let cache: Cache | undefined;
+    let key: Request | undefined;
     try {
-      cache = await globalThis.caches?.open("hub-public-json-v1");
+      cache = await (globalThis as { caches?: CacheStorage }).caches?.open("hub-public-json-v1");
       if (cache) {
         key = new Request("https://bartek.lol/__hub-cache/" + name);
         const hit = await cache.match(key);
@@ -33,7 +36,7 @@ export function serviceFetch(context, name, fetchImpl = fetch) {
       cache = undefined;
     }
 
-    let response;
+    let response: Response;
     try {
       const bindingInit = { ...init };
       delete bindingInit.cf; // Public-origin cache options; bound reads use the named cache.

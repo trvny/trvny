@@ -1,4 +1,6 @@
 // Source: https://github.com/selfhst/icons (CC BY 4.0).
+import type { BadgeSpec, IconParts } from "./types.ts";
+
 const REVISION = "0932d7275c8f0b12a8f07fcf699b0fa6a99ab251";
 const BASES = [
   `https://raw.githubusercontent.com/selfhst/icons/${REVISION}/sizes/webp-160`,
@@ -7,7 +9,7 @@ const BASES = [
 const MAX_BYTES = 64 * 1024;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
-export const SELFHOSTED = {
+export const SELFHOSTED: Record<string, [string, string]> = {
   caddy: ["Caddy", "https://caddyserver.com/"],
   docker: ["Docker", "https://www.docker.com/"],
   freshrss: ["FreshRSS", "https://freshrss.org/"],
@@ -22,17 +24,17 @@ export const SELFHOSTED = {
   "uptime-kuma": ["Uptime Kuma", "https://github.com/louislam/uptime-kuma"],
 };
 
-export function selfhstSpec(slug) {
+export function selfhstSpec(slug: string): BadgeSpec | null {
   if (!SLUG.test(slug)) return null;
   const label = Object.hasOwn(SELFHOSTED, slug) ? SELFHOSTED[slug][0] : slug;
   return { src: "selfhst", icon: slug, label, c1: "#375274", c2: "#21344d" };
 }
 
-export function selfhstCredit(slug) {
+export function selfhstCredit(slug: string): string {
   return `Icon by selfh.st/icons, composed into a badge. Source: https://github.com/selfhst/icons/blob/${REVISION}/sizes/webp-160/${slug}.webp. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/`;
 }
 
-export async function selfhstParts(fetchImpl, slug, signal) {
+export async function selfhstParts(fetchImpl: typeof fetch, slug: string, signal: AbortSignal): Promise<IconParts | null> {
   for (const base of BASES) {
     try {
       // Check the response ourselves for Workers without fetch_redirect_error.
@@ -47,7 +49,7 @@ export async function selfhstParts(fetchImpl, slug, signal) {
   return null;
 }
 
-async function readWebp(stream) {
+async function readWebp(stream: ReadableStream): Promise<IconParts | null> {
   // Embed image bytes only. The upstream response never supplies SVG markup or attributes.
   const reader = stream.getReader();
   const data = new Uint8Array(MAX_BYTES);

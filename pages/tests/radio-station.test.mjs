@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequestGet } from '../functions/api/radio-station.js';
+import { onRequestGet } from '../functions/api/radio-station.ts';
 
 const request = station => ({ request:new Request(`https://bartek.lol/api/radio-station?station=${station}`) });
 

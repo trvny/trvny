@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { publicationLang } from "../functions/_shared/publication-lang.js";
+import { publicationLang } from "../functions/_shared/publication-lang.ts";
 
 test("publication language attributes use safe explicit metadata", () => {
   for (const lang of ["pl", "zh-CN", "zh-Hans-CN", "es-419", "en", "ru"]) assert.equal(publicationLang(lang), lang);

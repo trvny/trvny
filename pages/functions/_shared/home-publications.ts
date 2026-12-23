@@ -1,18 +1,11 @@
-import { getDigestPosts, latestFirst, publicationPath } from "./digests.js";
-import { REACTOR_HOME_PATH, renderAuthorBadge } from "./shitpost.js";
+import { getDigestPosts, latestFirst, publicationPath } from "./digests.ts";
+import { escapeHtml } from "./html.ts";
+import { REACTOR_HOME_PATH, renderAuthorBadge } from "./shitpost.ts";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
-import { publicationLang } from "./publication-lang.js";
+import { publicationLang } from "./publication-lang.ts";
+import type { HubContext, Post, Shitpost } from "./types.ts";
 
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function renderTextCard(post, index, firstPage = 501) {
+function renderTextCard(post: Post, index: number, firstPage = 501): string {
   const path = publicationPath(post);
   if (!path) return "";
   const tags = (post.tags || []).slice(0, 3).map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
@@ -24,7 +17,7 @@ function renderTextCard(post, index, firstPage = 501) {
   </a>`;
 }
 
-function renderDigestTextCard(post) {
+function renderDigestTextCard(post: Post): string {
   const path = publicationPath(post);
   if (!path) return "";
   const tags = (post.tags || []).slice(0, 3).map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
@@ -36,7 +29,7 @@ function renderDigestTextCard(post) {
   </article>`;
 }
 
-function renderShitpostTextCard(post) {
+function renderShitpostTextCard(post: Shitpost): string {
   const tags = post.tags.slice(0, 3).map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
   const meta = post.date ? escapeHtml(post.date) : "";
   const caption = escapeHtml(post.excerpt).replaceAll("\n", "<br>");
@@ -48,15 +41,17 @@ function renderShitpostTextCard(post) {
   </article>`;
 }
 
-function renderTexts(posts, digests, shitposts) {
+type Entry = { type: "text" | "digest"; value: Post } | { type: "shitpost"; value: Shitpost };
+
+function renderTexts(posts: Post[], digests: Post[], shitposts: Shitpost[]): string {
   const articles = posts.filter((post) => publicationPath(post));
   const featured = articles.filter((post) => post.featured === true)
     .sort((a, b) => (a.featureOrder ?? 0) - (b.featureOrder ?? 0));
   const latestDigest = digests.filter((post) => publicationPath(post)).sort(latestFirst)[0];
-  const entries = [
-    ...articles.filter((post) => post.featured !== true).map((value) => ({ type: "text", value })),
-    ...(latestDigest ? [{ type: "digest", value: latestDigest }] : []),
-    ...shitposts.slice(0, 1).map((value) => ({ type: "shitpost", value })),
+  const entries: Entry[] = [
+    ...articles.filter((post) => post.featured !== true).map((value): Entry => ({ type: "text", value })),
+    ...(latestDigest ? [{ type: "digest", value: latestDigest } as Entry] : []),
+    ...shitposts.slice(0, 1).map((value): Entry => ({ type: "shitpost", value })),
   ].sort((a, b) => latestFirst(a.value, b.value));
   // Keep exactly one latest digest and Shitpost among the visible cards.
   const required = [
@@ -79,7 +74,7 @@ function renderTexts(posts, digests, shitposts) {
     <div class="featuregrid" id="featuredRail">${featured.map((post, index) => renderTextCard(post, index, 601)).join("")}</div>
     ${featuredControls}
   </section>` : "";
-  const cards = (items, offset = 0) => items.map((entry, index) =>
+  const cards = (items: Entry[], offset = 0) => items.map((entry, index) =>
     entry.type === "shitpost"
       ? renderShitpostTextCard(entry.value)
       : entry.type === "digest"
@@ -101,23 +96,26 @@ function renderTexts(posts, digests, shitposts) {
   </section>${pinned}`;
 }
 
-async function getPosts(context) {
+async function getPosts(context: HubContext): Promise<Post[]> {
   try {
     const url = new URL("/teksty/posts.json", context.request.url);
     const response = await context.env.ASSETS.fetch(url.toString());
     if (!response.ok) return [];
-    const posts = await response.json();
-    return Array.isArray(posts) ? posts : [];
+    const posts: unknown = await response.json();
+    // Build contract: scripts emit posts.json rows matching the texts
+    // collection schema in astro/src/content.config.mjs.
+    return Array.isArray(posts) ? (posts as Post[]) : [];
   } catch {
     return [];
   }
 }
 
-export async function loadHomePublications(context) {
+export async function loadHomePublications(context: HubContext): Promise<string> {
   const [posts, digests, shitposts] = await Promise.all([
     getPosts(context),
     getDigestPosts(context),
-    loadReactorPosts(context, "home"),
+    // worker/reactor-data.js contract: normalized Shitpost rows, fixed views.
+    loadReactorPosts(context, "home") as Promise<Shitpost[]>,
   ]);
   return renderTexts(posts, digests, shitposts);
 }

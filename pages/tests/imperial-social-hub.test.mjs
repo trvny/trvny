@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reactorPreview, reactorWrite, reactorList, reactorGet } from '../reactor/social/reactor-admin.mjs';
 import { renderAtom, renderJsonFeed } from '../reactor/worker.ts';
-import { getShitposts, renderAuthorBadge } from '../functions/_shared/shitpost.js';
+import { getShitposts, renderAuthorBadge } from '../functions/_shared/shitpost.ts';
 import { AUTHORS, authorBadge } from '../reactor/social/authors.mjs';
 import { editorialApi } from '../reactor/social/editorial-api.mjs';
 

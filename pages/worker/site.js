@@ -1,7 +1,7 @@
 import pages from './dist/functions/index.js';
 import backend from './index.js';
-import { ORIGIN } from '../functions/_shared/page-seo.js';
-import { REACTOR_HOME_PATH } from '../functions/_shared/shitpost.js';
+import { ORIGIN } from '../functions/_shared/page-seo.ts';
+import { REACTOR_HOME_PATH } from '../functions/_shared/shitpost.ts';
 import { handleSocialRequest } from '../reactor/social/mcp.mjs';
 import { editorialApi } from '../reactor/social/editorial-api.mjs';
 import { isOAuthRoute, handleOAuth } from '../reactor/social/oauth.mjs';

@@ -1,7 +1,7 @@
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { argv } from "node:process";
 import { pathToFileURL } from "node:url";
-import { catalogue, onRequestGet, resolve } from "../functions/badge/[[path]].js";
+import { catalogue, onRequestGet, resolve } from "../functions/badge/[[path]].ts";
 
 const PREFIX = "/assets/badge-previews/";
 

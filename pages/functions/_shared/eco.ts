@@ -6,7 +6,7 @@ export const OCTICONS_VERSION = "19.44.0";
 // Original 24x24 marks. twojstar follows travnie/.github assets/gcp-burn (navy star, gold tip, shades, moustache).
 import { MISTRAL_MARKS } from "./mistral-marks.js";
 
-export const MARKS = {
+export const MARKS: Record<string, string> = {
   ...MISTRAL_MARKS,
   twojstar:
     '<polygon points="12,1 15.29,8.07 23.03,9.02 17.33,14.33 18.82,21.98 12,18.2 5.18,21.98 6.67,14.33 0.97,9.02 8.71,8.07" fill="#14213d"/>' +
@@ -40,8 +40,30 @@ export const MARKS = {
     '<circle cx="12" cy="14.5" r="1.1" fill="#3b2f0b"/>',
 };
 
+export interface EcoExtra {
+  ink?: string;
+  tile?: string;
+  text?: string;
+  color?: boolean;
+}
+
+export interface EcoEntry {
+  label: string;
+  group: string;
+  src: "inline" | "oct" | "lobe";
+  icon: string;
+  c1: string;
+  c2: string;
+  ink?: string;
+  tile?: string;
+  text?: string;
+  color?: boolean;
+}
+
+type EcoRow = [label: string, group: string, src: "inline" | "oct" | "lobe", icon: string, c1: string, c2: string, extra?: EcoExtra];
+
 // slug -> [label, group, src, icon, c1, c2, extra]
-const ECO_ROWS = {
+const ECO_ROWS: Record<string, EcoRow> = {
   twojstar: ["twojstar", "Brand", "inline", "twojstar", "#1c2c52", "#0b1324", { text: "#f1d27a" }],
   papiesz: ["papiesz", "Brand", "inline", "papiesz", "#f4d35e", "#c9a227", { text: "#2b2205", tile: "#fffdf3" }],
   feedseek: ["feedseek", "Apps", "oct", "rss", "#f26522", "#c4410c", { ink: "#e8590c" }],
@@ -79,7 +101,7 @@ const ECO_ROWS = {
   "mistral-large-4": ["Mistral Large 4", "Mistral models", "inline", "mistral-large-4", "#c74a16", "#933800"],
 };
 
-export const ECO = Object.fromEntries(
+export const ECO: Record<string, EcoEntry> = Object.fromEntries(
   Object.entries(ECO_ROWS).map(([slug, [label, group, src, icon, c1, c2, extra = {}]]) => [
     slug,
     { label, group, src, icon, c1, c2, ...extra },
@@ -87,7 +109,7 @@ export const ECO = Object.fromEntries(
 );
 
 // Generic octicon badges: named colours or 6-digit hex.
-export const PALETTE = {
+export const PALETTE: Record<string, [string, string]> = {
   navy: ["#1c2c52", "#0b1324"],
   gold: ["#e0b84c", "#a8801f"],
   blue: ["#2f81f7", "#0b3d91"],
@@ -102,7 +124,7 @@ export const PALETTE = {
   black: ["#3a3a3a", "#0d0d0d"],
 };
 
-export function paletteColour(name) {
+export function paletteColour(name: unknown): [string, string] | null {
   const key = String(name ?? "").toLowerCase();
   if (Object.hasOwn(PALETTE, key)) return PALETTE[key];
   const hex = /^#?([0-9a-f]{6})$/i.exec(key);
@@ -114,7 +136,7 @@ export function paletteColour(name) {
 
 // Some octicons ship 16px only (e.g. git-pull-request-agent): try 24, then 16.
 // Dark text on light gradients (WCAG relative luminance of the start colour).
-export function textFor(hex) {
+export function textFor(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const lin = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
     const c = v / 255;
@@ -124,7 +146,7 @@ export function textFor(hex) {
   return lum > 0.45 ? "#1f2328" : "#fff";
 }
 
-export function octiconUrl(name, size = 24) {
+export function octiconUrl(name: string, size = 24): string {
   return `https://cdn.jsdelivr.net/npm/@primer/octicons@${OCTICONS_VERSION}/build/svg/${name}-${size}.svg`;
 }
 
@@ -134,7 +156,12 @@ export const OCTICON_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FEEDSEEK = "https://trvny.github.io/feedseek/";
 const TVPI = "https://tvpi.travny.workers.dev/playlist.m3u"; // documented combined playlist (status-mcp uses the same)
 
-export const COUNTERS = {
+export interface Counter {
+  slug: string;
+  probe(fetchImpl: typeof fetch): Promise<string>;
+}
+
+export const COUNTERS: Record<string, Counter> = {
   "feedseek/feeds": {
     slug: "feedseek",
     async probe(fetchImpl) {
@@ -156,8 +183,13 @@ export const COUNTERS = {
   },
 };
 
+export interface StatusCheck {
+  url: string;
+  ok(body: string): boolean;
+}
+
 // status/<slug>: up when the check passes.
-export const STATUS = {
+export const STATUS: Record<string, StatusCheck> = {
   kanarek: { url: "https://kanarek.travny.workers.dev/health", ok: (body) => JSON.parse(body).ok === true },
   tvpi: { url: TVPI, ok: (body) => body.includes("#EXTINF") },
   feedseek: { url: FEEDSEEK, ok: (body) => body.includes("data-search=") },
@@ -166,7 +198,7 @@ export const STATUS = {
 };
 
 // cacheTtl 0: status probes must see fresh state (badge itself caches 2 min).
-export async function fetchText(fetchImpl, url, { cacheTtl = 300 } = {}) {
+export async function fetchText(fetchImpl: typeof fetch, url: string, { cacheTtl = 300 }: { cacheTtl?: number } = {}): Promise<string> {
   const res = await fetchImpl(url, {
     headers: { "user-agent": "travny-badges" },
     signal: AbortSignal.timeout(6000),

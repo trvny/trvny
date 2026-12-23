@@ -1,7 +1,7 @@
-import { readShitposts } from '../functions/_shared/shitpost.js';
-import { latestFirst } from '../functions/_shared/digests.js';
-import { serviceFetch } from '../functions/_shared/service-fetch.js';
-import { loadPrivateJson } from '../functions/_shared/hub-backend.js';
+import { readShitposts } from '../functions/_shared/shitpost.ts';
+import { latestFirst } from '../functions/_shared/digests.ts';
+import { serviceFetch } from '../functions/_shared/service-fetch.ts';
+import { loadPrivateJson } from '../functions/_shared/hub-backend.ts';
 
 export const REACTOR_DATA_PATH = '/__hub/reactor';
 const VIEWS = {

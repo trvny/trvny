@@ -64,6 +64,7 @@ jobs:
       - run: npm --prefix astro ci --no-audit --no-fund
       - run: npm --prefix astro run build
       - run: npm run lint -- .
+      - run: npm run typecheck
       - run: node --test tests/*.test.mjs
       - run: node --test ../.github/scripts/indexnow.test.cjs ../.github/scripts/coczydziennik-publish.test.cjs
 

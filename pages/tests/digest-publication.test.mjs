@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { getDigestPosts } from '../functions/_shared/digests.js';
-import { onRequest as texts } from '../functions/teksty/index.js';
-import { onRequestGet as feed } from '../functions/teksty/feed.xml.js';
-import { onRequest as middleware } from '../functions/_middleware.js';
+import { getDigestPosts } from '../functions/_shared/digests.ts';
+import { onRequest as texts } from '../functions/teksty/index.ts';
+import { onRequestGet as feed } from '../functions/teksty/feed.xml.ts';
+import { onRequest as middleware } from '../functions/_middleware.ts';
 import { digestTopics } from '../astro/src/lib/digest-topics.mjs';
 
 test('digest archive combines Markdown and magazine topics', () => {

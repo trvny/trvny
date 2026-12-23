@@ -1,4 +1,4 @@
-import { serviceFetch, WEATHER_STATE_URL } from '../functions/_shared/service-fetch.js';
+import { serviceFetch, WEATHER_STATE_URL } from '../functions/_shared/service-fetch.ts';
 
 export async function weatherResponse(context) {
   const cors = {

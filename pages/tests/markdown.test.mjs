@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prefersMarkdown, negotiateMarkdown, varyAccept } from "../functions/_shared/markdown.js";
+import { prefersMarkdown, negotiateMarkdown, varyAccept } from "../functions/_shared/markdown.ts";
 
 test("explicit Markdown preference only; honor q values and wildcard fallback", () => {
   for (const a of ["text/markdown", "text/markdown,text/html;q=0.8", "TEXT/MARKDOWN"]) assert.equal(prefersMarkdown(a), true);
@@ -33,7 +33,7 @@ test("negotiate only known public guides and preserve HEAD semantics", async () 
 });
 
 
-import { onRequest } from "../functions/_middleware.js";
+import { onRequest } from "../functions/_middleware.ts";
 
 test("atlas variants negotiate Markdown without rewriting pre-rendered HTML", async () => {
   const origin = "https://bartek.lol";

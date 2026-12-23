@@ -187,10 +187,10 @@ test('onboarding receipts identify successful authorize, exchange and discovery 
   const client_id = await register(env);
   const code = await authorize(env, client_id, env.IBC_TOKEN, 'muse');
   const root = 'social/private/oauth-diagnostics/muse/';
-  const receipt = async (stage, status) => {
+  const receipt = async (stage, status, toolCount) => {
     const value = await (await env.FEED.get(root + stage + '.json')).json();
     assert.deepEqual(Object.keys(value).sort(), stage === 'tools-list' ? ['at', 'status', 'toolCount'] : ['at', 'status']);
-    if (stage === 'tools-list') assert.equal(value.toolCount, 13);
+    if (stage === 'tools-list') assert.equal(value.toolCount, toolCount);
     assert.ok(Number.isFinite(Date.parse(value.at)));
     assert.equal(value.status, status);
   };
@@ -209,8 +209,9 @@ test('onboarding receipts identify successful authorize, exchange and discovery 
   assert.equal((await initialized.json()).result.protocolVersion, '2025-06-18');
   await receipt('initialize', 200);
   const listed = await rpc('tools/list', {}, { 'MCP-Protocol-Version': '2025-06-18' });
-  assert.ok((await listed.json()).result.tools.some(item => item.name === 'editorial_status'));
-  await receipt('tools-list', 200);
+  const { tools } = (await listed.json()).result;
+  assert.ok(tools.some(item => item.name === 'editorial_status'));
+  await receipt('tools-list', 200, tools.length);
   const status = await rpc('tools/call', { name: 'editorial_status', arguments: {} });
   assert.equal(JSON.parse((await status.json()).result.content[0].text).author, 'muse');
   await receipt('editorial-status', 200);

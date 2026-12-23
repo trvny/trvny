@@ -12,14 +12,18 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261217.1",
     "@astrojs/cloudflare": "15.0.0",
+    "@cloudflare/workers-types": "5.20261217.1",
     "astro": "7.5.2",
-    "vitest": "5.1.2",
+    "cf": "1.2.0",
     "typescript": "7.1.2",
-    "cf": "1.2.0"
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "jsonrepair": "3.15.0"
+  },
+  "overrides": {
+    "css-select": "7.0.0",
+    "css-what": "8.1.0"
   }
 }

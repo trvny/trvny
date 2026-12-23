@@ -1,17 +1,9 @@
 import { getDigestPosts, latestFirst, publicationPath } from "./digests.ts";
+import { escapeHtml } from "./html.ts";
 import { REACTOR_HOME_PATH, renderAuthorBadge } from "./shitpost.ts";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
 import { publicationLang } from "./publication-lang.ts";
 import type { HubContext, Post, Shitpost } from "./types.ts";
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 function renderTextCard(post: Post, index: number, firstPage = 501): string {
   const path = publicationPath(post);

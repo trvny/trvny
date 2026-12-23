@@ -168,6 +168,17 @@ export async function readBoundedRequest(request: Request, maxBytes = MAX_REQUES
   }
 }
 
+type SubmissionRead = { ok: true; value: DigestMetadata } | { ok: false; response: Response };
+
+// Shared body read + envelope parse for the submission endpoints.
+async function readSubmission(request: Request): Promise<SubmissionRead> {
+  const body = await readBoundedRequest(request);
+  if (!body.ok) return { ok: false, response: json({ error: body.status === 413 ? "Request too large." : "Invalid body." }, body.status) };
+  const parsed = parseDigestEnvelope(request.headers.get("content-type"), body.text);
+  if (!parsed.ok) return { ok: false, response: json({ error: parsed.error }, 400) };
+  return { ok: true, value: parsed.value };
+}
+
 export function digestHash(value: DigestMetadata): string {
   return createHash("sha256").update(JSON.stringify([value.date, value.title, value.description, value.markdown, ...(value.magazine ? [value.magazine] : [])])).digest("hex");
 }
@@ -289,11 +300,9 @@ async function submitPublic(context: HubContext): Promise<Response> {
   const { request, env } = context;
   // digestApi checks publishingAvailable (requires DIGEST_DB) before routing here.
   const db = env.DIGEST_DB as D1Database;
-  const body = await readBoundedRequest(request);
-  if (!body.ok) return json({ error: body.status === 413 ? "Request too large." : "Invalid body." }, body.status);
-  const parsed = parseDigestEnvelope(request.headers.get("content-type"), body.text);
-  if (!parsed.ok) return json({ error: parsed.error }, 400);
-  const value = parsed.value;
+  const submission = await readSubmission(request);
+  if (!submission.ok) return submission.response;
+  const value = submission.value;
   const now = new Date();
   const day = Date.parse(now.toISOString().slice(0, 10) + "T00:00:00Z");
   const distance = (Date.parse(value.date + "T00:00:00Z") - day) / 86400000;
@@ -331,11 +340,9 @@ async function submit(context: HubContext, direct: boolean, author: string | nul
   const { request, env } = context;
   // Callers check publishingAvailable (requires DIGEST_DB) first.
   const db = env.DIGEST_DB as D1Database;
-  const body = await readBoundedRequest(request);
-  if (!body.ok) return json({ error: body.status === 413 ? "Request too large." : "Invalid body." }, body.status);
-  const parsed = parseDigestEnvelope(request.headers.get("content-type"), body.text);
-  if (!parsed.ok) return json({ error: parsed.error }, 400);
-  const value = parsed.value;
+  const submission = await readSubmission(request);
+  if (!submission.ok) return submission.response;
+  const value = submission.value;
   const hash = digestHash(value);
   const lookup = () => db.prepare(`SELECT ${META} FROM digest_submissions WHERE content_hash=? OR (content_hash=? AND status='published') ORDER BY (status='published') DESC LIMIT 1`).bind(hash, `public:${hash}`).first<DigestMetaRow>();
   const old = await lookup();

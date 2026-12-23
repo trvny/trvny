@@ -1,17 +1,9 @@
 import { getDigestPosts, latestFirst, publicationPath } from "../_shared/digests.ts";
+import { escapeHtml } from "../_shared/html.ts";
 import { REACTOR_HOME_PATH, renderAuthorBadge } from "../_shared/shitpost.ts";
 import { loadReactorPosts } from "../../worker/reactor-data.js";
 import { publicationLang } from "../_shared/publication-lang.ts";
 import type { HubContext, Post, Shitpost } from "../_shared/types.ts";
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 function renderShitpostCard(post: Shitpost): string {
   const tags = post.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");

@@ -12,6 +12,7 @@ import { digestArticleJson } from "../astro/src/lib/digest-article.mjs";
 import { MAGAZINE_HEAD } from "../astro/src/lib/digest-magazine.mjs";
 import { renderDigestMagazine } from "../astro/src/lib/digest-render.mjs";
 import { digestApi, getPublishedIssue, listPublishedIssues, staticDigestIndex, renderDigestMarkdown, markdownResponse } from "./_shared/digest-runtime.ts";
+import { escapeHtml } from "./_shared/html.ts";
 import type { DigestIssue, DigestIssueListItem, HubContext, StaticDigestItem } from "./_shared/types.ts";
 
 // Edge rules also cover static paths that bypass Functions.
@@ -45,15 +46,6 @@ const CONDITIONS: Record<string, [string, string]> = {
   mist: ["Mgiełka", "🌫"],
   unknown: ["Brak danych", "•"],
 };
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 interface MedianGroup {
   median?: unknown;

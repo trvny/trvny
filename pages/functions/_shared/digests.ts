@@ -17,32 +17,25 @@ function isDigestIndexItem(value: unknown): value is StaticDigestItem {
     && (item.updated === undefined || (typeof item.updated === "string" && Number.isFinite(Date.parse(item.updated))));
 }
 
-export async function getDigestPosts(context: HubContext): Promise<Post[]> {
-  let staticItems: unknown[] = [];
+// Static index read; failures degrade to an empty list with a warning.
+async function readStaticItems(context: HubContext): Promise<unknown[]> {
   try {
     const url = new URL('/przeglad/index.json', context.request.url);
     const response = await context.env.ASSETS.fetch(url.toString());
     if (response.ok) {
       const items: unknown = await response.json();
-      if (Array.isArray(items)) staticItems = items;
+      if (Array.isArray(items)) return items;
     }
   } catch { console.warn("digest_index_unavailable"); }
-  const staticPosts: Post[] = staticItems.filter(isDigestIndexItem).map((item) => ({
-    slug: item.id,
-    title: item.title,
-    summary: item.description,
-    date: item.date.slice(0, 10),
-    updated: new Date(item.updated ?? item.date).toISOString(),
-    kind: 'PRZEGLĄD',
-    tags: ['CoCzyDziennik'],
-    lang: 'pl',
-    digest: true,
-  }));
-  let runtimePosts: Post[] = [];
+  return [];
+}
+
+// D1 published issues; failures degrade to an empty list with a warning.
+async function readRuntimePosts(context: HubContext): Promise<Post[]> {
   try {
     if (context.env?.DIGEST_DB?.prepare) {
       const { listPublishedIssues } = await import('./digest-runtime.ts');
-      runtimePosts = (await listPublishedIssues(context.env)).map((issue) => ({
+      return (await listPublishedIssues(context.env)).map((issue) => ({
         slug: issue.id,
         title: issue.title,
         summary: issue.description,
@@ -58,6 +51,23 @@ export async function getDigestPosts(context: HubContext): Promise<Post[]> {
       }));
     }
   } catch { console.warn("digest_runtime_unavailable"); }
+  return [];
+}
+
+export async function getDigestPosts(context: HubContext): Promise<Post[]> {
+  // The static index fetch and the D1 read are independent; run them together.
+  const [staticItems, runtimePosts] = await Promise.all([readStaticItems(context), readRuntimePosts(context)]);
+  const staticPosts: Post[] = staticItems.filter(isDigestIndexItem).map((item) => ({
+    slug: item.id,
+    title: item.title,
+    summary: item.description,
+    date: item.date.slice(0, 10),
+    updated: new Date(item.updated ?? item.date).toISOString(),
+    kind: 'PRZEGLĄD',
+    tags: ['CoCzyDziennik'],
+    lang: 'pl',
+    digest: true,
+  }));
   const byDate = new Map<string, Post>(staticPosts.map(post => [post.slug, post]));
   for (const post of runtimePosts) if (!byDate.has(post.slug)) byDate.set(post.slug, post);
   return [...byDate.values()];

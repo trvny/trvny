@@ -20,7 +20,7 @@ export function serviceFetch(context: HubContext, name: ServiceName, fetchImpl: 
     let cache: Cache | undefined;
     let key: Request | undefined;
     try {
-      cache = await caches?.open("hub-public-json-v1");
+      cache = await (globalThis as { caches?: CacheStorage }).caches?.open("hub-public-json-v1");
       if (cache) {
         key = new Request("https://bartek.lol/__hub-cache/" + name);
         const hit = await cache.match(key);

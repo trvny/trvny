@@ -46,5 +46,5 @@ export function applyFindingPolicy(parsed: ParsedReview): { parsed: ParsedReview
   const findings = parsed.findings.filter((finding) => !isCiCheckedClaim(finding));
   const dropped = parsed.findings.length - findings.length;
   // The summary may describe a dropped claim; publication falls back to the stock one.
-  return dropped ? { parsed: { summary: '', findings }, dropped } : { parsed, dropped };
+  return dropped ? { parsed: { ...parsed, summary: '', findings }, dropped } : { parsed, dropped };
 }

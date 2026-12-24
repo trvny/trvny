@@ -49,7 +49,7 @@ test('Groq drops review history before it can crowd out the diff', () => {
   const diff = '### main.ts\n@@ -0,0 +1 @@\n+const x = 1;';
   const input = reviewInput(diff);
   const history = Array.from({ length: 20 }, () => ({ replies: ['z'.repeat(1_000)] }));
-  input.messages[1].content = JSON.stringify({ diff, repository_context: {}, prior_findings: history });
+  input.messages[1].content = JSON.stringify({ diff, repository_context: {}, prior_findings: history, resolution_candidates: [{ id: 'candidate' }] });
   const prepared = prepareGroqFreeReview(input);
   assert.ok(prepared);
   assert.equal(prepared.partial, false);
@@ -57,6 +57,7 @@ test('Groq drops review history before it can crowd out the diff', () => {
   const payload = JSON.parse(user.content) as Record<string, unknown>;
   assert.equal(payload.diff, diff);
   assert.equal('prior_findings' in payload, false);
+  assert.equal('resolution_candidates' in payload, false);
 });
 
 test('Groq marks a large review as partial instead of pretending it saw all files', () => {

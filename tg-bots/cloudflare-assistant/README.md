@@ -249,11 +249,7 @@ Runtime secrets belong in **Worker → Settings → Variables & Secrets**, not i
 
 ## Provider chain
 
-Normal requests: Workers AI first; on failure, Botek calls the existing private free router via `KANAREK_COMPANION`. Router tries:
-
-1. OpenRouter free models;
-2. OrcaRouter `orcarouter/free`;
-3. AIHubMix `coding-glm-5.3-free`;
+Normal requests: Workers AI first; on failure, Botek calls the existing private free router via `KANAREK_COMPANION`. Provider order and models: [`kanarek-review`](../../gh-apps/kanarek-review/README.md).
 
 Workers AI remains excluded from the shared chain; Botek uses its own binding first.
 

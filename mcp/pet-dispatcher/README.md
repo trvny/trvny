@@ -70,12 +70,12 @@ Docs: [agent-dispatcher-concept.md](./agent-dispatcher-concept.md) = broader arc
 - `initialize` advertises display title **Pet Dispatcher**, a concise description, the repository URL and the public `https://pet-dispatcher-control.travny.workers.dev/icon.png` icon.
 - Self-contained **Pet Dispatcher Cockpit** MCP App at `ui://pet-dispatcher/cockpit/v1`, app-only global/sidebar and thread-panel entrypoints. Reads the same `pet_meta` source as normal chat tools, can publish a selected configured target back to model context; no second state store.
 - Shows up to 20 canonical recent tasks, full results on demand, explicit cancellation requests. Selecting a configured target loads its live sessions (up to 100 displayed).
-- Finishing a selected session requires a commit message, uses the existing `pet_session_finish` tool; queued actions polled by task ID, never automatically replayed. Only sessions advertised as `finishable` by the local worker expose this action (delegated, read-only, expired, recovered sessions do not). Older workers safely show finish as unavailable; a stale worker disables session actions. `pet_recent_tasks` exposes the same bounded history to conversational clients.
+- Finishing a selected session requires a commit message, uses the existing `pet_session_finish` tool; queued actions polled by task ID, never automatically replayed. Only sessions advertised as `finishable` by the local worker expose this action (delegated, read-only, expired, recovered sessions do not). Update the local runtime for this capability; older workers safely show finish as unavailable; a stale worker disables session actions. `pet_recent_tasks` exposes the same bounded history to conversational clients.
 - Icon: repo-root `assets/pet-dispatcher.svg` = maintained source; `npm run build:icon` regenerates `assets/pet-dispatcher.png` and the inlined Worker module.
 
 ### Queue pull consumer
 
-HTTP pull enabled separately after the queue exists:
+HTTP pull must be enabled separately after the queue exists:
 
 ```powershell
 npx wrangler queues consumer http add pet-dispatcher-tasks

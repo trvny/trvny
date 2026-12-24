@@ -1,8 +1,6 @@
 # Gremlin / GPTomek roadmap
 
-Private roadmap for the Gremlin operator in `trvny/trvny`.
-Keep this capability-oriented and evergreen. Do not store current SHAs, transient
-incidents or step-by-step session history here.
+Private roadmap for the Gremlin operator in `trvny/trvny`; capability-oriented and evergreen. Do not store current SHAs, transient incidents or step-by-step session history here.
 
 ## Operating foundation
 
@@ -25,37 +23,24 @@ incidents or step-by-step session history here.
 - [x] Exact release-asset deletion.
 - [x] Extract one exact artifact entry (APK/AAB/checksum/etc.) and publish it as a release asset.
 - [x] Safe replace-release-asset flow: exact old snapshot -> delete -> fresh source snapshot -> upload -> verify.
-- [x] Teach release orchestration to optionally use exact artifact entries instead of only whole artifact ZIPs.
+- [x] Release orchestration optionally uses exact artifact entries instead of only whole artifact ZIPs.
 
 ## Coding operator
 
-Build these in roughly this order. Prefer high-level workflows that remove model/API round trips;
-do not wrap every GitHub endpoint for its own sake.
+Build these in roughly this order. Prefer high-level workflows that remove model/API round trips; do not wrap every GitHub endpoint for its own sake.
 
-- [x] **Symbol/reference investigation.** Locate a named function, class, type or constant,
-  classify definitions/references/imports/implementations on an exact snapshot and surface matching tests.
-- [x] **Blame and focused history.** For a file/symbol/line range, return the commits/PR context
-  that explains how the code got there and helps identify regressions.
-- [x] **Dependency/import graph.** Show what a target imports and the bounded set of callers or
-  modules likely affected by a change.
-- [x] **Targeted test discovery.** Given changed/target files, discover the smallest relevant
-  test/typecheck/lint/build commands while retaining full CI as the final gate.
-- [x] **Code-change autopilot.** Compose goal -> scoped instructions -> investigation -> minimal
-  edit -> targeted verification -> commit/PR -> CI/review -> merge/cleanup. Semantic code choices
-  stay with the model; deterministic safety/state transitions stay in the Worker.
-- [x] **Refactor-aware editing.** Support rename/move operations with before/after reference
-  snapshots and verification that stale references were not left behind.
-- [x] **Bug investigation mode.** Connect issue/stack trace/CI failure -> relevant symbol/history ->
-  reproduction or targeted test -> fix -> verification.
-- [x] **Focused code-review pass.** Pre-merge analysis for missed callers, API-contract drift,
-  unsafe null/state handling, race-prone changes, missing edge cases and accidental scope growth.
+- [x] **Symbol/reference investigation.** Locate a function, class, type or constant; classify definitions/references/imports/implementations on an exact snapshot; surface matching tests.
+- [x] **Blame and focused history.** File/symbol/line range -> commits/PR context: how the code got there, regression identification.
+- [x] **Dependency/import graph.** What a target imports plus the bounded set of callers or modules likely affected by a change.
+- [x] **Targeted test discovery.** Changed/target files -> smallest relevant test/typecheck/lint/build commands; full CI remains the final gate.
+- [x] **Code-change autopilot.** Goal -> scoped instructions -> investigation -> minimal edit -> targeted verification -> commit/PR -> CI/review -> merge/cleanup. Semantic code choices stay with the model; deterministic safety/state transitions stay in the Worker.
+- [x] **Refactor-aware editing.** Rename/move operations with before/after reference snapshots; verify no stale references left behind.
+- [x] **Bug investigation mode.** Issue/stack trace/CI failure -> relevant symbol/history -> reproduction or targeted test -> fix -> verification.
+- [x] **Focused code-review pass.** Pre-merge analysis for missed callers, API-contract drift, unsafe null/state handling, race-prone changes, missing edge cases and accidental scope growth.
 
 ## Organization operator
 
-- [ ] **`travnie` organization administration.** Add guarded `travnie`-only inventory and selected
-  organization management for repositories, members/teams and automation/security settings. Grant
-  only the GitHub App organization permissions required by implemented operations, require fresh
-  expected state for mutations, and never expose a generic organization-admin, billing or secrets proxy.
+- [ ] **`travnie` organization administration.** Add guarded `travnie`-only inventory and selected organization management (repositories, members/teams, automation/security settings). Grant only the GitHub App organization permissions required by implemented operations; require fresh expected state for mutations; never expose a generic organization-admin, billing or secrets proxy.
 
 ## Beyond GitHub
 
@@ -63,21 +48,21 @@ Build outward in this order, keeping external capabilities high-level and guarde
 
 - [x] **On-demand specialist knowledge.** Manifest-backed `getGremlinKnowledge` loads private domain references only when needed; initial mastery packs cover Brainrot and Rickroll-Lang.
 - [x] **Cloudflare operator.** Guarded Workers/Pages/zone inventory and inspection, deployment history, routes, DNS and observability; preconditioned Worker/Pages rollback plus existing-route/DNS/subdomain updates. No raw destructive Cloudflare proxy.
-- [x] **Legacy Engram memory bridge (not in Gremlin plugin MCP).** Old Custom GPT/shared runtime retains a gated adapter, but the migrated plugin excludes it because it targets a different Engram provider. Use the independent Engram app; do not duplicate account credentials.
-- [x] **Package intelligence.** Research npm, PyPI, crates.io, Maven Central, NuGet and other relevant ecosystems for current versions, maintenance health, releases, licenses, advisories, changelogs and alternatives. Start read-only and triangulate registry metadata with upstream repositories.
+- [x] **Legacy Engram memory bridge (not in Gremlin plugin MCP).** Old Custom GPT/shared runtime retains a gated adapter; migrated plugin excludes it (different Engram provider). Use the independent Engram app; do not duplicate account credentials.
+- [x] **Package intelligence.** npm, PyPI, crates.io, Maven Central, NuGet and other relevant ecosystems: current versions, maintenance health, releases, licenses, advisories, changelogs, alternatives. Start read-only; triangulate registry metadata with upstream repositories.
 - [ ] **Feed doctor.** Discover and validate RSS/Atom feeds, redirects, caching headers and icons, then produce Feedseek-ready source data.
 - [ ] **Web diagnostics.** Inspect HTTP/TLS, redirects, robots, sitemaps, cache behavior and broken links without turning Gremlin into a generic browser automation swamp.
 - [ ] **Artifact inspector.** Inspect ZIP/JAR/APK/AAB-style artifacts for metadata, contents, versions and checksums without executing them.
 - [ ] **GitLab / F-Droid operator.** Extend guarded review, CI and packaging workflows where the GitHub operator patterns transfer cleanly.
 - [x] **Research -> action.** Feed fresh documentation and release-note findings into guarded implementation/release work instead of relying on model memory.
-- [x] **Live repository documentation lookup.** Keep project/API docs GitHub-backed and expose guarded `searchDocs` / `getDoc` / `getDocsIndex` Actions so repository-owned technical knowledge is fetched live instead of baked into Custom GPT Knowledge. Treat `llms.txt` as an explicit discovery hint and prefer Markdown/OpenAPI sources.
-- [x] **Context7 documentation bridge.** Resolve third-party libraries and fetch bounded current documentation through `searchContext7Docs`, authenticated with a server-side Context7 credential and without exposing a raw HTTP/provider proxy.
+- [x] **Live repository documentation lookup.** Project/API docs GitHub-backed; guarded `searchDocs` / `getDoc` / `getDocsIndex` Actions fetch repository-owned technical knowledge live instead of baking it into Custom GPT Knowledge. `llms.txt` an explicit discovery hint; prefer Markdown/OpenAPI sources.
+- [x] **Context7 documentation bridge.** Resolve third-party libraries; fetch bounded current documentation through `searchContext7Docs` with a server-side Context7 credential, without exposing a raw HTTP/provider proxy.
 - [ ] **Documentation publishing bridge.** Synchronize GitHub-backed docs to a documentation surface such as ReadMe without creating a second source of truth.
 
 ## Architecture / ergonomics
 
-- [x] Define the shared Worker runtime boundaries: Kanarek Companion, GPTomek Bridge, Gremlin, Specialist Intelligence and shared runtime core. Keep `kanarek-companion` as the deployment slug, not the umbrella architecture name.
-- [x] Introduce a central specialist tool registry as the maintained source of tool names, schemas and invocation. Keep provider logic in `src/tools/` and transport adapters thin.
+- [x] Shared Worker runtime boundaries: Kanarek Companion, GPTomek Bridge, Gremlin, Specialist Intelligence, shared runtime core. `kanarek-companion` the deployment slug, not the umbrella architecture name.
+- [x] Central specialist tool registry: maintained source of tool names, schemas, invocation. Provider logic in `src/tools/`; transport adapters thin.
 - [x] Expose the specialist registry through both Custom GPT Actions and a private stateless `/mcp` adapter, with MCP 2026-07-28 plus bounded 2025-11-25 compatibility.
 - [x] **Custom GPT -> plugin transport and skill migration.** The existing Gremlin App-backed plugin owns the migrated skill and MCP. Legacy GPT fallback, behavior/auth parity checks and consumer-aware adapter cleanup remain pending; see `gh-apps/gremlin/MIGRATION.md`.
 - [ ] Generate an optional compact Builder/Knowledge pack from private `.ai` sources.

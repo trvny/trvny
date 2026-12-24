@@ -22,7 +22,7 @@ Status: **Foundation and Cockpit shipped; later phases remain open.** The Cloudf
 - target selection through Model-App Context,
 - recent-task details, cancellation and finish-session controls using canonical server tools.
 
-The remaining foundation task is periodic manual replay of the golden prompt set after meaningful metadata or host/model changes. Keep chat/Codex useful without the UI component.
+Remaining foundation task: periodic manual replay of the golden prompt set after meaningful metadata or host/model changes. Keep chat/Codex useful without the UI component.
 
 ## Phase 3 - structured delegation UX
 
@@ -40,14 +40,15 @@ Plugin settings are a natural home for durable user preferences such as default 
 
 ## Phase 4 - authentication
 
-The OAuth 2.1 provider is now implemented using Cloudflare Workers OAuth Provider 1.2.3, with GitHub owner sign-in and consent. The new resource is `https://pet-dispatcher-control.travny.workers.dev/oauth/mcp`; OAuth stays separate from the old operator `/mcp` bearer and `/mcp/<token>` compatibility URLs.
+The OAuth 2.1 provider is implemented using Cloudflare Workers OAuth Provider 1.5.0, with GitHub owner sign-in and consent. Resource: `https://pet-dispatcher-control.travny.workers.dev/oauth/mcp`; OAuth stays separate from the operator `/mcp` bearer and `/mcp/<token>` compatibility URLs.
 
 - ChatGPT/Codex uses resource-bound PKCE and OAuth discovery, with client consent and refresh/revocation handled by the provider library.
 - GitHub sign-in verifies exact login **and** immutable user ID; no GitHub access token is retained in OAuth grants.
 - OAuth grants are connector-only. `pet:read` permits discovery/inspection; `pet:delegate` is required for writes, direct calls, delegation, cancellation and session finish. Unknown RPC operations require write scope.
 - Never expose `pet_host_fs` through OAuth or reuse the operator `CONTROL_PLANE_TOKEN`.
-- The **existing GPTomek GitHub App** already used by MechaGremlin is the upstream sign-in provider. `GREMLIN_OAUTH_CLIENT_ID` and `GREMLIN_OAUTH_CLIENT_SECRET` remain the only GitHub repository secrets for this shared client; the Pet credential sync copies them into separate `PET_OAUTH_GITHUB_CLIENT_ID` and `PET_OAUTH_GITHUB_CLIENT_SECRET` Worker bindings without exposing their values. No second GitHub App or duplicated GitHub repository secrets are needed.
-- The dedicated `pet-dispatcher-oauth` KV has been created and bound as `OAUTH_KV` (separate from Gremlin's OAuth grants). Pet GitHub App login uses PKCE S256 and discards the temporary upstream access token after verifying the owner.
+- The **existing GPTomek GitHub App** used by MechaGremlin is the upstream sign-in provider. `GREMLIN_OAUTH_CLIENT_ID` and `GREMLIN_OAUTH_CLIENT_SECRET` remain the only GitHub repository secrets for this shared client; the Pet credential sync copies them into separate `PET_OAUTH_GITHUB_CLIENT_ID` and `PET_OAUTH_GITHUB_CLIENT_SECRET` Worker bindings without exposing their values.
+- No second GitHub App or duplicated GitHub repository secrets are needed.
+- The dedicated `pet-dispatcher-oauth` KV is created and bound as `OAUTH_KV` (separate from Gremlin's OAuth grants). Pet GitHub App login uses PKCE S256 and discards the temporary upstream access token after verifying the owner.
 - **Remaining rollout gate:** append `https://pet-dispatcher-control.travny.workers.dev/oauth/github/callback` to the existing GPTomek GitHub App callback URL list, preserving Gremlin's callback and disabling wildcard matching for the new entry; then synchronize the existing GitHub secrets to the Pet Worker and test browser sign-in, refresh/revoke, negative identity tests and `tools/list` before changing the installed plugin endpoint.
 - Do not change the canonical plugin `mcp.json` or retire either legacy access route until those tests pass. Credential values must never enter Git, tool outputs, URL paths, or UI state.
 
@@ -66,7 +67,9 @@ Composer mentions are lower priority because current host support is narrower th
 
 Pet Dispatcher already has durable `taskId`, status, result and cancellation semantics. Newer MCP specifications also define task-augmented tool calls plus `tasks/get`, `tasks/result` and `tasks/cancel`.
 
-Do **not** replace `pet_task_get` / `pet_task_cancel` yet. First verify that the current ChatGPT/Codex plugin hosts consume MCP Tasks end to end with the behavior Pet Dispatcher needs. If verified, add a compatibility adapter and migrate incrementally rather than rewriting the Queue/DO lifecycle.
+Do **not** replace `pet_task_get` / `pet_task_cancel` yet. First verify that the current ChatGPT/Codex plugin hosts consume MCP Tasks end to end with the behavior Pet Dispatcher needs.
+
+If verified, add a compatibility adapter and migrate incrementally rather than rewriting the Queue/DO lifecycle.
 
 ## Metadata evaluation
 
@@ -82,4 +85,6 @@ Longer-term production telemetry should count tool selection/failure patterns wi
 
 ## Multi-device future
 
-The plugin should not hard-code the Legion forever. When Pet Dispatcher gains Android/other workers, expose device selection through the same control plane and keep device defaults in plugin settings or server-side user configuration. Do not create per-device plugin forks.
+The plugin should not hard-code the Legion forever. When Pet Dispatcher gains Android/other workers, expose device selection through the same control plane and keep device defaults in plugin settings or server-side user configuration.
+
+Do not create per-device plugin forks.

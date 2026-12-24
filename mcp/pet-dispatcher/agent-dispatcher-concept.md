@@ -4,7 +4,7 @@ Status: **Core local worker, Cloudflare remote control plane, direct MCP bridge,
 
 ## Goal
 
-A small, provider-agnostic MCP side project that lets a remote assistant delegate bounded development tasks to a trusted worker on the Legion laptop.
+Provider-agnostic MCP side project letting a remote assistant delegate bounded development tasks to a trusted worker on the Legion laptop.
 
 The worker should prefer the cheapest available execution path:
 
@@ -14,15 +14,17 @@ The worker should prefer the cheapest available execution path:
 4. Codex when installed,
 5. future adapters without changing the MCP surface.
 
-The cloud side coordinates work. Provider credentials and actual code execution stay on the Legion.
+Cloud side coordinates work; provider credentials and actual code execution stay on the Legion.
 
-The dispatcher is **not another agent framework**. It owns policy, routing, isolation, task lifecycle and normalized results. Provider-native harnesses own their own model loop behind a narrow adapter.
+The dispatcher is **not another agent framework**. It owns policy, routing, isolation, task lifecycle and normalized results.
+
+Provider-native harnesses own their own model loop behind a narrow adapter.
 
 ## Architecture decisions — 2026-08-31 harness review
 
-Current OpenCode, Claude Agent SDK and Codex capabilities make a few boundaries clearer:
+Current OpenCode, Claude Agent SDK and Codex capabilities make these boundaries clear:
 
-- **Outer isolation is authoritative.** Provider permission systems are useful defense in depth, but they are not the worker's security boundary.
+- **Outer isolation is authoritative.** Provider permission systems are useful defense in depth, not the worker's security boundary.
 - **Do not parse TUIs.** Use structured CLI/API/SDK surfaces. OpenCode can emit JSON events and attach runs to a headless server; Codex provides `exec`, an SDK and `app-server`; Claude provides an Agent SDK.
 - **Do not build a second agent loop.** Let OpenCode, Codex, Claude or another provider manage their own reasoning loop. The dispatcher wraps them with policy and lifecycle controls.
 - **Fail closed when isolation is expected but unavailable.** A warning followed by unsandboxed execution is unacceptable for remote delegated work.
@@ -69,12 +71,12 @@ The local policy engine sits **outside** every provider adapter. A provider can 
 
 Keep the remote MCP deliberately small:
 
-- `delegate` — enqueue a bounded task.
-- `status` — get task/worker status.
-- `result` — retrieve the structured result and artifact references.
-- `cancel` — request cancellation.
-- `capabilities` — report installed tools/providers and current availability.
-- `wake` — request a wake-up through a separate restricted wake relay.
+- `delegate` - enqueue a bounded task.
+- `status` - get task/worker status.
+- `result` - retrieve the structured result and artifact references.
+- `cancel` - request cancellation.
+- `capabilities` - report installed tools/providers and current availability.
+- `wake` - request a wake-up through a separate restricted wake relay.
 
 Do **not** expose a generic remote `shell(command)` tool.
 
@@ -108,9 +110,7 @@ Remote input must not contain arbitrary local paths, raw credentials or shell co
 
 ### Direct tools first
 
-Do not spend an LLM request on deterministic work.
-
-Examples:
+Do not spend an LLM request on deterministic work. Examples:
 
 - build requested -> run the relevant build command first;
 - GitHub metadata requested -> use `gh`;
@@ -121,9 +121,7 @@ Escalate to an agent only when reasoning or code changes are actually needed.
 
 ### Outer execution boundary
 
-Treat every agent runtime as potentially able to issue arbitrary commands unless an OS-level boundary proves otherwise.
-
-The worker must therefore own the real boundary:
+Treat every agent runtime as potentially able to issue arbitrary commands unless an OS-level boundary proves otherwise. The worker must therefore own the real boundary:
 
 - dedicated non-admin worker identity;
 - canonicalized worker-owned task workspace;
@@ -140,7 +138,7 @@ On Windows, prefer WSL2 or a container/VM boundary for agent execution where pra
 
 ### Resource budget
 
-The Legion currently has limited RAM, so default to:
+The Legion has limited RAM, so default to:
 
 - concurrency: **1 active agent task**;
 - bounded CPU/runtime;
@@ -151,7 +149,7 @@ A warm OpenCode server is acceptable only if measurements show that avoiding rep
 
 ### Git workspace lifecycle
 
-Avoid branch/checkout graveyards.
+Avoid branch/checkout graveyards:
 
 1. create an independent non-local detached checkout under one worker-owned root;
 2. keep its Git metadata in a private sibling directory outside the sandbox-writable worktree;
@@ -208,23 +206,9 @@ Raw provider events may be retained locally for debugging, but remote results sh
 
 ## Provider routing
 
-Initial routing remains intentionally boring:
+Initial routing remains intentionally boring: the Goal order (deterministic tool -> OpenCode / free provider -> Antigravity -> Codex).
 
-```text
-deterministic tool
-    -> OpenCode / free provider
-    -> Antigravity
-    -> Codex
-```
-
-Routing can consider:
-
-- task type,
-- currently available quota,
-- prior success rate,
-- latency,
-- context size,
-- user budget (`free`, `balanced`, `best`).
+Routing can consider: task type, currently available quota, prior success rate, latency, context size, user budget (`free`, `balanced`, `best`).
 
 Provider-specific output is normalized before it reaches the MCP client.
 
@@ -259,13 +243,13 @@ Therefore:
 
 ## Codex adapter — use the harness, do not recreate it
 
-Codex now exposes its agent harness as reusable integration layers. Pick the shallowest layer that satisfies the task:
+Codex exposes its agent harness as reusable integration layers. Pick the shallowest layer that satisfies the task:
 
-- **`codex exec`** — preferred first Codex adapter for bounded background jobs;
-- **Codex SDK** — use when the dispatcher needs programmatic start/resume/stream behavior;
-- **Codex app-server** — use only when persistent threads, rich streamed events, interruption and approval handling justify a long-lived local process.
+- **`codex exec`** - preferred first Codex adapter for bounded background jobs;
+- **Codex SDK** - use when the dispatcher needs programmatic start/resume/stream behavior;
+- **Codex app-server** - use only when persistent threads, rich streamed events, interruption and approval handling justify a long-lived local process.
 
-The Codex harness already handles the agent loop, context, tool use, sandbox/approval policies and progress events. The dispatcher should not duplicate those responsibilities.
+The Codex harness already handles the agent loop, context, tool use, sandbox/approval policies and progress events; the dispatcher should not duplicate those responsibilities.
 
 The worker's outer policy remains authoritative even when Codex also provides sandboxing or approvals.
 
@@ -290,7 +274,7 @@ The OpenAI Agents SDK can compose MCP tools, approvals, guardrails, tracing and 
 Do not make it a Phase 1 dependency:
 
 - routing is simpler and safer as deterministic code initially;
-- `SandboxAgent` is currently beta;
+- `SandboxAgent` is beta;
 - tool guardrails do not cover every hosted or built-in execution tool;
 - Codex already exposes the coding harness needed by a Codex adapter.
 
@@ -302,9 +286,7 @@ Add Antigravity after the local worker contract is stable and the tool is instal
 
 ## Task claiming and idempotency
 
-Assume the remote broker can deliver a task more than once.
-
-The worker should maintain a small durable local journal keyed by `task_id`.
+Assume the remote broker can deliver a task more than once. The worker should maintain a small durable local journal keyed by `task_id`.
 
 **The local journal remains authoritative for every phase:**
 
@@ -319,7 +301,9 @@ The worker should maintain a small durable local journal keyed by `task_id`.
 - deduplicate before any side effect;
 - store commit/artifact hashes in the completed record.
 
-**Phase 2 adds Cloudflare HTTP-pull delivery plus control-plane heartbeat state.** A Queue `visibility_timeout` supplies the delivery lease; the local journal is still authoritative for duplicate suppression. Interrupted `leased`/`running` claims become `recovery_required` and are never automatically replayed. Heartbeats report liveness and cancellation state, but they do not widen or replace the Queue lease.
+**Phase 2 adds Cloudflare HTTP-pull delivery plus control-plane heartbeat state.** A Queue `visibility_timeout` supplies the delivery lease; the local journal is still authoritative for duplicate suppression. Interrupted `leased`/`running` claims become `recovery_required` and are never automatically replayed.
+
+Heartbeats report liveness and cancellation state, but they do not widen or replace the Queue lease.
 
 `cancel` is a request, not magic: the worker marks cancellation, terminates the owned process tree, then records whether cleanup completed.
 
@@ -329,11 +313,11 @@ The core must not depend on one cloud.
 
 ### Cloudflare — current default candidate
 
-Good fit for the first remote prototype:
+Good first-prototype fit:
 
 - Workers Free provides a small control endpoint.
 - Queues is available on Workers Free and supports HTTP pull consumers.
-- Free Queues currently includes 10,000 operations/day with 24-hour retention.
+- Free Queues includes 10,000 operations/day with 24-hour retention.
 - The Legion can pull work over HTTPS; no inbound port is required.
 - Existing project infrastructure already uses Cloudflare.
 
@@ -388,9 +372,7 @@ Security is part of the architecture, not a later hardening pass.
 
 ### Capability-based local policy
 
-The worker accepts typed capabilities, not arbitrary commands.
-
-Examples:
+The worker accepts typed capabilities, not arbitrary commands. Examples:
 
 ```text
 git.read
@@ -418,15 +400,13 @@ Provider agents cannot grant themselves additional capabilities.
 
 ### Windows isolation
 
-Run the worker:
+Run the worker (Windows-specific additions to the outer execution boundary):
 
 - as a dedicated non-admin Windows account/service identity;
 - with access only to configured repository/workspace roots;
-- with per-task process tree termination (Windows Job Object or equivalent);
 - with explicit time/resource limits;
+- with per-task process tree termination (Windows Job Object or equivalent);
 - without elevation prompts.
-
-Where practical, execute agent runtimes in WSL2/container/VM isolation. Hardware-dependent tools such as ADB can use narrowly scoped host-side helpers.
 
 ### Secrets
 
@@ -477,7 +457,7 @@ Never log secret values.
 
 Wake-on-LAN can wake Windows from **S4 hibernation** when the NIC and firmware support it.
 
-The preferred flow is:
+Preferred flow:
 
 ```text
 ChatGPT
@@ -499,7 +479,7 @@ worker starts/checks in outbound
 worker pulls queued task
 ```
 
-The cloud service itself cannot directly emit a LAN broadcast into the home network. Something already inside the LAN must send the magic packet.
+The cloud service cannot directly emit a LAN broadcast into the home network; something already inside the LAN must send the magic packet.
 
 ### Wake relay options
 
@@ -572,9 +552,9 @@ The cloud should not be able to force hibernation or arbitrary power operations 
   Checked on the physical Legion 2026-09-17: hibernate (S4) is available (`powercfg /a`). The
   active NIC is Wi-Fi (Intel AX201) - no Wake-related advanced driver property exists for it at
   all, so Wi-Fi is a dead end for S4 wake regardless of relay choice. The wired NIC (Realtek
-  PCIe GbE) has "Magic Packet Wake" already enabled at the driver level and is listed under
+  PCIe GbE) has "Magic Packet Wake" enabled at the driver level and is listed under
   `powercfg /devicequery wake_from_any`; armed it via `powercfg -deviceenablewake "Realtek PCIe
-  GbE Family Controller"`, now shows under `wake_armed`. Not yet verified end to end: the cable
+  GbE Family Controller"`, shows under `wake_armed`. Not yet verified end to end: the cable
   is normally unplugged (Ethernet showed `Disconnected`), the BIOS-level WoL/"Power On by
   PCI-E" toggle couldn't be checked from software (`Lenovo_BiosSetting` WMI class isn't exposed
   on this model - needs a UEFI setup boot), and an actual magic-packet wake from S4 needs a
@@ -658,9 +638,9 @@ Phase 1 is successful when a local fixture can prove all of these:
 
 - OpenCode CLI / headless execution: <https://opencode.ai/docs/cli/>
 - OpenCode permissions: <https://opencode.ai/docs/permissions/>
-- OpenAI — Codex as a platform / open agent harness: <https://developers.openai.com/blog/codex-as-a-platform>
-- OpenAI Agents SDK — MCP: <https://openai.github.io/openai-agents-python/mcp/>
-- OpenAI Agents SDK — sandbox agents: <https://openai.github.io/openai-agents-python/sandbox/guide/>
+- OpenAI - Codex as a platform / open agent harness: <https://developers.openai.com/blog/codex-as-a-platform>
+- OpenAI Agents SDK - MCP: <https://openai.github.io/openai-agents-python/mcp/>
+- OpenAI Agents SDK - sandbox agents: <https://openai.github.io/openai-agents-python/sandbox/guide/>
 - Claude Agent SDK overview: <https://code.claude.com/docs/en/agent-sdk/overview>
 - Claude Agent SDK permissions: <https://code.claude.com/docs/en/agent-sdk/permissions>
 - Claude sandboxing / Windows + WSL2: <https://code.claude.com/docs/en/sandboxing>

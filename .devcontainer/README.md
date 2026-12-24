@@ -112,7 +112,7 @@ devbox doctor                # Verify executables and optional components
 - Android CLI installed via Google's official user-local installer. `android sdk` manages SDK packages; Android SDK's `sdkmanager` a separate older tool, not another copy of Android CLI. Install individual platforms/build-tools only when a project requires them. `android init` provides Google's Android CLI skill for a project after installation, if needed.
 - Hardware virtualization and USB device access may not be available inside Codespaces; don't assume a local Android emulator will work.
 - `gcloud` installer does not log into your Google account; authenticate explicitly from your own interactive terminal. No service-account JSON keys or Cloudflare production secrets imported.
-- The repo's `.mcp.json` configures **remote Context7** over HTTP. Intentionally no filesystem MCP server: clients can advertise dynamic Roots that broaden its file access, while local agents already have workspace tools. Other MCP clients may need their own native configuration.
+- Intentionally no filesystem MCP server: clients can advertise dynamic Roots that broaden its file access, while local agents already have workspace tools.
 - Operational guidance: `.devcontainer/skills/devbox-workflow/`, `.devcontainer/skills/devbox-handoff/`. Bootstrap links these skills into `~/.agents/skills`; retry `devbox install skills`. Existing user-owned skills preserved. Playwright CLI also installs its upstream skill into user-level agent skills. No separate model-provider MCP or cloned secret store.
 - Installing tools costs Codespaces disk space; idle executables consume negligible CPU. Cloud and Android SDK intentionally optional: platform/build-tools downloads can be large.
 

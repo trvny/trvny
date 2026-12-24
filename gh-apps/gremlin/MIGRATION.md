@@ -54,7 +54,7 @@ Built-in migration output: private plugin, one generated skill, no Custom Action
 - Physically removed from the live plugin: legacy `USER_CONTEXT.md`, redundant `AGENTS.md` alias, duplicate `GREMLIN_STYLE.md`.
 - Account bundle keeps migration-era `skills/instructions/`; repository: `skills/gremlin/` as single portable skill layout.
 - Only retained style file: `references/gremlin-style.md`; `agents/openai.yaml` contains UI metadata, not behavior duplication.
-- Portable package synchronized with private release `0.31.10` (32-tool MCP at that release; Anchor a separate ChatGPT app).
+- Portable package synchronized with private release `0.31.10` (Anchor is a separate ChatGPT app).
 - Working MCP App binding, skill metadata, knowledge index and original PNG logo synchronized in the portable source.
 
 ## Capability parity ledger
@@ -145,5 +145,5 @@ Plugin publishes only distinctive operator and Feedseek tools; ordinary provider
 ## Latest account state (2026-10-18)
 
 - Release `0.31.10` retains one Gremlin skill, one original PNG logo, one OAuth-connected Gremlin App (`.app.json`) and an unchanged Gremlin MCP endpoint; the Anchor app is intentionally not bundled.
-- Migrated account package: technical generated package ID; portable repository: stable `mechagremlin` package name.
+- Migrated account package: technical generated package ID; portable repository: package name `gremlin`.
 - Package identity and installed app binding are not credentials. Never create a second plugin or copy a live user-context snapshot to reconcile the layouts.

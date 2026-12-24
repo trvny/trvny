@@ -77,7 +77,7 @@ A similarly named tool does not preserve a capability: the same behavior remains
 
 ### Anchor storage
 
-- `useGremlinStorage`: separately authenticated with Anchor OAuth, not counted in the 32-tool Gremlin MCP surface.
+- `useGremlinStorage`: separately authenticated with Anchor OAuth, not counted in the 22-tool Gremlin MCP surface.
 - Live Anchor workspace contains the canonical `Gremlin Storage` area for durable Gremlin artifacts.
 - Preserve this authorization boundary: the plugin does not list the user's existing Anchor app as a dependency (unnecessary app-within-app dependency, as of `0.31.9`).
 - Anchor independently connected in ChatGPT via its own OAuth and existing `Gremlin_storage` folder; no Anchor data or account connection deleted.

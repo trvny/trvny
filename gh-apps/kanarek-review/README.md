@@ -220,6 +220,8 @@ Repository copies of provider secrets, when present, exist only for manual crede
 
 ## Build
 
+From `gh-apps/kanarek-review`:
+
 ```sh
 npm run check
 npm run deploy

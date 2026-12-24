@@ -10,6 +10,8 @@
 
 ## Runtime boundaries
 
+Use these names in code, docs, PRs, logs:
+
 | Subsystem | Owns | Details |
 | --- | --- | --- |
 | **Kanarek Companion** | GitHub webhook handling, PR status comment, quips/reactions, review queueing/context, review publication | This README |

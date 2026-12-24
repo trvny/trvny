@@ -236,7 +236,7 @@ raw-v1 example123
 
 ### Ordered batch
 
-Same-repository operations, **1–10 sequential** steps. Use `steps`, never `commands`; steps **omit** `id` and `repository`. Stops on first failure, **no rollback**. Step checkpoints avoid repeating completed writes on identical replay. Later step fails and need **new ID/payload**: inspect live state, omit already-applied steps, especially comments/reactions.
+Same-repository operations, **1–10 sequential** steps. Use `steps`, never `commands`; steps **omit** `id` and `repository`. Stops on first failure, **no rollback**. Step checkpoints avoid repeating completed writes on identical replay. If a later step fails and you need a **new ID/payload**: inspect live state, omit already-applied steps, especially comments/reactions.
 
 ````text
 ```gptomek
@@ -293,7 +293,7 @@ raw-v1 example123
 
 ### Revert current HEAD
 
-`commitSha` must equal guarded HEAD, exactly **one parent**. Creates new bot-authored commit with parent's tree; does not undo arbitrary older commits.
+`commitSha` must equal guarded HEAD and have exactly **one parent**. Creates new bot-authored commit with parent's tree; does not undo arbitrary older commits.
 
 ````text
 ```gptomek
@@ -330,7 +330,7 @@ raw-v1 example123
 
 ### Commit existing Git objects
 
-Upload final bytes with GitHub `create_blob` (UTF-8/base64), send `commit_tree` with returned blob SHA per path. Blob upload not a commit; GPTomek owns guarded tree/commit/ref write. Max **512 unique paths**. New entries require `mode`: `100644` file, `100755` executable, `120000` symlink, `160000` gitlink. Existing paths may omit mode. Delete with `sha: null` and **no mode**. Final tree free of file/directory collisions.
+Upload final bytes with GitHub `create_blob` (UTF-8/base64), send `commit_tree` with returned blob SHA per path. Blob upload not a commit; GPTomek owns guarded tree/commit/ref write. Max **512 unique paths**. New entries require `mode`: `100644` file, `100755` executable, `120000` symlink, `160000` gitlink. Existing paths may omit mode. Delete with `sha: null` and **no mode**. Final tree must be free of file/directory collisions.
 
 ````text
 ```gptomek
@@ -419,7 +419,7 @@ Investigate: comment ID → #203 bot error receipt → **live ref/PR/review stat
 
 ### Direct webhook
 
-- GPTomek App: webhook `https://automation.travny.workers.dev/webhooks/gptomek`; subscribe to Issue comment. Dedicated `GPTOMEK_WEBHOOK_SECRET` Worker secret. Never share secret in comments/chat.
+- GPTomek App: webhook `https://automation.travny.workers.dev/webhooks/gptomek`; subscribe to Issue comment. Dedicated `GPTOMEK_WEBHOOK_SECRET` Worker secret matching the App's. Never share secret in comments/chat.
 - Default standby: signed ping works; comments do not execute until Worker `GPTOMEK_WEBHOOK_PRIMARY=true` (runtime secret/setting). No automatic comment-triggered Actions runs; repository activation variable does not control transport. Production must keep Worker primary enabled; verify fresh command receipt after rollout. Manual dispatch and issue-body wake remain recovery paths. Keep `/gptomek/wake` and manual workflow dispatch `comment_id` for recovery. Rollback: disable Worker primary, use manual dispatch or restore legacy trigger deliberately; keep checkpoint state.
 - Signed `issue_comment.created`, exact issue/owner/installation, unedited body digest. Per-comment Durable Object persists job before ACK; alarm executes via existing serialized mailbox lock and checkpoint. Separate cleanup/failure phase. Bounded transport retries, no new Cron Triggers. Failed commands receive bot error receipt and 👎; uncertain exhausted transport retains source and logs stopped job.
 - Missing delivery (no durable receipt): prefer agent issue-body wake below; humans inspect App delivery, re-deliver or dispatch fallback using original comment ID after checking live branch. Manual dispatch validates unedited command, forwards digest; errors in run summary, not manual-target reaction. GitHub reaction writes have no compare-and-set; never edit posted command. Existing daily Actions cleanup unchanged in cadence. Do not replay old failed commands automatically.

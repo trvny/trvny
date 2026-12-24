@@ -76,7 +76,7 @@ Start instance with params `{"mode":"binding-smoke"}` once both Workers deployed
 ## Before activation
 
 - Deploy router with strict selector before manual smoke. Keep deployed while prototype instances run. Cancel or drain instances before rollback.
-- Validate Workflow CPU and state size on Free tier with real review. Context collection exceeds CPU budget: move expensive work behind existing service/DO; consider R2 for larger snapshots.
+- Validate Workflow CPU and state size on Free tier with real review. If context collection exceeds CPU budget: move expensive work behind existing service/DO; consider R2 for larger snapshots.
 - Measure real free provider latency, context size, step consumption.
 - Validate managed lifecycle against live binding before enabling control.
 - Reconcile engine-terminal failures and cancellation without operator polling; bridge settled results to DO-owned status and publication. Managed final step already persists logical completion metadata.

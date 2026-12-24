@@ -103,6 +103,8 @@ Code deploys via Workers Builds on pushes to `main` touching `gh-apps/gremlin/**
 
 Operator implementation uses GitHub OAuth/App identity according to specific operation. Do not replace guarded route with generic unrestricted GitHub or Cloudflare proxy.
 
+From `gh-apps/gremlin`:
+
 ```sh
 npm run check
 npm run deploy

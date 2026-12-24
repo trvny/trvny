@@ -59,11 +59,11 @@ AI quip prompt carries only `quipKey` facts (status, blockers, area, size, langu
 
 `genericQuip` (quip.ts) gates every read and generation: quips naming versions, paths, packages, features or product names (mostly pre-scope-2 leftovers) skipped on read, never deleted. Change-specific AI answer not banked.
 
-Generated quip archived before GitHub mutation. Receipt persistence fails: active-bank persistence attempted before GitHub work so paid result still has durable protection.
+Generated quip archived before GitHub mutation. If receipt persistence fails: active-bank persistence attempted before GitHub work so paid result still has durable protection.
 
 Never reset bank: no bumping/clearing namespace, no new fields in `scopedBankKey` (golden-tested). Each reset refills bank with paid AI calls. Schema changes must preserve or explicitly migrate learned data. Reads filter entries failing current validators (length, language, scope) and keep them; only values with no entry shape at all deleted, individually. Learned data never orphaned wholesale.
 
-AI selection capped by `KANAREK_AI_PERCENT`, decays as retainable context fills. Bank occupancy unmeasurable: generation fails closed, companion falls back to retained/preset text. Archive occupancy never changes AI percentage.
+AI selection capped by `KANAREK_AI_PERCENT`, decays as retainable context fills. If bank occupancy is unmeasurable: generation fails closed, companion falls back to retained/preset text. Archive occupancy never changes AI percentage.
 
 ## Provider boundaries
 
@@ -122,19 +122,19 @@ Low-level GitHub access supports operator, not general admin tunnel.
 
 Examples:
 
-- file/ref writes use commit/branch helpers rather than arbitrary raw REST requests;
-- workflow control uses workflow operation;
-- release writes use release orchestration;
+- file/ref writes should use commit/branch helpers rather than arbitrary raw REST requests;
+- workflow control should use workflow operation;
+- release writes should use release orchestration;
 - protected/default branches and `gptomek/control` cannot be casually deleted;
 - PR finalization re-inspects CI, review state, unresolved threads, expected head/base evidence.
 
-GitHub lacks atomic expected-SHA precondition: narrow races still exist. Code reduces window and fails closed when evidence moves rather than pretending mutation is transactional.
+Where GitHub lacks an atomic expected-SHA precondition, narrow races still exist. Code should reduce that window and fail closed when evidence moves rather than pretending mutation is transactional.
 
 ## Policy and maintenance budgets
 
 Gremlin maintenance policy-driven and bounded.
 
-Hard repository/action ceilings remain defense-in-depth even when repository policy asks for more. Autofix, workflow retries, cache cleanup, lifecycle actions route through `policy-enforcement.ts` rather than duplicating policy logic in each caller.
+Hard repository/action ceilings remain defense-in-depth even when repository policy asks for more. Autofix, workflow retries, cache cleanup, lifecycle actions should route through `policy-enforcement.ts` rather than duplicating policy logic in each caller.
 
 Policy file can narrow behavior. Must not expand hard-coded security boundary beyond what runtime allows.
 
@@ -142,14 +142,14 @@ Policy file can narrow behavior. Must not expand hard-coded security boundary be
 
 `cloudflare-actions.ts` = operator adapter, not unrestricted Cloudflare API proxy.
 
-Reads may cover inventory and observability needed for diagnosis. Mutations narrow, require fresh expected identifiers/state/snapshot hashes. Existing-version rollback, workers.dev state changes, route changes, DNS updates must fail closed on stale evidence.
+Reads may cover inventory and observability needed for diagnosis. Mutations are narrow and should require fresh expected identifiers/state/snapshot hashes. Existing-version rollback, workers.dev state changes, route changes, DNS updates must fail closed on stale evidence.
 
 Never return Worker secret values or Pages build variables.
 
 ## Composition and privilege
 
-`runtime.ts` (composition root), route tables in `entry.ts` and `gremlin-router.ts`, `runtime-entry.ts` remain mostly wiring. Domain mutation logic directly in composition root makes it too easy to bypass guard that owning subsystem maintains.
+`runtime.ts` (composition root), route tables in `entry.ts` and `gremlin-router.ts`, `runtime-entry.ts` should remain mostly wiring. Domain mutation logic directly in composition root makes it too easy to bypass guard that owning subsystem maintains.
 
 Two subsystems need same helper: extract transport/evidence code only. Do not merge policy or state machines just because they share a Worker.
 
-Subsystem becomes separate Worker when it needs materially different secrets/permissions, exposure, resource limits, deploy cadence, or independent consumers. `kanarek-review` = current example: owns provider credentials while shared runtime keeps GitHub state and publication.
+A subsystem should become a separate Worker when it needs materially different secrets/permissions, exposure, resource limits, deploy cadence, or independent consumers. `kanarek-review` = current example: owns provider credentials while shared runtime keeps GitHub state and publication.

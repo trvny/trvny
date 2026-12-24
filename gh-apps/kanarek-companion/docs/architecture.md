@@ -4,7 +4,7 @@ Map for the large `src/` tree. Physical co-location does not erase subsystem bou
 
 ## Worker identity and state preservation
 
-Production Cloudflare Worker: **`automation`** (`https://automation.travny.workers.dev`). It is the Worker built from `kanarek-companion`: one immutable Worker ID and deployment lineage, five SQLite Durable Object namespace IDs, `KANAREK_QUIP_KV` namespace, 14 secret bindings. Never add a second Worker, DO class migration, new KV bank or state reset.
+Production Cloudflare Worker: **`automation`** (`https://automation.travny.workers.dev`). It is the Worker built from `kanarek-companion`: one immutable Worker ID and deployment lineage, five SQLite Durable Object namespace IDs, `KANAREK_QUIP_KV` namespace, 14 secret bindings. Never add a second Worker or KV bank, reset state, or duplicate DO class migrations.
 
 Maintained source directory and npm package: `gh-apps/kanarek-companion/` and `kanarek-companion`. Source/package paths, **not** deployed Worker name. GitHub App slug `kanarek-companion`, both App IDs and GitHub App identities unchanged. GPTomek has no separate webhook; Kanarek's GitHub App webhook uses `https://automation.travny.workers.dev/webhooks/github`.
 
@@ -166,7 +166,7 @@ Specialists (`src/specialists/`) = narrow adapters, not arbitrary network proxie
 - `mcp-protocol.ts`: shared authenticated MCP/JSON-RPC handling, surface combination. Gremlin owns combined surface wiring in `../../gremlin/src/mcp-runtime.ts`.
 - `botek-specialists.ts`: same-account RPC adapter exposing only intentionally shared Botek operations.
 
-New artifact/feed/web inspection starts here if primarily bounded read/intelligence feature. Split into another Worker only when permissions, secrets, resource limits, deploy cadence, or independent consumers materially justify it.
+New artifact/feed/web inspection should start here if primarily bounded read/intelligence feature. Split into another Worker only when permissions, secrets, resource limits, deploy cadence, or independent consumers materially justify it.
 
 ## Shared core
 

@@ -73,11 +73,11 @@ A similarly named tool does not preserve a capability: the same behavior remains
 - Only the three Feedseek specialists are directly exposed by the plugin: `feedseek_search`, `feedseek_fetch`, `feedseek_recent`.
 - Two Context7 aliases and four overlapping Feedseek Action aliases are not advertised; Context7 and routine GitHub/Cloudflare operations use their own connected apps.
 - Legacy Action implementations remain untouched.
-- 18 guarded operators + read-only skill fallback -> **22 tools** advertised. Engram wrong-provider adapter excluded; Anchor separate.
+- 18 guarded operators, 3 Feedseek specialists, read-only skill fallback, `gremlin_dashboard_open` -> **23 tools** advertised. Engram wrong-provider adapter excluded; Anchor separate.
 
 ### Anchor storage
 
-- `useGremlinStorage`: separately authenticated with Anchor OAuth, not counted in the 22-tool Gremlin MCP surface.
+- `useGremlinStorage`: separately authenticated with Anchor OAuth, not counted in the 23-tool Gremlin MCP surface.
 - Live Anchor workspace contains the canonical `Gremlin Storage` area for durable Gremlin artifacts.
 - Preserve this authorization boundary: the plugin does not list the user's existing Anchor app as a dependency (unnecessary app-within-app dependency, as of `0.31.9`).
 - Anchor independently connected in ChatGPT via its own OAuth and existing `Gremlin_storage` folder; no Anchor data or account connection deleted.
@@ -131,7 +131,7 @@ Plugin publishes only distinctive operator and Feedseek tools; ordinary provider
 
 ## Acceptance gates
 
-1. The standalone Gremlin MCP advertises exactly **22 names**: one skill fallback, 18 guarded operators and three Feedseek specialists. No removed GitHub, Cloudflare, Context7 or wrong-provider Engram wrapper is callable through its MCP.
+1. The standalone Gremlin MCP advertises exactly **23 names**: one skill fallback, 18 guarded operators, three Feedseek specialists and `gremlin_dashboard_open`. No removed GitHub, Cloudflare, Context7 or wrong-provider Engram wrapper is callable through its MCP.
 2. MCP authentication fails closed before tool execution.
 3. Representative read and write tools reach the existing guarded Action handlers with OAuth identity preserved.
 4. Repository reads, context/investigation, guarded writes, Cloudflare reads and mutations, representative Feedseek reads, release/workflow operations and failure paths pass smoke tests. No wrong-provider Engram endpoint is exposed by the Gremlin Worker.

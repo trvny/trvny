@@ -26,19 +26,19 @@ Deployment prerequisites:
 2. `GREMLIN_OAUTH_CLIENT_ID` and `GREMLIN_OAUTH_CLIENT_SECRET`: secret Worker bindings. Use existing GPTomek GitHub App's OAuth client ID and client secret only after checking authorization settings and scopes. Never confuse App ID with OAuth client ID.
 3. Register `https://gremlin.travny.workers.dev/oauth/github/callback` as allowed callback on that GitHub App.
 4. Run `npm ci && npm run check` before promoting Worker; inspect `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`, unauthenticated `/mcp` challenge. Complete browser sign-in.
-5. Verify `tools/list` returns 22 distinct tools, test read and guarded reversible write, exercise token refresh/revocation and unauthorized login. Do not retire original GPT before these checks pass.
+5. Verify `tools/list` returns 23 distinct tools, test read and guarded reversible write, exercise token refresh/revocation and unauthorized login. Do not retire original GPT before these checks pass.
 
 Legacy Gremlin GPT Actions remain on kanarek-companion. Standalone Gremlin Worker excludes unrelated Engram bridge; private Anchor Action remains on separately authenticated Anchor OAuth boundary.
 
 ### Migration status
 
-Standalone `gremlin` Worker deployed, owns public Gremlin origin. MCP exposes 18 guarded operators, three Feedseek specialists, one skill fallback. Portable plugin source targets `https://gremlin.travny.workers.dev/mcp`.
+Standalone `gremlin` Worker deployed, owns public Gremlin origin. MCP exposes 18 guarded operators, three Feedseek specialists, one skill fallback, `gremlin_dashboard_open`. Portable plugin source targets `https://gremlin.travny.workers.dev/mcp`.
 
 Built-in ChatGPT migration created private successor plugin. Existing plugin carries canonical Gremlin skill and standalone MCP configuration. Legacy Custom GPT read-only, behavioral fallback until parity verified; existing Actions may continue using old companion origin.
 
 Remaining cutover work:
 
-1. Verify updated private plugin in fresh ChatGPT session: authenticate standalone Gremlin MCP, confirm 22-tool live surface, run parity tests against legacy GPT.
+1. Verify updated private plugin in fresh ChatGPT session: authenticate standalone Gremlin MCP, confirm 23-tool live surface, run parity tests against legacy GPT.
 2. Existing private MechaGremlin `0.31.10` deliberately does **not** bundle Anchor as app dependency. Anchor separately accessible in ChatGPT with own OAuth; Gremlin workflows do not require calling another plugin.
 3. Remove Gremlin surface from `kanarek-companion`, move Gremlin-only modules into this package. Keep shared replay/checkpoint stores and GPTomek signer RPC only where deliberate cross-service dependencies.
 4. Point Botek's specialist binding at Gremlin once its entrypoint moves here. tg-assistant's `KANAREK_COMPANION` binding only uses review router and stays.

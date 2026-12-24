@@ -48,7 +48,7 @@ export function prepareGroqFreeReview(input: Json): GroqPreparedInput | null {
         });
         // Reduce ancillary context before touching the actual diff. Review history goes
         // too: the caller still withholds same-spot repeats on its own.
-        const { prior_findings: _history, ...current } = payload;
+        const { prior_findings: _history, resolution_candidates: _resolutions, ...current } = payload;
         const slim: Json = {
           ...current,
           repository_context: { files: [], callers: [], dependency_evidence: [] },

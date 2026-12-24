@@ -31,6 +31,7 @@ Physical Worker named `automation`. Entire runtime = **Automation** or **shared 
 4. Review-eligible `pull_request` deliveries queued separately in `WebhookReviewJob`. Each new head resets short debounce window; stale queued work replaced, not reviewed in parallel.
 5. Review job revalidates exact open PR head/base, assembles bounded diff and repository context, calls private Kanarek Review Worker through service binding.
 6. Provider output accepted only after review contract and line anchors validate. Free pass: rotating System One provider pool gets short experimental L2 budget first, then existing generative judge gets normal independent pass. Both L2 layers unavailable: verified L1 findings publish unchanged. PR revalidated immediately before one native GitHub review published.
+   - Free webhook reviews also recheck up to six older, open, own marked review threads. Explicit fixed verdict + unique new RIGHT-side code present at current head and absent at reviewed commit; conflicting verdict, same-file finding, partial scan, missing evidence, permissions or stale thread/head → no resolve. No extra inference call; paid escalation and read-only workflow prototype do not resolve threads.
 7. Quip generation separate from code review. May reuse same private free-provider router; bank, receipts, validation, fallback policy independent.
 
 `no-goblin` label silences Kanarek on a PR. Removing restores companion and makes later review-eligible activity eligible again.

@@ -154,6 +154,7 @@ export interface RawFinding {
 export interface ParsedReview {
   findings: RawFinding[];
   summary: string;
+  resolutions?: unknown[];
 }
 
 export function objectValue(value: unknown): Record<string, unknown> {
@@ -602,16 +603,18 @@ interface ContentsResponse {
   size?: number;
 }
 
-async function fetchFileContent(
-  client: Awaited<ReturnType<typeof createInstallationClient>>,
+export async function fetchFileContent(
+  client: Pick<Awaited<ReturnType<typeof createInstallationClient>>, 'json'>,
   repository: string,
   path: string,
   ref: string,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   try {
     const raw = await client.json<ContentsResponse>(
       `/repos/${repoPath(repository)}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`,
       'webhook_review_get_contents',
+      signal ? { signal } : undefined,
     );
     if (raw.encoding !== 'base64' || typeof raw.content !== 'string') return null;
     if (typeof raw.size === 'number' && raw.size > MAX_CALLER_CONTENT_BYTES) return null;

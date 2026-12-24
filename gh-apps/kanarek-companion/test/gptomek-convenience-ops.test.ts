@@ -874,6 +874,7 @@ function resolveThreadClient(options: {
   mutation?: 'resolve' | 'error' | 'throw-resolved';
   invalidNode?: boolean;
   queryErrors?: Array<{ type?: string; message?: string }>;
+  queryThrows?: boolean;
 }): { client: GitHubInstallationClient; calls: string[] } {
   const calls: string[] = [];
   let resolved = options.isResolved ?? false;
@@ -881,6 +882,7 @@ function resolveThreadClient(options: {
     async json<T>(_path: string, operation: string, init?: RequestInit): Promise<T> {
       calls.push(operation);
       if (operation === 'gptomek_get_resolve_thread') {
+        if (options.queryThrows) throw new Error('fetch failed');
         if (options.queryErrors) {
           return { data: { node: null }, errors: options.queryErrors } as T;
         }
@@ -1017,6 +1019,12 @@ test('resolve_thread keeps transient GraphQL query errors retryable', async () =
   assert.equal(
     gptomekMailboxFailureIsTerminal('resolve_thread', 'resolve_thread_query_failed'),
     false,
+  );
+
+  const fetchFailure = resolveThreadClient({ queryThrows: true });
+  await assert.rejects(
+    resolveThread(fetchFailure.client, { ...resolveThreadCommand }),
+    /resolve_thread_query_failed/,
   );
 
   const notFound = resolveThreadClient({

@@ -2092,7 +2092,12 @@ async function resolveThreadTarget(
         variables: { threadId: command.reviewThreadId },
       }),
     },
-  );
+  ).catch(() => {
+    // Fetch/JSON failures are ordinary errors, not GitHubApiError; without
+    // this they fall through executionFailureSafeToRetry and permanently
+    // record command_outcome_uncertain for a read that mutated nothing.
+    throw new Error('resolve_thread_query_failed');
+  });
   if (response.errors?.length) {
     // GraphQL returns 200 + errors for transient failures (rate limit,
     // internal error) as well as unknown ids. Only NOT_FOUND is terminal;

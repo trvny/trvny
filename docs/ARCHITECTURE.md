@@ -1,8 +1,8 @@
 # Architecture
 
-`trvny/trvny` is a mixed repository of small independent tools and services. There is no shared application runtime at the root.
+`trvny/trvny`: mixed repository of small independent tools and services; no shared application runtime at the root.
 
-For a cross-repository operational view, see the published interactive [TRVNY / TRAVNIE universe map](https://bartek.lol/teksty/githubowa-kraina/universe). It visualizes repository ownership, deployed Cloudflare runtimes, service bindings and state dependencies without becoming a second source of runtime configuration.
+Cross-repository operational view: [TRVNY / TRAVNIE universe map](https://bartek.lol/teksty/githubowa-kraina/universe) - visualizes repository ownership, deployed Cloudflare runtimes, service bindings and state dependencies; not a second source of runtime configuration.
 
 ## Runtime components
 
@@ -55,7 +55,7 @@ Anchor bot call (server/CI only)
   -> Anchor MCP, direct tools/call (not via Gremlin's OAuth and replay guards)
 ```
 
-Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relatively by two or more Workers, with no independent build. Apps do not import each other's `src/`; the exception is `gh-apps/gremlin/`, which reuses the `kanarek-companion` runtime.
+Shared runtime modules: `gh-apps/core/` - dependency-free, imported relatively by two or more Workers, no independent build. Apps do not import each other's `src/`; the exception is `gh-apps/gremlin/`, which reuses the `kanarek-companion` runtime.
 
 ## Boundaries
 
@@ -80,5 +80,5 @@ Shared runtime modules live in `gh-apps/core/`: dependency-free, imported relati
 - Privileged paths fail closed and keep expected-state/idempotency checks close to the mutation.
 - Cloudflare Workers own transport, authentication and coordination; local machine authority stays in Pet Dispatcher.
 - Remote Pet Dispatcher traffic is outbound-only from the Legion. The public Worker does not expose a host shell.
-- Package boundaries are deliberate. Each runnable component owns its manifest, config and validation commands.
-- Generated artifacts keep a maintained source nearby: the Quarto report uses its `.qmd`; status-mcp generates its connector icon from `assets/status-mcp.svg`. Loopling's generator now lives in [`travnie/twojstar/pets/loopling`](https://github.com/travnie/twojstar/tree/main/pets/loopling).
+- Package boundaries are deliberate: each runnable component owns its manifest, config and validation commands.
+- Generated artifacts keep a maintained source nearby: the Quarto report uses its `.qmd`; status-mcp generates its connector icon from `assets/status-mcp.svg`. Loopling's generator lives in [`travnie/twojstar/pets/loopling`](https://github.com/travnie/twojstar/tree/main/pets/loopling).

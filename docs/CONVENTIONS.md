@@ -4,11 +4,11 @@
 
 - TypeScript/JavaScript modules are predominantly kebab-case; types/classes use PascalCase; functions use camelCase.
 - Worker bindings, secrets and major constants use uppercase names such as `STATUS_MCP_TOKEN` and `TASK_QUEUE`.
-- Keep feature code inside its owning component instead of adding a parallel shared layer without a real reuse case.
+- Keep feature code inside its owning component; no parallel shared layer without a real reuse case.
 
 ## Formatting and modules
 
-- There is no root Prettier or ESLint configuration. Preserve the local style of the package being edited.
+- No root Prettier or ESLint configuration; preserve the local style of the package being edited.
 - `.gitattributes` owns line-ending normalization. `.github/.editorconfig` applies only to the `.github` tree.
 - Worker and Node TypeScript code uses ES modules and strict TypeScript configurations.
 - MegaLinter is the repository-wide documentation/configuration gate; package checks remain component-specific.

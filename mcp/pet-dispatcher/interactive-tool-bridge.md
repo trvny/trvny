@@ -16,7 +16,7 @@ Covers normal development work plus awkward real-world cases: ADB, Foobar, Wambr
 
 ## Core principles
 
-1. **Sandbox by default, not by definition.** Normal coding task starts confined; host access granted when genuinely needed.
+1. **Sandbox by default, not by definition.** Normal coding task starts confined; host access can be granted when genuinely needed.
 2. **Authority depends on who is acting.** Trusted interactive ChatGPT session may receive much broader authority than a spawned free-tier model.
 3. **Capability escalation is explicit and temporary.** Session can gain another filesystem root, host execution, device/LAN access or elevation without rebuilding the whole tool surface.
 4. **Universal primitives must exist.** Typed adapters improve safety and ergonomics but must not be the only way to use a new CLI, Windows feature or attached device.

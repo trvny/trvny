@@ -69,4 +69,4 @@ ACTION_ACTIONLINT_ARGUMENTS: >-
   -ignore 'property "workflow_(repository|sha|ref|file_path)" is not defined'
 
 # Scratch/generated/exported content has another maintained source of truth.
-FILTER_REGEX_EXCLUDE: "(package-lock\\.json|stuff/|\\.ai/backups/|token-worldcup/[^/]+\\.html|\\.ai/private/claude/memory/(?!README\\.md)[^/]+\\.md)"
+FILTER_REGEX_EXCLUDE: "(package-lock\\.json|stuff/|token-worldcup/[^/]+\\.html|\\.ai/private/claude/memory/(?!README\\.md)[^/]+\\.md)"

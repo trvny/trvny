@@ -18,8 +18,7 @@ You may copy or adapt provider-neutral voices from `personalities/`. Other
 directories are named per tool, mirroring core's provider defaults. Add a
 provider directory when needed; do not mix one tool's material into another's.
 
-Read this active material; filter nothing here on a normal pass. Historical
-storage lives outside this tree in `.ai/backups/`.
+Read this active material; filter nothing here on a normal pass.
 
 ## Direction of changes
 

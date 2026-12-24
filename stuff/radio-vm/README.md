@@ -18,8 +18,8 @@ Rebuild on Debian 13:
 - User `radio` (system, home `/srv/radio`); library in `/srv/radio/music`.
 - `python3 -m venv /opt/radio-bartek-venv`, then `/opt/radio-bartek-venv/bin/pip install -r requirements.txt`.
 - Create `/var/www/radio-bartek/{api,artwork}` owned by `radio:radio` before starting the web status unit.
-- Install `bin/*.py` with mode 0755: ezstream runs the two symlinks below as programs.
-- `/usr/local/bin/radio-bartek-next` is a symlink to `radio-bartek-playout.py`.
+- Install `bin/*.py` with mode 0755.
+- `/usr/local/bin/radio-bartek-next` is a symlink to `radio-bartek-playout.py`; ezstream runs it as a program.
 - Set the Icecast passwords; `RADIO_SOURCE_PASSWORD` must equal `source-password`.
 - Keep the `<mount>` UTF-8 charset in `icecast.xml`, or non-Latin-1 titles are dropped from ICY metadata.
 - Set the Drive folder id in `radio-bartek-sync.py` (redacted here).

@@ -2,7 +2,7 @@
 
 Preparation snapshot: move the existing Gremlin Custom GPT to the plugin/skills model without creating a second source of truth.
 
-OpenAI recommends migrating Custom GPT workflows to plugins; migration flow targeted for September 2026, Custom Actions not expected to transfer automatically. Transition guidance, not a replacement for the existing Gremlin sources.
+OpenAI recommends migrating Custom GPT workflows to plugins; Custom Actions not expected to transfer automatically. Transition guidance, not a replacement for the existing Gremlin sources.
 
 ## Canonical sources
 

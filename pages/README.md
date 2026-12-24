@@ -80,7 +80,7 @@ Deployment and rollback: see [Workers Static Assets migration](#workers-static-a
 
 ### Workers Static Assets migration
 
-- Worker `bartek` keeps the ID and Git trigger of `travny-hub-backend`. Frontend + backend: Worker custom domain `bartek.lol` and `https://bartek.travny.workers.dev/`. No `travny` Pages project or account Bulk Redirects: do not recreate them. `travny.pages.dev` does not serve the hub.
+- Worker `bartek` keeps the ID and Git trigger of `travny-hub-backend`. Frontend + backend: Worker custom domain `bartek.lol` and `https://bartek.travny.workers.dev/`. No `travny` Pages project or account Bulk Redirects. `travny.pages.dev` does not serve the hub.
 - Cloudflare Builds: same trigger, root `pages`, build `sh build.sh && sh worker/build-assets.sh`, deploy `npm run deploy:worker`. Watch `pages/**`; main only, Node 26, previews disabled.
 - [Reactor](reactor/) compiled into the Hub Worker; dependencies, tests and publisher under `pages/reactor/`. No standalone Reactor Worker, custom domain or build trigger: do not recreate or redirect them.
 - Wrangler, Pagefind and ESLint versions: `package.json` + `package-lock.json`. Do not deploy the base config directly; the generated config adds assets and the compiled Pages router.

@@ -196,5 +196,7 @@ export async function resolveVerifiedThreads(
       // Fail closed; do not retry mutations or the paid review on a resolution error.
     }
   }
+  if (resolved) console.info(JSON.stringify({ kanarekWebhookReview: 'threads_resolved',
+    repository: target.repository, pullRequestNumber: target.number, headSha: target.headSha, resolved }));
   return resolved;
 }

@@ -14,7 +14,8 @@ const path = 'lib.ts';
 const code = '  return safeResult(value);';
 const files = [{ path, patch: '@@ -1,2 +1,2 @@\n export function run(value) {\n-  return rawResult(value);\n+' + code,
   rightLines: new Set([2]), sha: 'd'.repeat(40) }];
-const context = { files: [{ path, content: 'export function run(value) {\n' + code + '\n}\n', truncated: false }],
+const sourceFile = { path, content: 'export function run(value) {\n' + code + '\n}\n', truncated: false };
+const context = { files: [sourceFile],
   tree: [path], treeTruncated: false };
 const author = { login: slug + '[bot]', __typename: 'Bot' };
 const pr = { number: target.number, headRefOid: target.headSha, baseRefOid: target.baseSha, state: 'OPEN',
@@ -61,11 +62,11 @@ test('discovery paginates and only offers older, unresolved, permitted own nativ
 test('missing context and API failure never produce candidates', async () => {
   assert.deepEqual(await fetchResolutionCandidates(client(() => { throw new Error('unavailable'); }), target, slug, files, context), []);
   assert.deepEqual(await fetchResolutionCandidates(client(() => page([thread])), target, slug, files,
-    { ...context, files: [{ ...context.files[0]!, truncated: true }] }), []);
+    { ...context, files: [{ ...sourceFile, truncated: true }] }), []);
 });
 
 test('only explicit fixed with unique current added code can become evidence', () => {
-  const verify = (raw: unknown) => verifiedResolutionEvidence(raw, [candidate], files, context, []);
+  function verify(raw: unknown) { return verifiedResolutionEvidence(raw, [candidate], files, context, []); }
   assert.deepEqual(verify([verdict]), [{ candidate, line: 2, code }]);
   for (const raw of [undefined, [], [verdict, verdict], [{ ...verdict, status: 'uncertain' }],
     [{ ...verdict, status: 'still_present' }], [{ ...verdict, id: 'unknown' }], [{ ...verdict, line: 1 }],
@@ -73,7 +74,7 @@ test('only explicit fixed with unique current added code can become evidence', (
     assert.deepEqual(verify(raw), []);
   }
   assert.deepEqual(verifiedResolutionEvidence([verdict], [candidate], files,
-    { ...context, files: [{ ...context.files[0]!, content: context.files[0]!.content + code }] }, []), []);
+    { ...context, files: [{ ...sourceFile, content: sourceFile.content + code }] }, []), []);
   assert.deepEqual(verifiedResolutionEvidence([verdict], [candidate], files, context,
     [{ path, line: 2, severity: 'high', title: 'Bug', body: 'Still broken', existingCode: code }]), []);
 });
@@ -85,10 +86,12 @@ test('legacy empty review never claims a fix; parser preserves explicit verdicts
 
 test('new evidence has to postdate original review', async () => {
   const evidence = [{ candidate, line: 2, code }];
-  const old = (value: string) => client((url) => {
-    assert.ok(url.endsWith('ref=' + oldSha));
-    return { encoding: 'base64', content: Buffer.from(value).toString('base64') };
-  });
+  function old(value: string) {
+    return client((url) => {
+      assert.ok(url.endsWith('ref=' + oldSha));
+      return { encoding: 'base64', content: Buffer.from(value).toString('base64') };
+    });
+  }
   assert.deepEqual(await evidenceChangedSinceReview(old('  return rawResult(value);'), target, evidence), evidence);
   assert.deepEqual(await evidenceChangedSinceReview(old(code.trim()), target, evidence), []);
   assert.deepEqual(await evidenceChangedSinceReview(client(() => { throw new Error('gone'); }), target, evidence), []);
@@ -97,13 +100,15 @@ test('new evidence has to postdate original review', async () => {
 test('rechecks head, thread ownership, permissions and replies directly before mutation', async () => {
   const evidence = [{ candidate, line: 2, code }];
   let mutations = 0;
-  const resolve = (node: unknown) => resolveVerifiedThreads(client((_, op, init) => {
-    assert.deepEqual(JSON.parse(String(init?.body)).variables, { id: thread.id });
-    if (op === 'webhook_review_resolution_recheck') return { data: { node } };
-    assert.equal(op, 'webhook_review_resolve_thread');
-    mutations += 1;
-    return { data: { resolveReviewThread: { thread: { id: thread.id, isResolved: true } } } };
-  }), target, slug, evidence);
+  async function resolve(node: unknown) {
+    return await resolveVerifiedThreads(client((_, op, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)).variables, { id: thread.id });
+      if (op === 'webhook_review_resolution_recheck') return { data: { node } };
+      assert.equal(op, 'webhook_review_resolve_thread');
+      mutations += 1;
+      return { data: { resolveReviewThread: { thread: { id: thread.id, isResolved: true } } } };
+    }), target, slug, evidence);
+  }
   assert.equal(await resolve({ ...thread, pullRequest: { ...pr, headRefOid: oldSha } }), 0);
   assert.equal(await resolve({ ...thread, pullRequest: { ...pr, baseRefOid: oldSha } }), 0);
   assert.equal(await resolve({ ...thread, pullRequest: pr, isResolved: true }), 0);

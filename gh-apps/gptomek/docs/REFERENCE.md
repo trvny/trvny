@@ -178,9 +178,9 @@ raw-v1 example123
 ```
 ````
 
-### Comments and reactions
+### Comments, reactions and thread resolution
 
-PR conversation comment: `comment`; inline review reply: `reply_review`; react to **review** vs **issue/PR conversation** comments with matching `react_*` operation.
+PR conversation comment: `comment`; inline review reply: `reply_review`; react to **review** vs **issue/PR conversation** comments with matching `react_*` operation. Resolve an already-fixed review thread without a patch: `resolve_thread`.
 
 ````text
 ```gptomek
@@ -233,6 +233,21 @@ raw-v1 example123
 ````
 
 `react_issue_comment` for top-level issue/PR conversation comments. Allowed reactions: `+1`, `-1`, `laugh`, `confused`, `heart`, `hooray`, `rocket`, `eyes`. Useful review feedback deserves 👍 independently of command mailbox's failure 👎.
+
+````text
+```gptomek
+raw-v1 example123
+{
+  "id": "resolve-example-1",
+  "op": "resolve_thread",
+  "repository": "trvny/trvny",
+  "pullRequestNumber": 123,
+  "reviewThreadId": "PRRT_example"
+}
+```
+````
+
+`resolve_thread` verifies the thread belongs to `repository` + `pullRequestNumber` before resolving; mismatch rejects with `resolve_thread_thread_mismatch`, unknown/non-thread node with `resolve_thread_invalid_thread`, no resolve permission with `resolve_thread_not_resolvable`; transient GraphQL query failures (rate limit, internal error) reject with retryable `resolve_thread_query_failed`, never terminal. Already-resolved thread succeeds as no-op (`alreadyResolved: true`). Result: `{ reviewThreadId, pullRequestNumber, resolved: true, alreadyResolved }`. Works standalone and as a `batch` step (step omits `id`/`repository`, keeps `pullRequestNumber` + `reviewThreadId`) — e.g. reply + 👍 + resolve per thread in one batch.
 
 ### Ordered batch
 

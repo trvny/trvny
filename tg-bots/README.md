@@ -10,4 +10,6 @@
 
 ## Work here
 
-Run `npm ci && npm run check && npm test` from `cloudflare-assistant/`. Its [CI workflow](../.github/workflows/tg-assistant-ci.yml) checks that app. Keep Telegram delivery in the Worker, provider routing in Kanarek, and privileged host work in Pet Dispatcher/Hermes. See [concept](CONCEPT.md) for planned additions.
+- Run `npm ci && npm run check && npm test` from `cloudflare-assistant/`; [CI](../.github/workflows/tg-assistant-ci.yml) checks that app.
+- Boundaries: Telegram delivery in the Worker, provider routing in Kanarek, privileged host work in Pet Dispatcher/Hermes.
+- Planned additions: [CONCEPT.md](CONCEPT.md).

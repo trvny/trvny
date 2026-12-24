@@ -2068,7 +2068,7 @@ async function resolveThreadTarget(
         } | null;
       } | null;
     };
-    errors?: unknown[];
+    errors?: Array<{ type?: string; message?: string }>;
   }>(
     '/graphql',
     'gptomek_get_resolve_thread',
@@ -2093,7 +2093,17 @@ async function resolveThreadTarget(
       }),
     },
   );
-  if (response.errors?.length || !response.data?.node) {
+  if (response.errors?.length) {
+    // GraphQL returns 200 + errors for transient failures (rate limit,
+    // internal error) as well as unknown ids. Only NOT_FOUND is terminal;
+    // anything else must stay retryable, especially on the post-mutation
+    // recheck where the resolve may already have applied.
+    const notFound = response.errors.every((error) => error.type === 'NOT_FOUND');
+    throw new Error(
+      notFound ? 'resolve_thread_invalid_thread' : 'resolve_thread_query_failed',
+    );
+  }
+  if (!response.data?.node) {
     throw new Error('resolve_thread_invalid_thread');
   }
   const thread = response.data.node;

@@ -247,7 +247,7 @@ raw-v1 example123
 ```
 ````
 
-`resolve_thread` verifies the thread belongs to `repository` + `pullRequestNumber` before resolving; mismatch rejects with `resolve_thread_thread_mismatch`, unknown/non-thread node with `resolve_thread_invalid_thread`, no resolve permission with `resolve_thread_not_resolvable`. Already-resolved thread succeeds as no-op (`alreadyResolved: true`). Result: `{ reviewThreadId, pullRequestNumber, resolved: true, alreadyResolved }`. Works standalone and as a `batch` step (step omits `id`/`repository`, keeps `pullRequestNumber` + `reviewThreadId`) — e.g. reply + 👍 + resolve per thread in one batch.
+`resolve_thread` verifies the thread belongs to `repository` + `pullRequestNumber` before resolving; mismatch rejects with `resolve_thread_thread_mismatch`, unknown/non-thread node with `resolve_thread_invalid_thread`, no resolve permission with `resolve_thread_not_resolvable`; transient GraphQL query failures (rate limit, internal error) reject with retryable `resolve_thread_query_failed`, never terminal. Already-resolved thread succeeds as no-op (`alreadyResolved: true`). Result: `{ reviewThreadId, pullRequestNumber, resolved: true, alreadyResolved }`. Works standalone and as a `batch` step (step omits `id`/`repository`, keeps `pullRequestNumber` + `reviewThreadId`) — e.g. reply + 👍 + resolve per thread in one batch.
 
 ### Ordered batch
 

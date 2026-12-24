@@ -873,6 +873,7 @@ function resolveThreadClient(options: {
   repository?: string;
   mutation?: 'resolve' | 'error' | 'throw-resolved';
   invalidNode?: boolean;
+  queryErrors?: Array<{ type?: string; message?: string }>;
 }): { client: GitHubInstallationClient; calls: string[] } {
   const calls: string[] = [];
   let resolved = options.isResolved ?? false;
@@ -880,6 +881,9 @@ function resolveThreadClient(options: {
     async json<T>(_path: string, operation: string, init?: RequestInit): Promise<T> {
       calls.push(operation);
       if (operation === 'gptomek_get_resolve_thread') {
+        if (options.queryErrors) {
+          return { data: { node: null }, errors: options.queryErrors } as T;
+        }
         if (options.invalidNode) return { data: { node: null } } as T;
         return {
           data: {
@@ -999,6 +1003,29 @@ test('resolve_thread succeeds when the mutation applied despite an error respons
   const result = await resolveThread(client, { ...resolveThreadCommand });
   assert.equal(result.alreadyResolved, false);
   assert.equal(result.resolved, true);
+});
+
+test('resolve_thread keeps transient GraphQL query errors retryable', async () => {
+  const transient = resolveThreadClient({
+    queryErrors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }],
+  });
+  await assert.rejects(
+    resolveThread(transient.client, { ...resolveThreadCommand }),
+    /resolve_thread_query_failed/,
+  );
+  assert.deepEqual(transient.calls, ['gptomek_get_resolve_thread']);
+  assert.equal(
+    gptomekMailboxFailureIsTerminal('resolve_thread', 'resolve_thread_query_failed'),
+    false,
+  );
+
+  const notFound = resolveThreadClient({
+    queryErrors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node' }],
+  });
+  await assert.rejects(
+    resolveThread(notFound.client, { ...resolveThreadCommand }),
+    /resolve_thread_invalid_thread/,
+  );
 });
 
 test('resolve_thread validation failures are terminal, mutation failure is not', () => {

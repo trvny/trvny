@@ -7,6 +7,7 @@ import {
   gptomekMailboxFailureIsTerminal,
   gptomekReplayCommentSearchPath,
   handleGptomekMailboxCommand,
+  resolveThread,
   reviewFix,
 } from '../src/gptomek/gptomek.ts';
 import {
@@ -863,4 +864,174 @@ test('new convenience command validation failures are terminal mailbox results',
     ),
     false,
   );
+});
+
+function resolveThreadClient(options: {
+  isResolved?: boolean;
+  viewerCanResolve?: boolean;
+  pullRequestNumber?: number;
+  repository?: string;
+  mutation?: 'resolve' | 'error' | 'throw-resolved';
+  invalidNode?: boolean;
+}): { client: GitHubInstallationClient; calls: string[] } {
+  const calls: string[] = [];
+  let resolved = options.isResolved ?? false;
+  const client = {
+    async json<T>(_path: string, operation: string, init?: RequestInit): Promise<T> {
+      calls.push(operation);
+      if (operation === 'gptomek_get_resolve_thread') {
+        if (options.invalidNode) return { data: { node: null } } as T;
+        return {
+          data: {
+            node: {
+              __typename: 'PullRequestReviewThread',
+              id: 'PRRT_test',
+              isResolved: resolved,
+              viewerCanResolve: options.viewerCanResolve ?? true,
+              pullRequest: {
+                number: options.pullRequestNumber ?? 123,
+                repository: { nameWithOwner: options.repository ?? 'trvny/trvny' },
+              },
+            },
+          },
+        } as T;
+      }
+      if (operation === 'gptomek_resolve_review_thread') {
+        assert.equal(
+          (body(init).variables as Record<string, unknown>).threadId,
+          'PRRT_test',
+        );
+        if (options.mutation === 'error') {
+          return { errors: [{ message: 'Resource not accessible by integration' }] } as T;
+        }
+        resolved = true;
+        if (options.mutation === 'throw-resolved') {
+          throw new GitHubApiError(operation, 403);
+        }
+        return {
+          data: {
+            resolveReviewThread: {
+              thread: { id: 'PRRT_test', isResolved: true },
+            },
+          },
+        } as T;
+      }
+      throw new Error(`unexpected:${operation}`);
+    },
+  } as unknown as GitHubInstallationClient;
+  return { client, calls };
+}
+
+const resolveThreadCommand = {
+  id: 'resolve-thread-1',
+  op: 'resolve_thread',
+  repository: 'trvny/trvny',
+  pullRequestNumber: 123,
+  reviewThreadId: 'PRRT_test',
+} as const;
+
+test('resolve_thread verifies ownership, then resolves standalone', async () => {
+  const { client, calls } = resolveThreadClient({});
+  const result = await resolveThread(client, { ...resolveThreadCommand });
+  assert.deepEqual(result, {
+    reviewThreadId: 'PRRT_test',
+    pullRequestNumber: 123,
+    resolved: true,
+    alreadyResolved: false,
+  });
+  assert.deepEqual(calls, ['gptomek_get_resolve_thread', 'gptomek_resolve_review_thread']);
+});
+
+test('resolve_thread is idempotent for an already-resolved thread', async () => {
+  const { client, calls } = resolveThreadClient({ isResolved: true });
+  const result = await resolveThread(client, { ...resolveThreadCommand });
+  assert.deepEqual(result, {
+    reviewThreadId: 'PRRT_test',
+    pullRequestNumber: 123,
+    resolved: true,
+    alreadyResolved: true,
+  });
+  assert.deepEqual(calls, ['gptomek_get_resolve_thread']);
+});
+
+test('resolve_thread rejects foreign threads before any mutation', async () => {
+  for (const options of [
+    { pullRequestNumber: 124 },
+    { repository: 'travnie/twojstar' },
+  ]) {
+    const { client, calls } = resolveThreadClient(options);
+    await assert.rejects(
+      resolveThread(client, { ...resolveThreadCommand }),
+      /resolve_thread_thread_mismatch/,
+    );
+    assert.deepEqual(calls, ['gptomek_get_resolve_thread']);
+  }
+
+  const invalid = resolveThreadClient({ invalidNode: true });
+  await assert.rejects(
+    resolveThread(invalid.client, { ...resolveThreadCommand }),
+    /resolve_thread_invalid_thread/,
+  );
+});
+
+test('resolve_thread reports missing resolve permission and failed mutation', async () => {
+  const noPermission = resolveThreadClient({ viewerCanResolve: false });
+  await assert.rejects(
+    resolveThread(noPermission.client, { ...resolveThreadCommand }),
+    /resolve_thread_not_resolvable/,
+  );
+  assert.deepEqual(noPermission.calls, ['gptomek_get_resolve_thread']);
+
+  const failed = resolveThreadClient({ mutation: 'error' });
+  await assert.rejects(
+    resolveThread(failed.client, { ...resolveThreadCommand }),
+    /resolve_thread_failed/,
+  );
+  assert.deepEqual(failed.calls, [
+    'gptomek_get_resolve_thread',
+    'gptomek_resolve_review_thread',
+    'gptomek_get_resolve_thread',
+  ]);
+});
+
+test('resolve_thread succeeds when the mutation applied despite an error response', async () => {
+  const { client } = resolveThreadClient({ mutation: 'throw-resolved' });
+  const result = await resolveThread(client, { ...resolveThreadCommand });
+  assert.equal(result.alreadyResolved, false);
+  assert.equal(result.resolved, true);
+});
+
+test('resolve_thread validation failures are terminal, mutation failure is not', () => {
+  for (const error of [
+    'resolve_thread_invalid_thread',
+    'resolve_thread_thread_mismatch',
+    'resolve_thread_not_resolvable',
+  ]) {
+    assert.equal(gptomekMailboxFailureIsTerminal('resolve_thread', error), true);
+  }
+  assert.equal(
+    gptomekMailboxFailureIsTerminal('resolve_thread', 'resolve_thread_failed'),
+    false,
+  );
+});
+
+test('resolve_thread parses standalone and as a batch step', async () => {
+  for (const command of [
+    { ...resolveThreadCommand, reviewThreadId: '' },
+    {
+      id: 'resolve-batch-1',
+      op: 'batch',
+      repository: 'trvny/trvny',
+      steps: [{ op: 'resolve_thread', pullRequestNumber: 123, reviewThreadId: '' }],
+    },
+  ]) {
+    await assert.rejects(
+      handleGptomekMailboxCommand(
+        commandMarker(command),
+        '/repos/trvny/trvny/issues/203',
+        {} as never,
+      ),
+      /invalid_review_thread_id/,
+    );
+  }
 });

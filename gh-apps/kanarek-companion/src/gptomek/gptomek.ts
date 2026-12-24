@@ -214,6 +214,14 @@ interface ReplyReviewCommand {
   body: string;
 }
 
+export interface ResolveThreadCommand {
+  id: string;
+  op: 'resolve_thread';
+  repository: string;
+  pullRequestNumber: number;
+  reviewThreadId: string;
+}
+
 interface ReactionCommand {
   id: string;
   op: 'react_issue_comment' | 'react_review_comment';
@@ -245,6 +253,7 @@ type NonBatchGptomekCommand =
   | DeleteBranchCommand
   | CommentCommand
   | ReplyReviewCommand
+  | ResolveThreadCommand
   | ReactionCommand
   | OperatorActionCommand;
 
@@ -642,6 +651,16 @@ function parseCommand(value: unknown, nested = false): GptomekCommand {
       pullRequestNumber: positiveInteger(input.pullRequestNumber, 'pull_request_number'),
       commentId: positiveInteger(input.commentId, 'comment_id'),
       body: requiredString(input.body, 'body'),
+    };
+  }
+
+  if (op === 'resolve_thread') {
+    return {
+      id,
+      op,
+      repository: repository(input.repository),
+      pullRequestNumber: positiveInteger(input.pullRequestNumber, 'pull_request_number'),
+      reviewThreadId: requiredString(input.reviewThreadId, 'review_thread_id', 200),
     };
   }
 
@@ -1968,6 +1987,36 @@ async function reviewFixThread(
   throw new Error('review_fix_thread_pagination_limit');
 }
 
+async function resolveReviewThreadMutation(
+  client: GitHubInstallationClient,
+  reviewThreadId: string,
+): Promise<boolean> {
+  const response = await client.json<{
+    data?: { resolveReviewThread?: { thread?: { id?: string; isResolved?: boolean } | null } | null };
+    errors?: unknown[];
+  }>(
+    '/graphql',
+    'gptomek_resolve_review_thread',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        query: `mutation($threadId: ID!) {
+          resolveReviewThread(input: { threadId: $threadId }) {
+            thread { id isResolved }
+          }
+        }`,
+        variables: { threadId: reviewThreadId },
+      }),
+    },
+  );
+  const resolved = response.data?.resolveReviewThread?.thread;
+  return (
+    !response.errors?.length &&
+    resolved?.id === reviewThreadId &&
+    resolved.isResolved === true
+  );
+}
+
 async function resolveReviewFixThread(
   client: GitHubInstallationClient,
   command: ReviewFixCommand,
@@ -1985,32 +2034,7 @@ async function resolveReviewFixThread(
   }
 
   try {
-    const response = await client.json<{
-      data?: { resolveReviewThread?: { thread?: { id?: string; isResolved?: boolean } | null } | null };
-      errors?: unknown[];
-    }>(
-      '/graphql',
-      'gptomek_resolve_review_thread',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          query: `mutation($threadId: ID!) {
-            resolveReviewThread(input: { threadId: $threadId }) {
-              thread { id isResolved }
-            }
-          }`,
-          variables: { threadId: command.reviewThreadId },
-        }),
-      },
-    );
-    const resolved = response.data?.resolveReviewThread?.thread;
-    if (
-      !response.errors?.length &&
-      resolved?.id === command.reviewThreadId &&
-      resolved.isResolved === true
-    ) {
-      return true;
-    }
+    if (await resolveReviewThreadMutation(client, command.reviewThreadId)) return true;
   } catch {
     // Thread resolution is optional after patch/reply/reaction have succeeded.
   }
@@ -2020,6 +2044,98 @@ async function resolveReviewFixThread(
   } catch {
     return false;
   }
+}
+
+interface ResolveThreadTarget {
+  isResolved: boolean;
+  viewerCanResolve: boolean;
+}
+
+async function resolveThreadTarget(
+  client: GitHubInstallationClient,
+  command: ResolveThreadCommand,
+): Promise<ResolveThreadTarget> {
+  const response = await client.json<{
+    data?: {
+      node?: {
+        __typename?: string;
+        id?: string;
+        isResolved?: boolean;
+        viewerCanResolve?: boolean;
+        pullRequest?: {
+          number?: number;
+          repository?: { nameWithOwner?: string };
+        } | null;
+      } | null;
+    };
+    errors?: unknown[];
+  }>(
+    '/graphql',
+    'gptomek_get_resolve_thread',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        query: `query($threadId: ID!) {
+          node(id: $threadId) {
+            ... on PullRequestReviewThread {
+              __typename
+              id
+              isResolved
+              viewerCanResolve
+              pullRequest {
+                number
+                repository { nameWithOwner }
+              }
+            }
+          }
+        }`,
+        variables: { threadId: command.reviewThreadId },
+      }),
+    },
+  );
+  if (response.errors?.length || !response.data?.node) {
+    throw new Error('resolve_thread_invalid_thread');
+  }
+  const thread = response.data.node;
+  if (
+    thread.__typename !== 'PullRequestReviewThread' ||
+    thread.id !== command.reviewThreadId ||
+    thread.pullRequest?.number !== command.pullRequestNumber ||
+    !sameRepository(thread.pullRequest?.repository?.nameWithOwner, command.repository) ||
+    typeof thread.isResolved !== 'boolean' ||
+    typeof thread.viewerCanResolve !== 'boolean'
+  ) {
+    throw new Error('resolve_thread_thread_mismatch');
+  }
+  return { isResolved: thread.isResolved, viewerCanResolve: thread.viewerCanResolve };
+}
+
+export async function resolveThread(
+  client: GitHubInstallationClient,
+  command: ResolveThreadCommand,
+): Promise<JsonObject> {
+  const initial = await resolveThreadTarget(client, command);
+  const result = {
+    reviewThreadId: command.reviewThreadId,
+    pullRequestNumber: command.pullRequestNumber,
+    resolved: true,
+  };
+  // Idempotent: an already-resolved thread is a success, not an error.
+  if (initial.isResolved) return { ...result, alreadyResolved: true };
+  if (!initial.viewerCanResolve) throw new Error('resolve_thread_not_resolvable');
+
+  let resolved = false;
+  try {
+    resolved = await resolveReviewThreadMutation(client, command.reviewThreadId);
+  } catch {
+    // Recheck below: mutation may have applied despite a lost/error response,
+    // and App-token permission failures must surface as a clear error code.
+  }
+  if (!resolved) {
+    resolved = (await resolveThreadTarget(client, command)).isResolved;
+  }
+  if (!resolved) throw new Error('resolve_thread_failed');
+  return { ...result, alreadyResolved: false };
 }
 
 function reviewFixPatchCommand(command: ReviewFixCommand): ApplyPatchCommand {
@@ -2238,6 +2354,8 @@ async function executeCommand(
     );
   }
 
+  if (command.op === 'resolve_thread') return resolveThread(client, command);
+
   if (command.op === 'react_issue_comment' || command.op === 'react_review_comment') {
     const collection = command.op === 'react_review_comment' ? 'pulls/comments' : 'issues/comments';
     return compactResult(
@@ -2397,7 +2515,8 @@ function executionFailureSafeToRetry(error: unknown): boolean {
     error.message.startsWith('commit_tree_') ||
     error.message.startsWith('move_files_') ||
     error.message.startsWith('branch_from_patch_') ||
-    error.message.startsWith('review_fix_')
+    error.message.startsWith('review_fix_') ||
+    error.message.startsWith('resolve_thread_')
   );
 }
 
@@ -2524,6 +2643,14 @@ export function gptomekMailboxFailureIsTerminal(
       errorValue === 'review_fix_invalid_patch_result' ||
       errorValue === 'review_fix_head_changed' ||
       deterministicPatchFailure(errorValue)
+    );
+  }
+
+  if (operation === 'resolve_thread') {
+    return (
+      errorValue === 'resolve_thread_invalid_thread' ||
+      errorValue === 'resolve_thread_thread_mismatch' ||
+      errorValue === 'resolve_thread_not_resolvable'
     );
   }
 

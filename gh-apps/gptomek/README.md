@@ -3,7 +3,7 @@
 
 # GPTomek
 
-GitHub App for bot-authored commits, patches, comments, review replies, reactions in `trvny/*` and `travnie/*`. Open PRs as `trvny`. Not a shell.
+GitHub App for bot-authored commits, patches, comments, review replies, reactions, review-thread resolution in `trvny/*` and `travnie/*`. Open PRs as `trvny`. Not a shell.
 
 ## Quick operator guide
 
@@ -44,7 +44,7 @@ GitHub App for bot-authored commits, patches, comments, review replies, reaction
 ## Guards
 
 - Fresh unique `id` (1–100 ASCII letters/digits, `.`, `_`, `-`; no `/`; batch max 90). Use e.g. `feat-docbench-20261114-1`, not branch name. Identical retry only within 7 days. `command_outcome_uncertain`: never blindly replay; inspect live state. See [replay rules](docs/REFERENCE.md#command-model).
-- Existing branch: fresh `expectedHeadSha` before **each** write. New branch from patch: immutable `baseSha`. Batch: `steps`, 1–10, no inner `id` or `repository`, no rollback. Count replies and reactions separately; split >10 into fresh batches. Omit completed steps before changing retry.
+- Existing branch: fresh `expectedHeadSha` before **each** write. New branch from patch: immutable `baseSha`. Batch: `steps`, 1–10, no inner `id` or `repository`, no rollback. Count replies, reactions and thread resolves separately; split >10 into fresh batches. Omit completed steps before changing retry.
 - [Adopt branch](docs/REFERENCE.md#adopt-a-prepared-branch): after `git`/`gh` or non-GPTomek commits, consolidate pushed final tree into one GPTomek commit. Use PR merge base + live `expectedHeadSha`; pause other writers. Skip only if already one correct GPTomek commit. Recheck CI and reviews.
 - `operator_action` cannot bypass guards or create PRs. Do not touch #176 or `gptomek/control` (recovery only).
 

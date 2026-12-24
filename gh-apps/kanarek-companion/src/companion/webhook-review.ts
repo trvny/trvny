@@ -1034,7 +1034,7 @@ export async function prepareWebhookReview(
     fetchPriorFindings(client, target.repository, target.number, appSlug),
   ]);
 
-  const resolutionCandidates = allowResolution && !paidPhase
+  const resolutionCandidates = allowResolution && !paidPhase && prior.length > 0
     ? await fetchResolutionCandidates(client, target, appSlug, files, context) : [];
   const reviewInput = reviewPrompt(
     target.number,
@@ -1266,12 +1266,6 @@ export async function runWebhookReview(
       generated.parsed.resolutions,
       prepared.resolution.candidates.filter((item) => !resolutionVetoes.has(item.token)),
       verifiableFiles, prepared.resolution.context, sweep.findings)) : [];
-  const resolve = async () => {
-    if (!resolutionEvidence.length) return;
-    const resolved = await resolveVerifiedThreads(client, target, appSlug, resolutionEvidence);
-    if (resolved) console.info(JSON.stringify({ kanarekWebhookReview: 'threads_resolved',
-      repository: target.repository, pullRequestNumber: target.number, headSha: target.headSha, resolved }));
-  };
 
   const submit = async (): Promise<WebhookReviewResult> => {
     const current = await currentPullRequest(client, target);
@@ -1299,7 +1293,7 @@ export async function runWebhookReview(
     );
     if (plan.kind === 'settled') {
       if (plan.result.reviewed) {
-        await resolve();
+        if (resolutionEvidence.length) await resolveVerifiedThreads(client, target, appSlug, resolutionEvidence);
         console.info(JSON.stringify({
           kanarekWebhookReview: 'clean_silent',
           repository: target.repository,
@@ -1328,7 +1322,7 @@ export async function runWebhookReview(
       if (!accepted) throw error;
     }
 
-    await resolve();
+    if (resolutionEvidence.length) await resolveVerifiedThreads(client, target, appSlug, resolutionEvidence);
     console.log( // skipcq: JS-0002 Cloudflare Worker runtime observability.
       JSON.stringify({
         kanarekWebhookReview: 'submitted',

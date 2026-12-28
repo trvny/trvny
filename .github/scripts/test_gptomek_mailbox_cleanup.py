@@ -1,3 +1,4 @@
+import base64
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -65,6 +66,14 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(api.deleted, [1, 2])
         self.assertTrue(all("outcome unknown; do not replay" in line for line in logs))
         self.assertTrue(all(RAW not in line for line in logs))
+
+    def test_standalone_legacy_marker_expires_only_after_14_days(self):
+        payload = base64.urlsafe_b64encode(LEGACY.splitlines()[1].encode()).decode()
+        marker = f"<!-- gptomek-command:{payload} -->"
+        api = Fake(comment(1, 14, marker), comment(2, 13, marker),
+                   comment(3, 30, "notes: " + marker), comment(4, 30, marker, issue_url=ISSUE + "0"))
+        run(api)
+        self.assertEqual(api.deleted, [1])
 
     def test_confirmed_failure_receipt_without_reaction(self):
         target = comment(1, 8)

@@ -1,5 +1,7 @@
 """Expire inactive #203 transport comments; never send a command to the bridge."""
 
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -12,6 +14,7 @@ ISSUE = f"https://api.github.com/repos/{REPO}/issues/203"
 PATH = f"repos/{REPO}/issues/comments"
 PROTECTED_ID = 5296728014  # Original legacy mailbox smoke test.
 FENCE = re.compile(r"\s*```gptomek[ \t]*\r?\n([\s\S]*?)\r?\n```\s*")
+COMMENT_MARKER = re.compile(r"\s*<!--\s*gptomek-command:([A-Za-z0-9+/_-]+={0,2})\s*-->\s*")
 RAW_HEADER = re.compile(r"raw-v1 ([A-Za-z0-9_-]{1,64})\r?\n")
 RECEIPT = re.compile(r"<!-- gptomek-error:([1-9][0-9]*):([a-f0-9]{64}) -->$")
 BOT_LOGINS = {"gptomek[bot]", "github-actions[bot]"}
@@ -42,22 +45,30 @@ def aged(comment, login, now, days):
 
 
 def command_envelope(body):
-    """Recognize command-shaped fences, without executing or decoding raw blocks."""
+    """Recognize command envelopes without executing or decoding raw blocks."""
     match = FENCE.fullmatch(body)
-    if not match:
-        return False
-    content = match.group(1).lstrip()
-    raw = RAW_HEADER.match(content)
+    legacy = COMMENT_MARKER.fullmatch(body)
     try:
-        if raw:
-            header, end = json.JSONDecoder().raw_decode(content[raw.end():].lstrip())
-            tail = content[raw.end():].lstrip()[end:].strip()
-            marker = f"--{raw.group(1)}--"
-            if tail and (tail.splitlines()[0] != marker or tail.splitlines()[-1] != marker):
-                return False
+        if legacy:
+            # Issue-body markers in standalone comments are inert; never read the issue body.
+            encoded = legacy.group(1)
+            header = json.loads(base64.b64decode(
+                encoded + "=" * (-len(encoded) % 4), altchars=b"-_", validate=True
+            ))
+        elif match:
+            content = match.group(1).lstrip()
+            raw = RAW_HEADER.match(content)
+            if raw:
+                header, end = json.JSONDecoder().raw_decode(content[raw.end():].lstrip())
+                tail = content[raw.end():].lstrip()[end:].strip()
+                marker = f"--{raw.group(1)}--"
+                if tail and (tail.splitlines()[0] != marker or tail.splitlines()[-1] != marker):
+                    return False
+            else:
+                header = json.loads(content)
         else:
-            header = json.loads(content)
-    except (ValueError, RecursionError):
+            return False
+    except (ValueError, RecursionError, binascii.Error):
         return False
     return (
         isinstance(header, dict)
@@ -93,19 +104,22 @@ def sweep(api, now, report):
     receipts = {marker for item in snapshot if (marker := receipt_marker(item, now))}
     present = {item["id"] for item in snapshot}
     for comment in snapshot:
-        if not aged(comment, "trvny", now, 7) or not FENCE.fullmatch(comment["body"]):
+        if not aged(comment, "trvny", now, 7):
+            continue
+        fenced = FENCE.fullmatch(comment["body"]) is not None
+        expired = aged(comment, "trvny", now, 14) and command_envelope(comment["body"])
+        if not fenced and not expired:
             continue
         cid = comment["id"]
         body_hash = digest(comment["body"])
-        receipt = (cid, body_hash) in receipts
+        receipt = fenced and (cid, body_hash) in receipts
         reaction = False
-        if not receipt and negative_count(comment):
+        if fenced and not receipt and negative_count(comment):
             reaction = any(
                 (entry.get("user") or {}).get("login") in BOT_LOGINS and entry.get("content") == "-1"
                 for entry in api.reactions(cid)
             )
         confirmed = receipt or reaction
-        expired = aged(comment, "trvny", now, 14) and command_envelope(comment["body"])
         if not confirmed and not expired:
             continue
 

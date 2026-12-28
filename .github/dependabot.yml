@@ -72,7 +72,7 @@ updates:
     directories:
       - "/gh-apps/claudiusz"
       # Version pin for quarto.yml, not a built image.
-      - "/.github/tools/quarto"
+      - "/pages/token-worldcup"
     schedule:
       interval: "weekly"
       time: "21:37"

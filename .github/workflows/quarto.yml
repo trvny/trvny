@@ -4,13 +4,11 @@ on: # yamllint disable-line rule:truthy
   pull_request:
     paths:
       - "pages/token-worldcup/**"
-      - ".github/tools/quarto/**"
       - ".github/workflows/quarto.yml"
   push:
     branches: [main]
     paths:
       - "pages/token-worldcup/**"
-      - ".github/tools/quarto/**"
       - ".github/workflows/quarto.yml"
   schedule:
     - cron: "17 4 * * 1"
@@ -67,7 +65,7 @@ jobs:
       - name: Read Quarto version pin
         id: quarto
         run: |
-          version="$(sed -n 's/^FROM ghcr\.io\/quarto-dev\/quarto:\([0-9.]*\).*/\1/p' .github/tools/quarto/Dockerfile)"
+          version="$(sed -n 's/^FROM ghcr\.io\/quarto-dev\/quarto:\([0-9.]*\).*/\1/p' pages/token-worldcup/Dockerfile)"
           echo "version=${version:?missing Quarto pin}" >> "$GITHUB_OUTPUT"
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2
         with:
@@ -114,7 +112,7 @@ jobs:
       - name: Read Quarto version pin
         id: quarto
         run: |
-          version="$(sed -n 's/^FROM ghcr\.io\/quarto-dev\/quarto:\([0-9.]*\).*/\1/p' .github/tools/quarto/Dockerfile)"
+          version="$(sed -n 's/^FROM ghcr\.io\/quarto-dev\/quarto:\([0-9.]*\).*/\1/p' pages/token-worldcup/Dockerfile)"
           echo "version=${version:?missing Quarto pin}" >> "$GITHUB_OUTPUT"
       - name: Setup Quarto
         uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2

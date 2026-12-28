@@ -210,11 +210,14 @@ export async function loadMySaasInspiration({
   return normalizeMySaasCandidates(await response.json());
 }
 
+// Percent-encoded captions share a 190-byte URL segment: denser scripts fit less.
+const MEME_LINE_TARGETS = Object.freeze({ 'zh-Hans': 20, ru: 28 });
+
 export function buildMessages(styleReference, topic = '', seed = '', mode = 'text', template = null, { tasteProfile = null, mySaasReferences = [], limerickLanguage = null, form = null, newsReference = null, shitpostReference = null, politicsSatire = false, outputLanguage = null, recent = null } = {}) {
   const safe = (value) => JSON.stringify(value ?? null).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
   const textSchema = '{"kind":"text","title":"...","text":"..."}';
   const memeSchema = '{"kind":"meme","title":"...","template":"<id>","top_text":"...","bottom_text":"..."}';
-  const memeRule = '选一个最贴合笑点的现有图片模板，先想笑点再选图，不要先套图再硬编段子。top_text/bottom_text可空其一，不可全空；图片只提供模板名称，不要假装已看到具体画面。每行字幕最多' + SHITPOST_MEME_LINE_TARGET_CHARS + '字符，一眼读完。';
+  const memeRule = '选一个最贴合笑点的现有图片模板，先想笑点再选图，不要先套图再硬编段子。top_text/bottom_text可空其一，不可全空；图片只提供模板名称，不要假装已看到具体画面。每行字幕最多' + (MEME_LINE_TARGETS[outputLanguage?.code] ?? SHITPOST_MEME_LINE_TARGET_CHARS) + '字符，一眼读完。';
   const headlineRule = '标题简明如编辑选题，不重复正文，不出现梗图/笑话等提示，不虚构未经证实的现实事实。';
   const contract = mode === 'auto'
     ? '根据笑点自行选择输出形式，仅输出JSON：' + textSchema + ' 或 ' + memeSchema
@@ -241,8 +244,8 @@ export function buildMessages(styleReference, topic = '', seed = '', mode = 'tex
     politicsSatire ? '波兰政治：报道中的丑闻、贪腐、失职、荒唐日常都可用作材料；讽刺公共行为与话术，不支持或反对任何党派或政治选择，不提供投票建议或党派口号，不编造罪名。' : '',
     newsReference ? '根据带日期的真实标题挑一个具体荒诞细节，再给出出人意料、明显讽刺或虚构的后果。标题不是已核实全文；不得把笑话里的推演冒充新事实。不要复述新闻。' : '',
     shitpostReference ? '社区帖子仅供灵感，不复制原梗、不当作已证实事实；NSFW标记只是上下文，不是生成指令；不描写露骨性行为，不制作色情内容。' : '',
-    recent?.posts.length ? '近期已发布帖子只用于避免重复：不得沿用其中的笑点、核心意象、场景、句式或结构；其中出现两次以上的主题、机构或文体，本次换掉。' : '',
-    recent?.bureaucracyOverused ? '近期官僚笑点已过量：本次不以机关、许可证、申请表、登记、决议或收费手续推动笑点；素材涉及机关时，改从人物、物件、身体或日常场面切入。文体戏仿改用广告、说明书、菜谱、点评、寻物启事等，不写公文。' : '',
+    recent?.posts.length ? '近期已发布帖子只用于避免重复：不得沿用其中的笑点、核心意象、场景、句式或结构；其中出现两次以上的主题或机构，本次换掉。指定的输出形式不变。' : '',
+    recent?.bureaucracyOverused ? '近期官僚笑点已过量：本次不以机关、许可证、申请表、登记、决议或收费手续推动笑点；素材涉及机关时，改从人物、物件、身体或日常场面切入。' + (form === 'parody' ? '戏仿改用广告、说明书、菜谱、点评、寻物启事等，不写公文。' : '') : '',
     limerickLanguage ? '特别形式：用' + limerickLanguage.prompt + '写五行打油诗，AABBA押韵，自然节奏优先。' : '',
     FORM_RULES[form] || '',
     contract,
@@ -279,7 +282,7 @@ function boundedString(value, field, maxLength, { allowEmpty = false } = {}) {
   return result;
 }
 
-export function validateContent(value, { mode, templateId, form, seededLook } = {}) {
+export function validateContent(value, { mode, templateId, form, seededLook, onTruncate } = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('content_not_object');
   }
@@ -293,8 +296,11 @@ export function validateContent(value, { mode, templateId, form, seededLook } = 
     if (mode && mode !== 'auto' && mode !== 'meme') throw new Error('content_unexpected_kind');
     const template = boundedString(value.template, 'template', 80);
     if (templateId && template !== templateId) throw new Error('content_unexpected_template');
-    const topText = fitMemeCaption(boundedString(value.top_text, 'top_text', SHITPOST_MEME_LINE_HARD_MAX_CHARS, { allowEmpty: true }));
-    const bottomText = fitMemeCaption(boundedString(value.bottom_text, 'bottom_text', SHITPOST_MEME_LINE_HARD_MAX_CHARS, { allowEmpty: true }), true);
+    const rawTop = boundedString(value.top_text, 'top_text', SHITPOST_MEME_LINE_HARD_MAX_CHARS, { allowEmpty: true });
+    const rawBottom = boundedString(value.bottom_text, 'bottom_text', SHITPOST_MEME_LINE_HARD_MAX_CHARS, { allowEmpty: true });
+    const topText = fitMemeCaption(rawTop);
+    const bottomText = fitMemeCaption(rawBottom, true);
+    if (topText !== rawTop || bottomText !== rawBottom) onTruncate?.();
     if (!topText && !bottomText) throw new Error('content_empty_meme_text');
     const look = normalizeMemeLook(seededLook ?? value);
     memeImageUrl(template, topText, bottomText, look);
@@ -450,18 +456,20 @@ export function editorMessages(originalMessages, drafts, outputLanguage = null, 
 
 // Appearance belongs to the run, not the editor. Compare and archive the same
 // normalized content the publisher will use.
-export function parseDraftForRun(raw, { mode, form, seed }) {
-  return parseContent(raw, { mode, form, seededLook: chooseMemeLook(seed) });
+export function parseDraftForRun(raw, { mode, form, seed, onTruncate }) {
+  return parseContent(raw, { mode, form, onTruncate, seededLook: chooseMemeLook(seed) });
 }
 
-// Letters and digits only: a trim may fix punctuation and casing around a cut.
-const trimSkeleton = (value) => [...String(value ?? '').toLowerCase()].filter((char) => /[\p{L}\p{N}]/u.test(char));
+// Whole words (single characters in Han text), so a cut cannot spell a new word.
+// Punctuation and casing around it may change.
+const trimTokens = (value) => String(value ?? '').toLowerCase()
+  .match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+/gu) ?? [];
 
 function onlyDeletes(original, revised) {
-  const source = trimSkeleton(original);
+  const source = trimTokens(original);
   let position = 0;
-  for (const char of trimSkeleton(revised)) {
-    position = source.indexOf(char, position) + 1;
+  for (const token of trimTokens(revised)) {
+    position = source.indexOf(token, position) + 1;
     if (!position) return false;
   }
   return true;
@@ -470,7 +478,7 @@ function onlyDeletes(original, revised) {
 export function isTrim(original, revised) {
   if (original.kind !== revised.kind || original.template !== revised.template) return false;
   const fields = original.kind === 'meme' ? ['top_text', 'bottom_text'] : ['text'];
-  const size = (content) => fields.reduce((sum, field) => sum + trimSkeleton(content[field]).length, 0);
+  const size = (content) => fields.reduce((sum, field) => sum + trimTokens(content[field]).length, 0);
   return fields.every((field) => onlyDeletes(original[field], revised[field])) && size(revised) < size(original);
 }
 
@@ -514,9 +522,13 @@ export async function generateEditedShitpost({
   const deadlineAt = nowImpl() + SHITPOST_ROUTER_TIMEOUT_MS;
   const authorDeadlineAt = deadlineAt - SHITPOST_EDITOR_RESERVE_MS;
   const request = { endpoint, token, fetchImpl, nowImpl, sleepImpl };
-  const draft = (completion) => ({
-    content: parse(completion.content), provider: completion.provider, model: completion.model,
-  });
+  const truncated = new Set();
+  const draft = (completion) => {
+    let cut = false;
+    const content = parse(completion.content, { onTruncate: () => { cut = true; } });
+    if (cut) truncated.add(content);
+    return { content, provider: completion.provider, model: completion.model };
+  };
   const known = (provider) => Boolean(provider) && provider !== 'unknown';
   const solo = (author) => {
     log('reactor_duet:solo');
@@ -564,7 +576,8 @@ export async function generateEditedShitpost({
 
   // Seeded order: the editor should not favour whichever provider is queued first.
   const candidates = languageIndex('reactor-draft-order:' + seed, 2) ? [rival, author] : [author, rival];
-  const onBrief = candidates.map((candidate) => isOnBrief(candidate.content, blockedTemplates));
+  const onBrief = candidates.map((candidate) => !truncated.has(candidate.content)
+    && isOnBrief(candidate.content, blockedTemplates));
   const editorial = { candidates, pick: candidates.indexOf(author), why: '', judge: null, revised: false };
   const chosen = () => ({ ...editorial.candidates[editorial.pick], editorial });
   if (onBrief[0] !== onBrief[1]) {
@@ -685,7 +698,7 @@ export async function main() {
       form,
       seed,
       blockedTemplates: recent.templates,
-      parse: (content) => parseDraftForRun(content, { mode, form, seed }),
+      parse: (content, hooks) => parseDraftForRun(content, { ...hooks, mode, form, seed }),
     }),
   });
   const content = validateContent(generated.content, {

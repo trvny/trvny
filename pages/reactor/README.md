@@ -85,7 +85,7 @@ Scheduled runs use `auto`.
 Scheduled `auto` runs follow a 20-run form cycle: seven prose, four memes, two pocket verses (3–6 lines), two limericks (five lines, AABBA requested), three dialogues (2–6 speaker-labelled lines), and two parodies (3+ lines). One verse slot every five runs.
 
 - Recent memory (`recent.mjs`): last 15 titles and summaries from the public `feed.json` (same posts as IBC `reactor_list`, no token) go to authors and editor as untrusted do-not-repeat context. Four or more office/permit/document jokes among them ban that engine for the run. Unavailable feed: generation continues without memory.
-- Memes: templates of the last five memes are not offered; captions target 60 characters per line. If one draft breaks either rule, the other wins without an editor call; if both do, the editor still picks.
+- Memes: templates of the last five memes are not offered; captions target 60 characters per line (28 Russian, 20 Chinese: percent-encoded URL limit). If one draft breaks either rule or had its caption cut, the other wins without an editor call; if both do, the editor still picks.
 - Author drafts and editor trims must meet the selected kind and structural constraints. Rhyme, comic quality and genre semantics are editorial instructions, not linguistic proofs.
 - Manual `text`, `meme`, `prose`, `verse`, `limerick`, `dialogue` and `parody` override the cycle.
 - Emergency Bacon fallback is plain text; failed runs and manual dispatches can shift the published mix. Text forms preserve the schema-v2 `kind: text` and line breaks. No stored records rewritten.

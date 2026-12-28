@@ -928,6 +928,10 @@ test('recent posts become bounded memory and block worn meme templates', () => {
   assert.doesNotMatch(messages[1].content, /rollsafe=/);
   assert.match(messages[1].content, /ackbar=/);
   assert.match(messages[0].content, /最多60字符/);
+  const zh = buildMessages('# style', '', 'seed', 'meme', null, { outputLanguage: OUTPUT_LANGUAGES.find(({ code }) => code === 'zh-Hans') });
+  assert.match(zh[0].content, /最多20字符/);
+  assert.equal(fitMemeCaption('猫'.repeat(20)), '猫'.repeat(20));
+  assert.equal(fitMemeCaption('ж'.repeat(28)), 'ж'.repeat(28));
 });
 
 test('repeated office jokes trigger a ban and recent text stays untrusted', () => {

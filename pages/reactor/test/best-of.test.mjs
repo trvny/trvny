@@ -67,6 +67,7 @@ test('the editor may delete words but never rewrite', async () => {
   assert.equal(rewritten.content.text, 'The cat, frankly, filed a very long complaint.');
   assert.equal(rewritten.editorial.revised, false);
   assert.equal(isTrim({ kind: 'text', text: '猫提交了一份很长的投诉。' }, { kind: 'text', text: '猫提交了投诉。' }), true);
+  assert.equal(isTrim({ kind: 'text', text: 'The cat sat on the mat.' }, { kind: 'text', text: 'The cat ate.' }), false);
   assert.equal(isTrim({ kind: 'text', text: 'same' }, { kind: 'text', text: 'same!' }), false);
 });
 
@@ -165,6 +166,10 @@ test('a readable meme on a fresh template beats an off-brief one without an edit
     assert.equal(result.provider, 'openrouter');
     assert.equal(fake.calls.length, 2);
   }
+  // A cut punchline is off brief even when the fitted caption is short.
+  const hooked = (raw, hooks) => parseDraftForRun(raw, { ...hooks, mode: 'meme', form: 'meme', seed: 'test' });
+  const cut = await run(routerFake([{ ...author, content: meme({ top_text: '猫'.repeat(40) }) }, good]), { parse: hooked });
+  assert.equal(cut.content.top_text, 'good');
   // Both off brief: still a post, not the Bacon fallback.
   const worn = meme({ template: 'rollsafe' });
   const result = await run(routerFake([{ ...author, content: worn }, { ...rival, content: worn }, editor(pick(1))]),

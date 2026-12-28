@@ -228,8 +228,8 @@ test('preserves learned quip language across ambiguous context changes', () => {
   assert.equal(pool[0]?.l, 'en');
 });
 
-// Mirrors the inline decision in refreshCompanion: pool unless AI is selected.
-async function shouldUsePool(
+// On a bank miss: AI rolls against an empty context, for live statuses only.
+async function skipsAi(
   number: number,
   quipKey: string,
   stateKey: string,
@@ -245,28 +245,28 @@ async function shouldUsePool(
   );
 }
 
-test('uses the bank outside the configured AI rollout', async () => {
+test('a bank miss skips AI outside the configured rollout', async () => {
   const quipKey = 'aaaaaaaaaaaaaaaa';
   const noAi = {} as CompanionEnv;
-  assert.equal(await shouldUsePool(12, quipKey, 'ready', noAi), true);
-  assert.equal(await shouldUsePool(12, quipKey, 'blocked', noAi), true);
-  assert.equal(await shouldUsePool(12, quipKey, 'waiting', noAi), false);
+  assert.equal(await skipsAi(12, quipKey, 'ready', noAi), true);
+  assert.equal(await skipsAi(12, quipKey, 'blocked', noAi), true);
+  assert.equal(await skipsAi(12, quipKey, 'waiting', noAi), false);
   assert.equal(
-    await shouldUsePool(12, quipKey, 'ready', {
+    await skipsAi(12, quipKey, 'ready', {
       OPENAI_API_KEY: 'configured',
       KANAREK_AI_ENABLED: 'false',
     } as CompanionEnv),
     true,
   );
   assert.equal(
-    await shouldUsePool(12, quipKey, 'ready', {
+    await skipsAi(12, quipKey, 'ready', {
       OPENAI_API_KEY: 'configured',
       KANAREK_AI_PERCENT: '0',
     } as CompanionEnv),
     true,
   );
   assert.equal(
-    await shouldUsePool(12, quipKey, 'ready', {
+    await skipsAi(12, quipKey, 'ready', {
       OPENAI_API_KEY: 'configured',
       KANAREK_AI_PERCENT: '100',
     } as CompanionEnv),
@@ -274,7 +274,7 @@ test('uses the bank outside the configured AI rollout', async () => {
   );
   const rolloutDecisions = await Promise.all(
     Array.from({ length: 32 }, (_, index) =>
-      shouldUsePool(index + 1, quipKey, 'ready', {
+      skipsAi(index + 1, quipKey, 'ready', {
         OPENAI_API_KEY: 'configured',
         KANAREK_AI_PERCENT: '25',
       } as CompanionEnv),

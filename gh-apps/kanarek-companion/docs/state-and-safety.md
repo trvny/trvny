@@ -63,6 +63,8 @@ Generated quip archived before GitHub mutation. If receipt persistence fails: ac
 
 Never reset bank: no bumping/clearing namespace, no new fields in `scopedBankKey` (golden-tested). Each reset refills bank with paid AI calls. Schema changes must preserve or explicitly migrate learned data. Reads filter entries failing current validators (length, language, scope) and keep them; only values with no entry shape at all deleted, individually. Learned data never orphaned wholesale.
 
+Selection order: bank, then AI, then preset; AI only when no stored quip fits. Borrowing from other PR sizes is read-only, never a key change or migration.
+
 AI selection capped by `KANAREK_AI_PERCENT`, decays as retainable context fills. If bank occupancy is unmeasurable: generation fails closed, companion falls back to retained/preset text. Archive occupancy never changes AI percentage.
 
 ## Provider boundaries

@@ -289,6 +289,14 @@ export function genericQuip(value: unknown, area = ''): boolean {
   return true;
 }
 
+// Size words, any quip language: true only for PRs of the size they were learned on.
+const SIZE_WORD =
+  /(?<!\p{L})(?:tiny|small|smol|little|mini|micro|minor|compact|medium|mid-?sized|large|big|huge|massive|hefty|giant|sprawling|mał|maleń|malut|drobn|średni|duż|wielk|ogromn|маленьк|мал(?:ый|ая|ое|ые|ого|ой)|небольш|крошечн|средн|больш|огромн|parv|exigu|minim|magn)|[小大巨]/iu;
+
+export function mentionsSize(value: unknown): boolean {
+  return SIZE_WORD.test(sanitize(value));
+}
+
 function promptArea(facts: string): string {
   try {
     const area = (JSON.parse(facts) as { area?: unknown }).area;

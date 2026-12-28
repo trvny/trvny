@@ -10,6 +10,7 @@ import {
   canUsePool,
   claimAiWindow,
   loadBank,
+  loadSiblingBank,
   maintainBank,
   poolEntries,
   pooledQuip,
@@ -19,6 +20,7 @@ import {
   QUIP_PROMPT_SCOPE,
   scopedBankKey,
   shouldAskAiForBank,
+  siblingBankKeys,
   SOURCE_RE,
   storeBank,
 } from './companion-bank.ts';
@@ -66,7 +68,6 @@ import {
   hash,
   quipPromptInput,
   sanitize,
-  shouldAskAi,
 } from './quip.ts';
 import { isDependabotPullRequest, webhookReviewState } from './webhook-review.ts';
 import { liveReviewBadge } from './companion-review-threads.ts';
@@ -160,7 +161,7 @@ export function reuseQuipForHead(
   return previousKey === quipKey && (previousHead === undefined || previousHead === currentHead) && Boolean(previousQuip);
 }
 
-// Keep the existing adaptive percentage, but roll per revision, not per PR lifetime.
+// Roll the adaptive percentage per revision, not per PR lifetime.
 export async function quipRolloutNumber(prNumber: number, head: string): Promise<number> {
   return Number.parseInt((await hash(`${prNumber}:${head}`)).slice(0, 8), 16);
 }
@@ -460,22 +461,36 @@ async function refreshWithBudget(
       ? (previousSource as 'ai' | 'pool' | 'preset')
       : 'preset';
   let bank: QuipEntry[] = [];
-  let poolAttempted = false;
-  let measuredBank: BankContext | undefined;
+  let siblingBank: QuipEntry[] = [];
+  let measuredBank = undefined as BankContext | undefined;
   let pendingPaidQuip: string | null = null;
   let paidReceiptStored: boolean | null = null;
   let paidBankedBeforeGithub = false;
   let paidRecovered = false;
   let recoveredSpecific = false;
   const tryPool = async (): Promise<void> => {
-    if (poolAttempted || !canUsePool(current.key)) return;
-    poolAttempted = true;
+    if (!canUsePool(current.key)) return;
+    measuredBank = await bankContext(
+      env,
+      quipKey,
+      await siblingBankKeys(target.repository, legacyQuipFacts),
+    );
     bank = await loadBank(env, quipKey, stateHash, measuredBank, language, quipFacts.area);
+    siblingBank = await loadSiblingBank(
+      env,
+      quipKey,
+      stateHash,
+      measuredBank,
+      bank,
+      previousLearnedQuip,
+      language,
+      quipFacts.area,
+    );
     const pooled = await pooledQuip(
       quipKey,
       stateHash,
       oldComments,
-      bank,
+      [...bank, ...siblingBank],
       previousLearnedQuip,
       language,
       quipFacts.area,
@@ -517,33 +532,18 @@ async function refreshWithBudget(
     }
   }
 
+  // Bank first; generate only when no learned quip fits this state.
+  if (!quip) await tryPool();
   let aiSelected = false;
-  if (!quip && !recoveredSpecific) {
-    const rolloutNumber = await quipRolloutNumber(target.pullRequestNumber, pr.head.sha);
-    const baseAiSelected = await shouldAskAi(
-      rolloutNumber,
-      quipKey,
-      current.key,
-      env,
-    );
-    if (baseAiSelected) {
-      measuredBank = await bankContext(env, quipKey);
-      aiSelected = await shouldAskAiForBank(
-        rolloutNumber,
+  if (!quip && !recoveredSpecific && measuredBank) {
+    aiSelected =
+      (await shouldAskAiForBank(
+        await quipRolloutNumber(target.pullRequestNumber, pr.head.sha),
         quipKey,
         current.key,
         env,
         measuredBank,
-      );
-      if (aiSelected) {
-        aiSelected = await claimAiWindow(
-          env,
-          target.repository,
-          target.pullRequestNumber,
-        );
-      }
-    }
-    if (!aiSelected) await tryPool();
+      )) && (await claimAiWindow(env, target.repository, target.pullRequestNumber));
   }
   if (!quip && aiSelected) {
     const facts = quipPromptInput({
@@ -605,7 +605,6 @@ async function refreshWithBudget(
       );
     }
   }
-  if (!quip) await tryPool();
   if (!quip) {
     quip = await contextualPreset(
       current.key,
@@ -641,7 +640,7 @@ async function refreshWithBudget(
     oldComments,
   );
   await bankMaintenance;
-  const bankHasQuip = bank.some(
+  const bankHasQuip = [...bank, ...siblingBank].some(
     (entry) => entry.k === quipKey && entry.q === quip,
   );
   const paidQuipToBank = paidQuipForBank(

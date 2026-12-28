@@ -50,13 +50,15 @@ Active phrase bank: Workers KV under `kanarek:companion:quip-bank:v2`.
 
 - One active bank scoped by normalized repository + semantic `quipKey`. Complete transient PR state in `stateHash`; not a second bank namespace.
 - Up to 256 learned quips per `quipKey`, 4096 total.
-- Live selection reads at most 24 entries from current context.
+- Live selection reads at most 24 entries from current context. Fewer than 3 usable: also borrows from same repo, status, blockers, area and language at other PR sizes, skipping quips with size words. Borrowed quips are not copied into the current context.
 - Learned entries must pass length (45-110 characters; text with at least 8 Han characters from 16) and language contract. Presets intentionally exempt, not persisted.
 - Every valid AI-generated quip copied to append-only `kanarek:companion:quip-archive:v1:` namespace before GitHub mutation.
 - Recovery/archive data = backup/audit only. Selectable only after safe migration into normal v2 bank entries.
 - Retry receipts keyed by repository, PR, semantic state, exact head SHA; GitHub failure after generation reuses same result instead of paying for another generation.
 
-`KANAREK_AI_PERCENT` = ceiling, not permanent spend rate. Effective AI percentage decreases as current context fills what it can retain. Default ceiling 25%, no global-cap pressure: ~25% at 0/256 entries, 13% at 128/256, 0% at 256/256. New PR heads get independent rollout decisions, capped at one AI attempt per PR per hour. Persistent bank unmeasurable: AI generation skipped.
+Order: fitting bank quip, then AI, then preset. AI runs only when neither current nor borrowed context has a quip other than the one already shown.
+
+`KANAREK_AI_PERCENT` = chance to generate on such a miss, a ceiling. Deployed at 100% because the only enabled slot is the free router; lower it before enabling a paid slot. Code default 25%. Effective percentage decreases as current context fills what it can retain (filtered entries count). New PR heads get independent rollout decisions, capped at one AI attempt per PR per hour. Persistent bank unmeasurable: AI generation skipped.
 
 Anthropic direct quips: Claude Haiku 5.5, low effort, thinking explicitly disabled. Short output within existing token budget; model overrides keep own API parameter behavior. No sampling overrides.
 

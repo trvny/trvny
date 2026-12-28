@@ -11,6 +11,7 @@
 | Concern | Maintained source / output |
 | --- | --- |
 | Hub | `astro/src/pages/index.astro`, `site/assets/tokens.css`; native Astro homepage; shared radio component |
+| Teletext numbers | `site/assets/teletext.js`; P100 field on home and `site/404.html`; fixed page map, card numbers read from the DOM |
 | Radio discovery | `astro/src/pages/radio/index.astro`, `site/radio/index.md`; radio station JSON-LD, sitemap, documented now-playing API and read-only shared WebMCP |
 | Pages Functions / redirects | `functions/`; custom-domain aliases redirect to the canonical hub or Feedseek |
 | Astro Teksty, lab + digests | [`astro/`](astro/README.md); native `/teksty/` directory, additive `/lab/`, `/przeglad/`; published digests stay in `/przeglad/` and the shared `/teksty/feed.xml` Atom feed |

@@ -42,6 +42,7 @@ const CONDITIONS: Record<string, [string, string]> = {
   drizzle: ["Mżawka", "🌦"],
   snow: ["Śnieg", "❄"],
   thunder: ["Burza", "⚡"],
+  storm: ["Burza", "⚡"],
   fog: ["Mgła", "🌫"],
   mist: ["Mgiełka", "🌫"],
   unknown: ["Brak danych", "•"],
@@ -64,18 +65,22 @@ interface WeatherState {
     topPollen?: { species?: unknown; grains?: unknown };
   };
   warnings?: unknown;
+  forecast?: {
+    days?: { date?: string; tMaxC?: MedianGroup; tMinC?: MedianGroup; precipProb?: MedianGroup; condition?: string }[];
+  };
 }
 
 interface WeatherView {
   temperature: string;
   condition: string;
   meta: string;
+  tomorrow: string;
   warning: string;
 }
 
 function roundMedian(group: MedianGroup | undefined): number | null {
   const value = group?.median;
-  return Number.isFinite(Number(value)) ? Math.round(Number(value)) : null;
+  return value != null && Number.isFinite(Number(value)) ? Math.round(Number(value)) : null;
 }
 
 function aqiClass(value: unknown): [string, string] {
@@ -84,6 +89,17 @@ function aqiClass(value: unknown): [string, string] {
   if (aqi <= 40) return ["good", String(Math.round(aqi))];
   if (aqi <= 80) return ["mid", String(Math.round(aqi))];
   return ["bad", String(Math.round(aqi))];
+}
+
+function renderTomorrow(forecast: WeatherState["forecast"]): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
+  const day = (Array.isArray(forecast?.days) ? forecast.days : []).find((item) => String(item?.date) > today);
+  const high = roundMedian(day?.tMaxC);
+  if (!day || high == null) return "";
+  const low = roundMedian(day.tMinC);
+  const rain = roundMedian(day.precipProb);
+  const [text, icon] = CONDITIONS[day.condition ?? ""] || CONDITIONS.unknown;
+  return `jutro <b>${high}°${low == null ? "" : ` / ${low}°`}</b> · ${icon} ${escapeHtml(text)}${rain == null ? "" : ` · opady ${rain}%`}`;
 }
 
 function renderWeather(state: WeatherState | null | undefined): WeatherView | null {
@@ -116,6 +132,7 @@ function renderWeather(state: WeatherState | null | undefined): WeatherView | nu
       `wiatr <b>${wind == null ? "—" : `${wind} m/s`}</b> · ` +
       `wilg. <b>${humidity == null ? "—" : `${humidity}%`}</b>` +
       `<br>AQI <span class="aqi ${airClass}">${airValue}</span>${pollen}`,
+    tomorrow: renderTomorrow(state.forecast),
     warning:
       warnings.length > 0
         ? `⚠ ${escapeHtml(warnings[0].event)}${warnings.length > 1 ? ` · +${warnings.length - 1}` : ""}`
@@ -469,7 +486,8 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
       rewriter = rewriter
         .on("#wxtemp", new SetText(weather.temperature))
         .on("#wxcond", new SetText(weather.condition, true))
-        .on("#wxmeta", new SetText(weather.meta, true));
+        .on("#wxmeta", new SetText(weather.meta, true))
+        .on("#wxnext", new SetText(weather.tomorrow, true));
       if (weather.warning) {
         rewriter = rewriter
           .on("#wxwarn", new SetText(weather.warning))

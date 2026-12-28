@@ -48,6 +48,6 @@ test('Hub footer offers canonical Google Favorites without external script', asy
   const link = '<a class="google-favorites" href="https://www.google.com/preferences/favorites?q=bartek.lol"';
   assert.ok(html.includes(link));
   assert.equal(html.split(link).length, 2);
-  assert.match(html, /<footer>[\s\S]*Add to favorites on Google[\s\S]*<\/footer>/);
+  assert.match(html, /<footer>[\s\S]*Dodaj do ulubionych w Google[\s\S]*<\/footer>/);
   assert.doesNotMatch(html, /news\.google\.com\/swg\//);
 });

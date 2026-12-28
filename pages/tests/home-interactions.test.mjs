@@ -57,7 +57,7 @@ test("home inline script remains executable and parseable", () => {
   assert.match(home, /row.append\(link, play\)/);
 });
 
-test("masthead shows SOME ✕ STUFF, ISO clock slot and a checking live signal", () => {
+test("masthead shows SOME ✕ STUFF, teletext clock slot and a checking live signal", () => {
   assert.match(home, /<h1>TRAVNY<\/h1>/);
   assert.doesNotMatch(home, /h1seo|STREAMS/);
   assert.match(home, /SOME <b>✕<\/b> STUFF/);
@@ -84,8 +84,8 @@ for (const onAir of [true, false]) {
         : new Promise(() => {}),
     });
     await setImmediate();
-    assert.match(clock.textContent, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
-    assert.equal(clock.dateTime, clock.textContent);
+    assert.match(clock.textContent, /^[A-ZŚĄ]{3} \d{1,2} [A-ZŹ]{3} \d{2}:\d{2}:\d{2}$/u);
+    assert.match(clock.dateTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
     assert.equal(liveSignal.dataset.state, onAir ? "on" : "off");
     assert.equal(liveSignal.textContent, onAir ? "NADAJE NA ŻYWO · LIVE" : "BRAK SYGNAŁU");
   });
@@ -127,7 +127,7 @@ for (const fails of [false, true]) {
 test("Weather is the default mobile feature and auto-rotation resumes after interaction", () => {
   assert.ok(home.indexOf('class="panel wx"') < home.indexOf('class="panel tv"'));
   assert.match(home, /@media \(min-width:641px\)\{\.feature-rail>\.panel\.tv\{order:-1\}/);
-  assert.match(home, /data-slide="0" aria-label="Weather" aria-pressed="true"/);
+  assert.match(home, /data-slide="0" aria-label="Pogoda" aria-pressed="true"/);
   assert.match(home, /data-slide="1" aria-label="TVP IPTV" aria-pressed="false"/);
   assert.ok(home.indexOf('id="radio"') > home.indexOf('id="featureDots"'));
 

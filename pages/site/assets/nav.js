@@ -45,7 +45,7 @@
     if (!pageResults || !pageStatus || !query || query.length < 2) return;
     const generation = searchGeneration;
     pageStatus.hidden = false;
-    pageStatus.textContent = "Searching pages…";
+    pageStatus.textContent = "Szukam stron…";
     searchTimer = setTimeout(async () => {
       try {
         const { searchHub } = await import("/assets/site-search.mjs?v=2");
@@ -63,9 +63,9 @@
           pageResults.append(link);
         }
         pageResults.hidden = !matches.length;
-        pageStatus.textContent = matches.length ? "Pages" : "No matching pages.";
+        pageStatus.textContent = matches.length ? "Strony" : "Brak pasujących stron.";
       } catch {
-        if (generation === searchGeneration) pageStatus.textContent = "Page search unavailable. Menu remains available.";
+        if (generation === searchGeneration) pageStatus.textContent = "Wyszukiwarka stron nie działa. Menu nadal tak.";
       }
     }, 180);
   }

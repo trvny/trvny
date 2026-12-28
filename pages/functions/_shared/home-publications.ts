@@ -63,14 +63,14 @@ function renderTexts(posts: Post[], digests: Post[], shitposts: Shitpost[]): str
   const visible = new Set([...required, ...remaining.slice(0, openSlots)]);
   const hidden = remaining.slice(openSlots, 10 - required.length);
   const featuredControls = featured.length > 1 ? `<div class="rail-controls" id="featuredDots">
-    <span class="rail-hint">SWIPE ↔</span>
-    <div class="rail-dots" role="group" aria-label="Choose a featured publication">
+    <span class="rail-hint">PRZESUŃ ↔</span>
+    <div class="rail-dots" role="group" aria-label="Wybierz polecany tekst">
       ${featured.map((post, index) => `<button type="button" data-slide="${index}" aria-label="P${601 + index} · ${escapeHtml(post.title)}" aria-pressed="${index === 0}">P${601 + index}</button>`).join("")}
     </div>
-    <button class="rail-pause" lang="en" type="button" data-rail-toggle aria-label="Pause automatic rotation" hidden>Pause</button>
+    <button class="rail-pause" lang="pl" type="button" data-rail-toggle aria-label="Wstrzymaj automatyczne przewijanie" hidden>Pauza</button>
   </div>` : "";
   const pinned = featured.length ? `<section class="featurehome" aria-labelledby="featuredHeading">
-    <h2 id="featuredHeading">P600 · FEATURED</h2>
+    <h2 id="featuredHeading">P600 · POLECANE</h2>
     <div class="featuregrid" id="featuredRail">${featured.map((post, index) => renderTextCard(post, index, 601)).join("")}</div>
     ${featuredControls}
   </section>` : "";

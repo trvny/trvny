@@ -27,8 +27,11 @@ function setupRail(trackId, dotsId, delay, allWidths = false) {
     toggle.hidden=reduced.matches;
     toggle.addEventListener("click",()=>{
       paused=!paused;
-      toggle.textContent=paused?"Resume":"Pause";
-      toggle.setAttribute("aria-label",paused?"Resume automatic rotation":"Pause automatic rotation");
+      const [text,label]=(toggle.lang==="pl"
+        ?[["Pauza","Wstrzymaj automatyczne przewijanie"],["Wznów","Wznów automatyczne przewijanie"]]
+        :[["Pause","Pause automatic rotation"],["Resume","Resume automatic rotation"]])[Number(paused)];
+      toggle.textContent=text;
+      toggle.setAttribute("aria-label",label);
     });
     if(typeof reduced.addEventListener==="function")reduced.addEventListener("change",updateMotion);
   }

@@ -28,7 +28,9 @@ const issues = [
   { id: '../bad', title: 'Invalid', description: 'Bad slug', date: '2026-11-02T00:00:00.000Z' },
 ];
 const textsPage = await readFile(new URL('../astro/dist/teksty/index.html', import.meta.url), 'utf8');
-const warsawDay = offset => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(Date.now() + offset * 86_400_000);
+const warsawToday = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(Date.now());
+// Calendar arithmetic: 24-hour steps repeat a date when clocks fall back.
+const warsawDay = offset => new Date(Date.parse(`${warsawToday}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
 const homeTargets = ['wxtemp', 'wxcond', 'wxmeta', 'wxnext', 'wxwarn']
   .map(id => `<div id="${id}"></div>`).join('');
 const homePage = `<html><head></head><body>${homeTargets}<nav class="fastext"></nav></body></html>`;

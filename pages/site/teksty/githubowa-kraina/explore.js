@@ -135,6 +135,9 @@
     setAttr('.atlas', 'aria-label', d.mapAria);
     setAttr('.dialog-close', 'aria-label', d.close);
     const nav = d.nav;
+    // The shared shell is lang="pl"; its labels are translated below.
+    setAttr('#trvny-nav-toggle', 'lang', document.documentElement.lang);
+    setAttr('#trvny-nav-drawer', 'lang', document.documentElement.lang);
     setAttr('#trvny-nav-toggle', 'aria-label', nav[0]);
     setAttr('#trvny-nav-close', 'aria-label', nav[1]);
     setAttr('#trvny-nav-drawer', 'aria-label', nav[2]);

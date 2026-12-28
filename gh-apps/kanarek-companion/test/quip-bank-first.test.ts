@@ -133,11 +133,27 @@ test('siblings are the other sizes and are skipped once the context has enough q
   assert.deepEqual(await load(3), []);
 });
 
+test('size-specific siblings do not use up the sample', async () => {
+  const values = new Map<string, string>();
+  const k = await keyFor('large');
+  const put = (index: number, quip: string) => values.set(
+    `${BANK_KEY}:entry:${k}:${index.toString(16).padStart(16, '0')}`, JSON.stringify([{ k, l: 'en', q: quip }]));
+  for (let index = 0; index < 30; index += 1) {
+    put(index, `This huge branch is ready and the bird sounds oddly ${'very '.repeat(index % 5)}calm ${String.fromCharCode(97 + index % 26)}.`);
+  }
+  put(30, BORROWED);
+  const env = { KANAREK_QUIP_KV: memoryKv(values) } as CompanionEnv;
+  const own = await keyFor('tiny');
+  const context = await bankContext(env, own, [k]);
+  const borrowed = await loadSiblingBank(env, own, '0'.repeat(16), context, [], '', 'en', 'Source');
+  assert.deepEqual(borrowed.map((entry) => entry.q), [BORROWED]);
+});
+
 test('recognises size words in every quip language', () => {
-  for (const quip of ['A tiny branch.', 'Mała zmiana.', 'Ogromny PR.', 'Небольшая ветка.', '小分支。', 'Parva mutatio.']) {
+  for (const quip of ['A tiny branch.', 'An enormous branch.', 'A gigantic diff.', 'Grandis mutatio.', 'Mała zmiana.', 'Ogromny PR.', 'Небольшая ветка.', '小分支。', 'Parva mutatio.']) {
     assert.equal(mentionsSize(quip), true, quip);
   }
-  for (const quip of ['The wire is quiet.', 'Kanarek czeka.', 'Канарейка ждёт.', '金丝雀在等。', 'Canaria silet.']) {
+  for (const quip of ['The wire is quiet.', 'The minority report is green.', 'Małpa siedzi na kablu.', 'Kanarek czeka.', 'Канарейка ждёт.', '金丝雀在等。', 'Canaria silet.']) {
     assert.equal(mentionsSize(quip), false, quip);
   }
 });

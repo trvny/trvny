@@ -291,7 +291,7 @@ export function genericQuip(value: unknown, area = ''): boolean {
 
 // Size words, any quip language: true only for PRs of the size they were learned on.
 const SIZE_WORD =
-  /(?<!\p{L})(?:tiny|small|smol|little|mini|micro|minor|compact|medium|mid-?sized|large|big|huge|massive|hefty|giant|sprawling|mał|maleń|malut|drobn|średni|duż|wielk|ogromn|маленьк|мал(?:ый|ая|ое|ые|ого|ой)|небольш|крошечн|средн|больш|огромн|parv|exigu|minim|magn)|[小大巨]/iu;
+  /(?<!\p{L})(?:(?:tiny|tiniest|small|smaller|smallest|smol|little|mini|micro|minor|compact|modest|medium|mid-?sized|large|larger|largest|big|bigger|biggest|huge|massive|hefty|giant|gigantic|enormous|vast|sizable|sizeable|sprawling|colossal|magn(?:us|a|um|ae|i))(?!\p{L})|mał(?!p)|maleń|malut|drobn|średni|duż|wielk|ogromn|olbrzym|gigant|маленьк|мал(?:ый|ая|ое|ые|ого|ой)|небольш|крошечн|средн|больш|огромн|гигант|parv|exigu|grandi|ingen(?:s|t))|[小大巨微]/iu;
 
 export function mentionsSize(value: unknown): boolean {
   return SIZE_WORD.test(sanitize(value));

@@ -327,6 +327,7 @@ async function loadEntryBank(
   listedKeys?: string[],
   language?: CompanionLanguage,
   area?: string,
+  accept: (quip: string) => boolean = () => true,
 ): Promise<QuipEntry[]> {
   const kv = env.KANAREK_QUIP_KV;
   if (!kv) return [];
@@ -361,6 +362,7 @@ async function loadEntryBank(
         ...entriesFromValue(value).filter(
           (entry) =>
             entry.k === quipKey &&
+            accept(entry.q) &&
             (!language || reusableStoredQuip(entry.q, entry.l, language, area)),
         ),
       );
@@ -492,6 +494,7 @@ export async function loadBank(
   context?: BankContext,
   language?: CompanionLanguage,
   area?: string,
+  accept?: (quip: string) => boolean,
 ): Promise<QuipEntry[]> {
   if (!env.KANAREK_QUIP_KV) return [];
   try {
@@ -502,6 +505,7 @@ export async function loadBank(
       context?.available ? context.keys : undefined,
       language,
       area,
+      accept,
     );
     // Change-specific entries are skipped here, never deleted (see genericQuip).
     return entries
@@ -531,12 +535,14 @@ export async function loadSiblingBank(
   if (bank.filter((entry) => entry.q !== excluded).length >= SIBLING_MIN_POOL) return [];
   const groups = await Promise.all(
     context.siblings.map((sibling) =>
-      loadBank(env, sibling.quipKey, stateHash, { ...context, keys: sibling.keys }, language, area),
+      loadBank(
+        env, sibling.quipKey, stateHash, { ...context, keys: sibling.keys }, language, area,
+        (quip) => !mentionsSize(quip),
+      ),
     ),
   );
   return groups
     .flat()
-    .filter((entry) => !mentionsSize(entry.q))
     .map((entry) => ({ ...entry, k: quipKey }));
 }
 

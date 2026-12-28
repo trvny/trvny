@@ -7,7 +7,7 @@ export const RECENT_TEMPLATES = 5;
 const MAX_FEED_CHARS = 2_000_000;
 const FETCH_TIMEOUT_MS = 8_000;
 const BUREAUCRACY_LIMIT = 4;
-const BUREAUCRACY = /urz[ąeę]d|wnios(?:ek|k)|zezwoleni|pozwoleni|rozporządzeni|\b(?:zus|ceidg|memos?)\b|\b(?:municipal|council|permit|licen[cs]|directive|ordinance|bureau)|мэри|лиценз|протокол|распоряж|постановлен|документ|市政|许可|登记|注册|公文|规定|决议|方针/iu;
+const BUREAUCRACY = /urz[ąeę]d|wnios(?:ek|k)|zezwoleni|pozwoleni|rozporządzeni|\b(?:zus|ceidg|memos?|(?<!(?:home|post|box) )offices?)\b|\b(?:municipal|council|document|permit|licen[cs]|directive|ordinance|bureau)|мэри|лиценз|протокол|распоряж|постановлен|документ|市政|许可|登记|注册|公文|规定|决议|方针/iu;
 
 const clean = (value, max) => (typeof value === 'string' ? value.replace(/\s+/gu, ' ').trim().slice(0, max) : '');
 

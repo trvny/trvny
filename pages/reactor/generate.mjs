@@ -212,12 +212,13 @@ export async function loadMySaasInspiration({
 
 // Percent-encoded captions share a 190-byte URL segment: denser scripts fit less.
 const MEME_LINE_TARGETS = Object.freeze({ 'zh-Hans': 20, ru: 28 });
+const memeLineTarget = (language) => MEME_LINE_TARGETS[language?.code] ?? SHITPOST_MEME_LINE_TARGET_CHARS;
 
 export function buildMessages(styleReference, topic = '', seed = '', mode = 'text', template = null, { tasteProfile = null, mySaasReferences = [], limerickLanguage = null, form = null, newsReference = null, shitpostReference = null, politicsSatire = false, outputLanguage = null, recent = null } = {}) {
   const safe = (value) => JSON.stringify(value ?? null).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
   const textSchema = '{"kind":"text","title":"...","text":"..."}';
   const memeSchema = '{"kind":"meme","title":"...","template":"<id>","top_text":"...","bottom_text":"..."}';
-  const memeRule = '选一个最贴合笑点的现有图片模板，先想笑点再选图，不要先套图再硬编段子。top_text/bottom_text可空其一，不可全空；图片只提供模板名称，不要假装已看到具体画面。每行字幕最多' + (MEME_LINE_TARGETS[outputLanguage?.code] ?? SHITPOST_MEME_LINE_TARGET_CHARS) + '字符，一眼读完。';
+  const memeRule = '选一个最贴合笑点的现有图片模板，先想笑点再选图，不要先套图再硬编段子。top_text/bottom_text可空其一，不可全空；图片只提供模板名称，不要假装已看到具体画面。每行字幕最多' + memeLineTarget(outputLanguage) + '字符，一眼读完。';
   const headlineRule = '标题简明如编辑选题，不重复正文，不出现梗图/笑话等提示，不虚构未经证实的现实事实。';
   const contract = mode === 'auto'
     ? '根据笑点自行选择输出形式，仅输出JSON：' + textSchema + ' 或 ' + memeSchema
@@ -460,10 +461,10 @@ export function parseDraftForRun(raw, { mode, form, seed, onTruncate }) {
   return parseContent(raw, { mode, form, onTruncate, seededLook: chooseMemeLook(seed) });
 }
 
-// Whole words (single characters in Han text), so a cut cannot spell a new word
+// Whole words (single characters in Han text, single emoji), so a cut cannot spell a new word
 // or turn "can't" into "can". Punctuation and casing around it may change.
 const trimTokens = (value) => String(value ?? '').toLowerCase()
-  .match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|(?<=\p{L})['’ʼ](?=\p{L}))+/gu) ?? [];
+  .match(/\p{Extended_Pictographic}|\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|(?<=\p{L})['’ʼ](?=\p{L}))+/gu) ?? [];
 
 function isSubsequence(source, tokens) {
   let position = 0;
@@ -505,8 +506,9 @@ export function parseEditorVerdict(content, drafts, parse) {
   let trim = null;
   if (verdict.trim && typeof verdict.trim === 'object') {
     try {
-      const { title: _title, ...body } = parse(JSON.stringify(verdict.trim));
-      if (isTrim(draft.content, body)) {
+      let cut = false;
+      const { title: _title, ...body } = parse(JSON.stringify(verdict.trim), { onTruncate: () => { cut = true; } });
+      if (!cut && isTrim(draft.content, body)) {
         trim = { ...body, ...(draft.content.title ? { title: draft.content.title } : {}) };
       }
     } catch {
@@ -516,10 +518,10 @@ export function parseEditorVerdict(content, drafts, parse) {
   return { pick: verdict.pick, why, trim };
 }
 
-export function isOnBrief(content, blockedTemplates = []) {
+export function isOnBrief(content, blockedTemplates = [], language = null) {
   if (content.kind !== 'meme') return true;
   return !blockedTemplates.includes(content.template)
-    && [content.top_text, content.bottom_text].every((line) => [...line].length <= SHITPOST_MEME_LINE_TARGET_CHARS);
+    && [content.top_text, content.bottom_text].every((line) => [...line].length <= memeLineTarget(language));
 }
 
 // Two authors on different providers, then a third provider picks. The editor
@@ -587,7 +589,7 @@ export async function generateEditedShitpost({
   // Seeded order: the editor should not favour whichever provider is queued first.
   const candidates = languageIndex('reactor-draft-order:' + seed, 2) ? [rival, author] : [author, rival];
   const onBrief = candidates.map((candidate) => !truncated.has(candidate.content)
-    && isOnBrief(candidate.content, blockedTemplates));
+    && isOnBrief(candidate.content, blockedTemplates, outputLanguage));
   const editorial = { candidates, pick: candidates.indexOf(author), why: '', judge: null, revised: false };
   const chosen = () => ({ ...editorial.candidates[editorial.pick], editorial });
   if (onBrief[0] !== onBrief[1]) {

@@ -69,6 +69,7 @@ test('the editor may delete words but never rewrite', async () => {
   assert.equal(isTrim({ kind: 'text', text: '猫提交了一份很长的投诉。' }, { kind: 'text', text: '猫提交了投诉。' }), true);
   assert.equal(isTrim({ kind: 'text', text: 'The cat sat on the mat.' }, { kind: 'text', text: 'The cat ate.' }), false);
   const trims = (from, to) => isTrim({ kind: 'text', text: from }, { kind: 'text', text: to });
+  assert.equal(trims('The cat ate fish today.', 'The cat ate fish 💣'), false);
   assert.equal(trims("I can't go there.", 'I can go there.'), false);
   assert.equal(trims("The cat's toy.", 'The cat toy.'), false);
   assert.equal(trims('one two\nthree four\nfive six', 'one\ntwo three\nfive six'), false);
@@ -176,6 +177,12 @@ test('a readable meme on a fresh template beats an off-brief one without an edit
   const hooked = (raw, hooks) => parseDraftForRun(raw, { ...hooks, mode: 'meme', form: 'meme', seed: 'test' });
   const cut = await run(routerFake([{ ...author, content: meme({ top_text: '猫'.repeat(40) }) }, good]), { parse: hooked });
   assert.equal(cut.content.top_text, 'good');
+  const ru = { code: 'ru' };
+  assert.equal(isOnBrief(parse(meme({ top_text: 'ж'.repeat(28) })), [], ru), true);
+  assert.equal(isOnBrief(parse(meme({ top_text: 'ж'.repeat(29) })), [], ru), false);
+  const padded = parseEditorVerdict(JSON.stringify({ pick: 0, trim: JSON.parse(meme({ top_text: 'a' + '%'.repeat(150) })) }),
+    [{ content: parse(meme({ top_text: 'a b' })) }], hooked);
+  assert.equal(padded.trim, null);
   // Both off brief: still a post, not the Bacon fallback.
   const worn = meme({ template: 'rollsafe' });
   const result = await run(routerFake([{ ...author, content: worn }, { ...rival, content: worn }, editor(pick(1))]),

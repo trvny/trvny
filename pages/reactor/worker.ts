@@ -442,7 +442,9 @@ function postView(post: PublishedPost, basePath: string) {
     alt: cleanXml(postAlt(post)),
     published: cleanXml(post.published_at),
     authorBadge: authorBadge(postAuthor(post)),
-    sourceHref: educationalSourceHref(post.topic),
+    // Community approval and IBC posts may carry author-supplied topics, not generator provenance.
+    sourceHref: /^gh-\d+-\d+$/u.test(post.id) && !post.submission && post.provider !== 'community'
+      ? educationalSourceHref(post.topic) : null,
   };
 }
 

@@ -78,6 +78,7 @@ import type {
   CompanionTarget,
   PullRequest,
   QuipEntry,
+  QuipSource,
 } from './companion-types.ts';
 
 const COMMENT_STATE_RE = /<!-- kanarek-state:([a-f0-9]{16}) -->/;
@@ -437,7 +438,7 @@ async function refreshWithBudget(
   const previousQuip = sanitize(
     decoded(previous?.body?.match(QUIP_RE)?.[1] ?? ''),
   );
-  const previousLearnedQuip = ['ai', 'pool'].includes(previousSource)
+  const previousLearnedQuip = ['ai', 'pool', 'borrowed'].includes(previousSource)
     ? reusableQuip(previousQuip, language, legacyQuipFacts.area) ?? ''
     : previousQuip;
   const previousPromptQuip = promptPreviousQuip(previous?.body, previousLearnedQuip);
@@ -456,10 +457,7 @@ async function refreshWithBudget(
     previousLearnedQuip,
   );
   let quip = sameQuipState ? previousLearnedQuip : '';
-  let source: 'ai' | 'pool' | 'preset' =
-    sameQuipState && ['ai', 'pool', 'preset'].includes(previousSource)
-      ? (previousSource as 'ai' | 'pool' | 'preset')
-      : 'preset';
+  let source: QuipSource = sameQuipState ? (previousSource as QuipSource) : 'preset';
   let bank: QuipEntry[] = [];
   let siblingBank: QuipEntry[] = [];
   let measuredBank = undefined as BankContext | undefined;
@@ -497,7 +495,8 @@ async function refreshWithBudget(
     );
     if (pooled) {
       quip = pooled;
-      source = 'pool';
+      source = !bank.some((entry) => entry.q === pooled) &&
+        siblingBank.some((entry) => entry.q === pooled) ? 'borrowed' : 'pool';
     }
   };
 
@@ -640,7 +639,7 @@ async function refreshWithBudget(
     oldComments,
   );
   await bankMaintenance;
-  const bankHasQuip = [...bank, ...siblingBank].some(
+  const bankHasQuip = bank.some(
     (entry) => entry.k === quipKey && entry.q === quip,
   );
   const paidQuipToBank = paidQuipForBank(

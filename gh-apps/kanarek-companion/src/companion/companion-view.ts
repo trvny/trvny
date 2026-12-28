@@ -1,6 +1,6 @@
 import { encoded } from './quip.ts';
 import { QUIP_PROMPT_SCOPE } from './companion-bank.ts';
-import type { BranchState, CiState, CompanionEnv, PullRequest, QuipEntry, ReviewState, StatusState } from './companion-types.ts';
+import type { BranchState, CiState, CompanionEnv, PullRequest, QuipEntry, QuipSource, ReviewState, StatusState } from './companion-types.ts';
 
 export const MARKER = '<!-- kanarek-pr-companion:v1 -->';
 const ROOT_LABELS = new Map([
@@ -208,7 +208,7 @@ export function render(
   quip: string,
   stateHash: string,
   quipKey: string,
-  source: 'ai' | 'pool' | 'preset',
+  source: QuipSource,
   pool: QuipEntry[],
   ciRequired = true,
   aiReviewBadge: string | null = null,

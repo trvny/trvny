@@ -50,7 +50,7 @@ Active phrase bank: Workers KV under `kanarek:companion:quip-bank:v2`.
 
 - One active bank scoped by normalized repository + semantic `quipKey`. Complete transient PR state in `stateHash`; not a second bank namespace.
 - Up to 256 learned quips per `quipKey`, 4096 total.
-- Live selection reads at most 24 entries from current context. Fewer than 3 usable: also borrows from same repo, status, blockers, area and language at other PR sizes, skipping quips with size words. Borrowed quips are not copied into the current context.
+- Live selection reads at most 24 entries from current context. Fewer than 3 usable: also borrows from same repo, status, blockers, area and language at other PR sizes, skipping quips with size words. All candidates share one draw, so one or two own quips do not repeat on every PR. Borrowed quips (`kanarek-source:borrowed`) are not remembered in comments or copied into the current context.
 - Learned entries must pass length (45-110 characters; text with at least 8 Han characters from 16) and language contract. Presets intentionally exempt, not persisted.
 - Every valid AI-generated quip copied to append-only `kanarek:companion:quip-archive:v1:` namespace before GitHub mutation.
 - Recovery/archive data = backup/audit only. Selectable only after safe migration into normal v2 bank entries.

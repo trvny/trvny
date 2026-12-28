@@ -10,7 +10,6 @@ import { hash, mentionsSize } from '../src/companion/quip.ts';
 const privateKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
   .privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
 const repository = 'trvny/trvny';
-const head = 'b'.repeat(40);
 // PR number whose language roll stays English.
 const number = 13;
 const facts = { status: 'ready', blockers: [], area: 'Source', size: 'tiny', language: 'en' };
@@ -40,7 +39,7 @@ async function store(values: Map<string, string>, size: string, quip: string): P
   values.set(`${BANK_KEY}:entry:${k}:${await hash(quip)}`, JSON.stringify([{ k, l: 'en', q: quip }]));
 }
 
-async function refresh(values: Map<string, string>) {
+async function refresh(values: Map<string, string>, oldBody = '', head = 'b'.repeat(40)) {
   let body = '';
   let aiCalls = 0;
   const fetcher: typeof fetch = async (input, init = {}) => {
@@ -65,7 +64,10 @@ async function refresh(values: Map<string, string>) {
     if (path.includes('/compare/')) return Response.json({ behind_by: 0 });
     if (path.endsWith('/check-runs')) return Response.json({ check_runs: [{ status: 'completed', conclusion: 'success' }] });
     if (path.endsWith('/status')) return Response.json({ statuses: [] });
-    if (path.endsWith('/comments') && method === 'POST') {
+    if (path.endsWith('/comments') && method === 'GET' && oldBody) {
+      return Response.json([{ id: 1, body: oldBody, user: { login: 'kanarek-companion[bot]', type: 'Bot' } }]);
+    }
+    if (path.includes('/comments') && method !== 'GET') {
       body = String(JSON.parse(String(init.body)).body);
       return Response.json({ id: 1 });
     }
@@ -100,10 +102,19 @@ test('borrows from another PR size without copying the quip', async () => {
   const values = new Map<string, string>();
   await store(values, 'large', BORROWED);
   const result = await refresh(values);
-  assert.equal(result.source, 'pool');
+  assert.equal(result.source, 'borrowed');
   assert.equal(result.aiCalls, 0);
   assert.ok(result.body.includes(BORROWED));
   assert.equal(entries(values), 1);
+
+  // Same head keeps it; a new head must not adopt it as this context's own quip.
+  assert.equal((await refresh(values, result.body)).source, 'borrowed');
+  const next = await refresh(values, result.body, 'c'.repeat(40));
+  assert.equal(next.source, 'ai');
+  assert.equal(entries(values), 2);
+  const later = await refresh(values, next.body, 'd'.repeat(40));
+  assert.equal(later.source, 'borrowed');
+  assert.equal(entries(values), 2);
 });
 
 test('generates and banks a quip only when nothing stored fits', async () => {

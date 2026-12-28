@@ -460,19 +460,29 @@ export function parseDraftForRun(raw, { mode, form, seed, onTruncate }) {
   return parseContent(raw, { mode, form, onTruncate, seededLook: chooseMemeLook(seed) });
 }
 
-// Whole words (single characters in Han text), so a cut cannot spell a new word.
-// Punctuation and casing around it may change.
+// Whole words (single characters in Han text), so a cut cannot spell a new word
+// or turn "can't" into "can". Punctuation and casing around it may change.
 const trimTokens = (value) => String(value ?? '').toLowerCase()
-  .match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+/gu) ?? [];
+  .match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|(?<=\p{L})['’ʼ](?=\p{L}))+/gu) ?? [];
 
-function onlyDeletes(original, revised) {
-  const source = trimTokens(original);
+function isSubsequence(source, tokens) {
   let position = 0;
-  for (const token of trimTokens(revised)) {
+  return tokens.every((token) => {
     position = source.indexOf(token, position) + 1;
-    if (!position) return false;
-  }
-  return true;
+    return position > 0;
+  });
+}
+
+// Every kept line comes from one original line, in order: no reflowed verse.
+function onlyDeletes(original, revised) {
+  const source = String(original ?? '').split(/\r?\n/u).map(trimTokens);
+  let line = 0;
+  return String(revised ?? '').split(/\r?\n/u).map(trimTokens).every((tokens) => {
+    if (!tokens.length) return true;
+    while (line < source.length && !isSubsequence(source[line], tokens)) line += 1;
+    line += 1;
+    return line <= source.length;
+  });
 }
 
 export function isTrim(original, revised) {

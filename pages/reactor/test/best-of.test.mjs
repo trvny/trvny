@@ -68,6 +68,12 @@ test('the editor may delete words but never rewrite', async () => {
   assert.equal(rewritten.editorial.revised, false);
   assert.equal(isTrim({ kind: 'text', text: '猫提交了一份很长的投诉。' }, { kind: 'text', text: '猫提交了投诉。' }), true);
   assert.equal(isTrim({ kind: 'text', text: 'The cat sat on the mat.' }, { kind: 'text', text: 'The cat ate.' }), false);
+  const trims = (from, to) => isTrim({ kind: 'text', text: from }, { kind: 'text', text: to });
+  assert.equal(trims("I can't go there.", 'I can go there.'), false);
+  assert.equal(trims("The cat's toy.", 'The cat toy.'), false);
+  assert.equal(trims('one two\nthree four\nfive six', 'one\ntwo three\nfive six'), false);
+  assert.equal(trims('one two\nthree four\nfive six', 'one\nthree four\nfive six'), true);
+  assert.equal(trims('one two\nthree four\nfive six', 'one two\nfive six'), true);
   assert.equal(isTrim({ kind: 'text', text: 'same' }, { kind: 'text', text: 'same!' }), false);
 });
 

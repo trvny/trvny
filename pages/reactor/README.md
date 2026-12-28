@@ -24,10 +24,10 @@
 1. `.github/workflows/shitpost-reactor.yml` runs daily at **04:20 Europe/Warsaw** (free provider quotas fresh) or manually with an optional topic. Generator job: `ubuntu-latest`.
 2. `generate.mjs` uses compact Chinese-language craft notes in bundled `style-reference.md` + an untrusted reference data contract; no runtime style download or override. Published records retain their `skill.source` and the local asset SHA-256; generation rules own the output schema.
 3. Action calls the authenticated public proxy at `automation.travny.workers.dev` with synthetic model `kanarek-shitpost-free`.
-   - Author + editor: one complete draft, then at most one optional editorial response via `kanarek-judge-free`, excluding the author's provider.
-   - Editor gets the original source context, selected language/form and draft; keeps the original or returns a validated improvement. No third model stage. Invalid first draft may use the second stage as rescue author.
-   - Missing/same provider identity, unavailable editor or invalid edit leaves the valid author draft unchanged. Router transport retries and internal free-provider failover remain possible. Exhausted transient HTTP failures use only the request-level retry; no extra outer retry loop.
-   - On a real revision, the superseded draft and editor metadata use the existing private R2 `editorial/gh-<run_id>-<attempt>.json` runner_up/winner contract; no duplicate archive for an unchanged draft. Public feed remains final-only. Job cap: 90 minutes.
+   - Two authors + editor: two complete drafts from different providers, then one pick via `kanarek-judge-free` on a third provider. Draft order is seeded.
+   - Editor gets the original source context, selected language/form and both drafts; returns a pick and an optional trim. Trims may only delete words (checked in code); a rewrite is ignored and the author's text published. No fourth model stage.
+   - Invalid first draft: second author is the rescue, no pick. Failed second author, or missing/same provider identity: first draft published alone. Unusable editor: first draft wins. Router transport retries and internal free-provider failover remain possible. Exhausted transient HTTP failures use only the request-level retry; no extra outer retry loop.
+   - The losing draft and editor metadata use the existing private R2 `editorial/gh-<run_id>-<attempt>.json` runner_up/winner contract; nothing archived for a single draft. Public feed remains final-only. Job cap: 90 minutes.
 4. `kanarek-companion` forwards the call via its same-account Service Binding to private `kanarek-review`, owner of the shared provider inventory, shitpost task policy, credentials and cooldowns. Workers AI excluded: account allocation reserved for Botek.
 5. The chosen draft and available editorial versions are saved in `latest.json` plus a readable winner-only `latest.md`. If generation fails from router rate limits, exhausted models, transport errors or unusable model output, the emergency text path chooses one of the four public languages deterministically from the run seed. It samples Bacon Ipsum for a meat motif without using a model for translation; if Bacon Ipsum itself fails, local meat choices still yield a post. Authentication/configuration errors never trigger fallback.
 6. `publish.mjs` requests a short-lived GitHub Actions OIDC token and POSTs the draft to `https://bartek.lol/shitpost/api/publish`; no extra publishing secret stored in GitHub.
@@ -84,7 +84,9 @@ Scheduled runs use `auto`.
 
 Scheduled `auto` runs follow a 20-run form cycle: seven prose, four memes, two pocket verses (3–6 lines), two limericks (five lines, AABBA requested), three dialogues (2–6 speaker-labelled lines), and two parodies (3+ lines). One verse slot every five runs.
 
-- Author drafts and editor revisions must meet the selected kind and structural constraints. Rhyme, comic quality and genre semantics are editorial instructions, not linguistic proofs.
+- Recent memory (`recent.mjs`): last 15 titles and summaries from the public `feed.json` (same posts as IBC `reactor_list`, no token) go to authors and editor as untrusted do-not-repeat context. Four or more office/permit/document jokes among them ban that engine for the run. Unavailable feed: generation continues without memory.
+- Memes: templates of the last five memes are not offered; captions target 60 characters per line (28 Russian, 20 Chinese: percent-encoded URL limit). If one draft breaks either rule or had its caption cut, the other wins without an editor call; if both do, the editor still picks.
+- Author drafts and editor trims must meet the selected kind and structural constraints. Rhyme, comic quality and genre semantics are editorial instructions, not linguistic proofs.
 - Manual `text`, `meme`, `prose`, `verse`, `limerick`, `dialogue` and `parody` override the cycle.
 - Emergency Bacon fallback is plain text; failed runs and manual dispatches can shift the published mix. Text forms preserve the schema-v2 `kind: text` and line breaks. No stored records rewritten.
 - Meme templates from the existing allowlist, by name only; no new renderer or image provider.

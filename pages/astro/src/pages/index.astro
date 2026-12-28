@@ -113,6 +113,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   .topbar .pg-input{font-size:16px; display:inline-flex; align-items:center; min-height:36px; cursor:text}
   .topbar .pg-input input{width:3.4ch; border:0; padding:0; background:none; color:inherit; font:inherit}
   .topbar .pg-input:focus-within{background:var(--y); outline:3px solid var(--w); outline-offset:2px}
+  .topbar .pg-input input::placeholder{color:inherit; opacity:.45}
   .topbar .pg-input input:focus{outline:none}
   .topbar .pg-status{color:var(--r)}
   .topbar .clk{color:var(--g)}
@@ -294,7 +295,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 <div class="crt"><div class="scr-in">
   <div class="testbars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="topbar">
-    <span class="pages">TELEGAZETA <label class="pg pg-input">P<input data-teletext value="100" inputmode="numeric" pattern="[0-9]*" maxlength="3" size="3" autocomplete="off" enterkeyhint="go" aria-label="Numer strony telegazety" title="Wpisz numer strony, np. 200"></label> <a class="pg top-link" href="/teksty/" aria-label="P500 · TEKSTY">P500</a> <span class="pg-status" data-teletext-status role="status"></span></span>
+    <span class="pages">TELEGAZETA <label class="pg pg-input">P<input data-teletext value="100" placeholder="100" inputmode="numeric" pattern="[0-9]*" maxlength="3" size="3" autocomplete="off" enterkeyhint="go" aria-label="Numer strony telegazety" title="Wpisz numer strony, np. 200"></label> <a class="pg top-link" href="/teksty/" aria-label="P500 · TEKSTY">P500</a> <span class="pg-status" data-teletext-status role="status"></span></span>
     <time class="clk" id="clk">--:--:--</time>
   </div>
   <div class="masthead">
@@ -490,8 +491,9 @@ function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a
     document.getElementById("wxmeta").innerHTML =
       "odczuwalna <b>"+(feels!=null?feels+"&deg;":"&mdash;")+"</b> \u00b7 wiatr <b>"+(wind!=null?wind+" m/s":"&mdash;")+"</b> \u00b7 wilg. <b>"+(hum!=null?hum+"%":"&mdash;")+"</b>"
       +"<br>AQI <span class=\"aqi "+ac2+"\">"+ esc(av)+"</span>"+pollen;
-    const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Warsaw"}).format(new Date());
-    const next=(s.forecast&&Array.isArray(s.forecast.days)?s.forecast.days:[]).find(d=>d&&d.date>today);
+    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw"}).format(new Date());
+    const tomorrow=new Date(Date.parse(today+"T00:00:00Z")+864e5).toISOString().slice(0,10);
+    const next=(s.forecast&&Array.isArray(s.forecast.days)?s.forecast.days:[]).find(d=>d&&d.date===tomorrow);
     if(next&&next.tMaxC&&next.tMaxC.median!=null){
       const nc=COND[next.condition]||COND.unknown;
       const low=next.tMinC&&next.tMinC.median!=null?" / "+Math.round(next.tMinC.median)+"&deg;":"";

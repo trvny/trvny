@@ -30,7 +30,7 @@
     const href = PAGES[page] ?? cardHref(page);
     if (!href) {
       status.textContent = `P${page}: BRAK STRONY`;
-      input.select();
+      input.value = "";
       return;
     }
     status.textContent = "";
@@ -45,8 +45,12 @@
 
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
-  input.addEventListener("focus", () => input.select(), { signal });
-  input.addEventListener("blur", () => { input.value = home; }, { signal });
+  // Clear instead of select(): a tap collapses the selection and maxlength then eats every digit.
+  input.addEventListener("focus", () => { input.value = ""; }, { signal });
+  input.addEventListener("blur", () => {
+    input.value = home;
+    status.textContent = "";
+  }, { signal });
   input.addEventListener("input", () => {
     input.value = input.value.replace(/\D/g, "").slice(0, 3);
     status.textContent = "";
@@ -60,7 +64,7 @@
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target.closest?.("input, select, textarea, [contenteditable]")) return;
     if (document.querySelector('dialog[open], #trvny-nav-drawer[data-open="true"]')) return;
-    // Focus selects the current number; the browser then types this digit over it.
+    // Focus empties the field; the browser then types this digit into it.
     input.focus();
   }, { signal });
   document.addEventListener("astro:after-swap", () => lifecycle.abort(), { once: true });

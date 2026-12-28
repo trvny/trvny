@@ -11,7 +11,7 @@ function mount({ cards = [], drawerOpen = false } = {}) {
   const input = {
     defaultValue: "100", value: "100",
     addEventListener(name, callback) { events[name] = callback; },
-    focus() { focused = true; }, select() {}, blur() { events.blur(); },
+    focus() { focused = true; events.focus(); }, blur() { events.blur(); },
   };
   const status = { textContent: "" };
   const document = {
@@ -45,6 +45,16 @@ test("unknown page reports instead of navigating", () => {
   page.type("777");
   assert.deepEqual(page.visited, []);
   assert.equal(page.status.textContent, "P777: BRAK STRONY");
+  assert.equal(page.input.value, "", "ready for the next number");
+  page.input.blur();
+  assert.equal(page.status.textContent, "");
+  assert.equal(page.input.value, "100");
+});
+
+test("focus empties the field so maxlength never blocks typing", () => {
+  const page = mount();
+  page.input.focus();
+  assert.equal(page.input.value, "");
 });
 
 test("a digit anywhere focuses the field, except in shortcuts, inputs and the menu", () => {

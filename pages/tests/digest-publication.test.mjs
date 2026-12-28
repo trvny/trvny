@@ -28,6 +28,7 @@ const issues = [
   { id: '../bad', title: 'Invalid', description: 'Bad slug', date: '2026-11-02T00:00:00.000Z' },
 ];
 const textsPage = await readFile(new URL('../astro/dist/teksty/index.html', import.meta.url), 'utf8');
+const warsawDay = offset => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(Date.now() + offset * 86_400_000);
 const homeTargets = ['wxtemp', 'wxcond', 'wxmeta', 'wxnext', 'wxwarn']
   .map(id => `<div id="${id}"></div>`).join('');
 const homePage = `<html><head></head><body>${homeTargets}<nav class="fastext"></nav></body></html>`;
@@ -317,8 +318,8 @@ test('home aliases use one rewrite for publications and weather', async t => {
         weatherState: {
           ensemble: { tempC: { median: 7 }, condition: 'clear' },
           forecast: { days: [
-            { date: '2000-01-01', tMaxC: { median: -40 } },
-            { date: '2999-01-01', tMaxC: { median: 3.4 }, tMinC: { median: -2 }, precipProb: { median: 40 }, condition: 'rain' },
+            { date: warsawDay(0), tMaxC: { median: -40 } },
+            { date: warsawDay(1), tMaxC: { median: 3.4 }, tMinC: { median: -2 }, precipProb: { median: 40 }, condition: 'rain' },
           ] },
           warnings: [{ event: 'Test alert' }],
         },

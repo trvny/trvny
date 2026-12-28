@@ -92,8 +92,10 @@ function aqiClass(value: unknown): [string, string] {
 }
 
 function renderTomorrow(forecast: WeatherState["forecast"]): string {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
-  const day = (Array.isArray(forecast?.days) ? forecast.days : []).find((item) => String(item?.date) > today);
+  // sv-SE formats as YYYY-MM-DD, the key used by weather-feed.
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date());
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const day = (Array.isArray(forecast?.days) ? forecast.days : []).find((item) => item?.date === tomorrow);
   const high = roundMedian(day?.tMaxC);
   if (!day || high == null) return "";
   const low = roundMedian(day.tMinC);

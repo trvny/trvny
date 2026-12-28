@@ -20,6 +20,7 @@
   label{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;background:#ff5147;color:#04060a;font:700 16px "Silkscreen",monospace;cursor:text}
   label:focus-within{background:#f5e94e;outline:3px solid #e6e8ea;outline-offset:2px}
   input{width:3.4ch;border:0;padding:0;background:none;color:inherit;font:inherit;outline:none}
+  input::placeholder{color:inherit;opacity:.45}
   [role=status]{color:#ff5147}
   h1{margin:1rem 0 .5rem;color:#f5e94e;font:700 clamp(26px,7vw,44px)/1 "Silkscreen",monospace}
   p{margin:.5rem 0}
@@ -33,7 +34,7 @@
 <body>
 <main>
   <div class="bars" aria-hidden="true"></div>
-  <p class="top">TELEGAZETA <label>P<input data-teletext value="404" inputmode="numeric" pattern="[0-9]*" maxlength="3" size="3" autocomplete="off" enterkeyhint="go" aria-label="Numer strony telegazety"></label> <span data-teletext-status role="status"></span></p>
+  <p class="top">TELEGAZETA <label>P<input data-teletext value="404" placeholder="404" inputmode="numeric" pattern="[0-9]*" maxlength="3" size="3" autocomplete="off" enterkeyhint="go" aria-label="Numer strony telegazety"></label> <span data-teletext-status role="status"></span></p>
   <h1>BRAK STRONY</h1>
   <p>Pod tym adresem nic nie nadaje. Wpisz numer albo wybierz z listy.</p>
   <ul>

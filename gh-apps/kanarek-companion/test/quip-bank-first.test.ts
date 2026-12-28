@@ -161,10 +161,10 @@ test('size-specific siblings do not use up the sample', async () => {
 });
 
 test('recognises size words in every quip language', () => {
-  for (const quip of ['A tiny branch.', 'An enormous branch.', 'A gigantic diff.', 'Grandis mutatio.', 'Mała zmiana.', 'Ogromny PR.', 'Небольшая ветка.', '小分支。', 'Parva mutatio.']) {
+  for (const quip of ['A tiny branch.', 'An enormous branch.', 'A gigantic diff.', 'Grandis mutatio.', 'Mała zmiana.', 'Ogromny PR.', 'Небольшая ветка.', 'Duże zmiany.', 'Большая ветка.', '小分支。', 'Parva mutatio.']) {
     assert.equal(mentionsSize(quip), true, quip);
   }
-  for (const quip of ['The wire is quiet.', 'The minority report is green.', 'Małpa siedzi na kablu.', 'Kanarek czeka.', 'Канарейка ждёт.', '金丝雀在等。', 'Canaria silet.']) {
+  for (const quip of ['The wire is quiet.', 'The minority report is green.', 'Małpa siedzi na kablu.', 'Dużo spokoju na kablu.', 'Больше никаких сюрпризов.', '大家小心。', 'An ingenious bird.', 'Kanarek czeka.', 'Канарейка ждёт.', '金丝雀在等。', 'Canaria silet.']) {
     assert.equal(mentionsSize(quip), false, quip);
   }
 });

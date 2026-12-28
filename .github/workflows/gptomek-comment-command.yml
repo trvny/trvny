@@ -1,10 +1,16 @@
 name: GPTomek mailbox recovery
 run-name: >-
-  ${{ (github.event_name == 'workflow_dispatch' && inputs.comment_id != '' && format('GPTomek #{0} manual', inputs.comment_id)) || 'GPTomek mailbox cleanup' }}
+  ${{ (github.event_name == 'pull_request' && 'GPTomek mailbox cleanup tests') || (github.event_name == 'workflow_dispatch' && inputs.comment_id != '' && format('GPTomek #{0} manual', inputs.comment_id)) || 'GPTomek mailbox cleanup' }}
 
 on: # yamllint disable-line rule:truthy
   schedule:
     - cron: '23 3 * * *'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/gptomek-comment-command.yml'
+      - '.github/scripts/gptomek_mailbox_cleanup.py'
+      - '.github/scripts/test_gptomek_mailbox_cleanup.py'
   workflow_dispatch:
     inputs:
       comment_id:
@@ -36,7 +42,9 @@ jobs:
           set -euo pipefail
           [[ "$COMMENT_ID" =~ ^[1-9][0-9]{0,15}$ ]] || exit 1
           comment="$(gh api "repos/trvny/trvny/issues/comments/${COMMENT_ID}")"
-          jq -e '
+          cutoff="$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')"
+          jq -e --arg cutoff "$cutoff" '
+            .created_at > $cutoff and
             .issue_url == "https://api.github.com/repos/trvny/trvny/issues/203" and
             .user.login == "trvny" and .created_at == .updated_at and
             (.body | test("^\\s*```gptomek[ \\t]*\\r?\\n[\\s\\S]*?\\r?\\n```\\s*$"))
@@ -136,57 +144,38 @@ jobs:
         shell: bash
         run: exit 1
 
+  validate-cleanup:
+    if: github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.comment_id == '')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/gptomek_mailbox_cleanup.py
+            .github/scripts/test_gptomek_mailbox_cleanup.py
+          sparse-checkout-cone-mode: false
+      - name: Test cleanup policy
+        run: python3 -m unittest discover -s .github/scripts -p test_gptomek_mailbox_cleanup.py
+
   cleanup:
+    needs: validate-cleanup
     permissions:
+      contents: read
       issues: write
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.comment_id == '')
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.comment_id == ''))
     runs-on: ubuntu-slim
     timeout-minutes: 25
     steps:
-      - name: Remove failed commands older than seven days
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/gptomek_mailbox_cleanup.py
+          sparse-checkout-cone-mode: false
+      - name: Expire acknowledged failures and orphaned commands
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cutoff="$(date -u -d '7 days ago' '+%Y-%m-%dT%H:%M:%SZ')"
-          # Only transport bot failure reactions qualify, not user reactions.
-          gh api --paginate 'repos/trvny/trvny/issues/203/comments?per_page=100' \
-            --jq '.[] | select(.user.login == "trvny" and ((.reactions["-1"] // 0) > 0)) | .id' |
-            while IFS= read -r comment_id; do
-              bot_reactions="$(
-                gh api --paginate \
-                  "repos/trvny/trvny/issues/comments/${comment_id}/reactions?per_page=100" \
-                  --jq '.[] | select((.user.login == "github-actions[bot]" or .user.login == "gptomek[bot]") and .content == "-1") | .id'
-              )"
-              [[ -n "$bot_reactions" ]] || continue
-
-              # Re-read the comment immediately before removal. Never execute it.
-              comment="$(gh api "repos/trvny/trvny/issues/comments/${comment_id}")"
-              if ! jq -e --arg cutoff "$cutoff" '
-                .user.login == "trvny" and
-                .created_at <= $cutoff and
-                .updated_at <= $cutoff and
-                .created_at == .updated_at and
-                ((.reactions["-1"] // 0) > 0) and
-                (.body | test("^\\s*```gptomek[ \\t]*\\r?\\n[\\s\\S]*?\\r?\\n```\\s*$"))
-              ' <<<"$comment" >/dev/null; then
-                continue
-              fi
-              gh api --method DELETE "repos/trvny/trvny/issues/comments/${comment_id}" >/dev/null
-              echo "Removed expired GPTomek failure comment ${comment_id}"
-            done
-          # Prune diagnostic receipts only; never execute them.
-          gh api --paginate 'repos/trvny/trvny/issues/203/comments?per_page=100' \
-            --jq '.[] | select(.user.login == "gptomek[bot]" and (.body | test("<!-- gptomek-error:[0-9]+:[a-f0-9]{64} -->$"))) | .id' |
-            while IFS= read -r receipt_id; do
-              receipt="$(gh api "repos/trvny/trvny/issues/comments/${receipt_id}")"
-              if jq -e --arg cutoff "$cutoff" '
-                .user.login == "gptomek[bot]" and
-                .created_at <= $cutoff and .updated_at <= $cutoff and
-                .created_at == .updated_at and
-                (.body | test("<!-- gptomek-error:[0-9]+:[a-f0-9]{64} -->$"))
-              ' <<<"$receipt" >/dev/null; then
-                gh api --method DELETE "repos/trvny/trvny/issues/comments/${receipt_id}" >/dev/null
-              fi
-            done
+        run: python3 .github/scripts/gptomek_mailbox_cleanup.py

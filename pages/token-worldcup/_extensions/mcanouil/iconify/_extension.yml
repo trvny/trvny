@@ -1,6 +1,7 @@
 title: Iconify
 author: Mickaël Canouil
-version: 4.2.1
+version: 4.3.3
+source: mcanouil/quarto-iconify@4.3.3
 quarto-required: ">=1.5.57"
 contributes:
   shortcodes:

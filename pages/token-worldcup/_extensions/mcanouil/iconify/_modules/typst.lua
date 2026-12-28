@@ -17,6 +17,7 @@ local M = {}
 
 local str = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/string.lua'):gsub('%.lua$', ''))
 local log = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/logging.lua'):gsub('%.lua$', ''))
+local icon_name = require(quarto.utils.resolve_path('_modules/name.lua'):gsub('%.lua$', ''))
 
 --- Extension name constant
 local EXTENSION_NAME = 'iconify'
@@ -37,11 +38,13 @@ local TYPST_UNITS = {
 -- PATH / NAMING HELPERS
 -- ============================================================================
 
---- Resolve the Quarto project root. Falls back to the working directory for
---- single-file renders where no project is active.
+--- Resolve the Quarto project root. Falls back to the working directory when
+--- Quarto gives no project directory.
+--- `quarto.project.directory` gives the same value in Quarto 1 and Quarto 2,
+--- which does not set `QUARTO_PROJECT_DIR`.
 --- @return string
 local function project_base()
-  local base = os.getenv('QUARTO_PROJECT_DIR')
+  local base = quarto.project and quarto.project.directory
   if base == nil or base == '' then
     return '.'
   end
@@ -269,12 +272,22 @@ end
 
 --- Ensure an icon SVG is cached on disk, fetching it if needed.
 --- Refreshes the last-used stamp on every hit and write.
+---
+--- The set and the icon name reach both the API path and the cache file name,
+--- so each one has to be a single path segment. `resolve_reldir` keeps the
+--- cache directory inside the project, and this keeps the file name inside
+--- that directory.
+---
 --- @param set string
 --- @param icon string
 --- @param query string Pre-built query string (may be empty)
 --- @param options table Cache options resolved from `_schema.yml`
 --- @return string|nil Typst project-root-relative image path, or nil on failure
 function M.ensure_cached(set, icon, query, options)
+  if not icon_name.is_valid(set) or not icon_name.is_valid(icon) then
+    return nil
+  end
+
   local reldir = resolve_reldir(options)
   if reldir == nil then
     return nil
@@ -307,8 +320,8 @@ end
 
 --- Render an icon as a Typst `#image`, fetching/caching as needed.
 --- @param opts table Fields: set, icon, query, size_value, inline, alt,
----   fallback, options.
---- @return any Pandoc RawInline (Typst), Str (fallback), or Null
+---   fallback, options, follow_text (draw `currentColor` in the text fill).
+--- @return any Pandoc RawInline (Typst), Str (fallback), or an empty table
 function M.render(opts)
   local typst_path = M.ensure_cached(opts.set, opts.icon, opts.query, opts.options)
   if typst_path == nil then
@@ -321,7 +334,7 @@ function M.render(opts)
     if not str.is_empty(opts.fallback) then
       return pandoc.Str(opts.fallback)
     end
-    return pandoc.Null()
+    return {}
   end
 
   --- @type string
@@ -331,19 +344,31 @@ function M.render(opts)
   end
 
   --- @type string
-  local image_args = '"' .. str.escape_typst_string(typst_path) ..
-      '", height: ' .. height
+  local alt_arg = ''
   if not str.is_empty(opts.alt) then
-    image_args = image_args .. ', alt: "' .. str.escape_typst_string(opts.alt) .. '"'
+    alt_arg = ', alt: "' .. str.escape_typst_string(opts.alt) .. '"'
   end
 
   --- @type string
-  local code
-  if opts.inline then
-    code = '#box(baseline: 0.125em, image(' .. image_args .. '))'
-  else
-    code = '#image(' .. image_args .. ')'
+  local source = '"' .. str.escape_typst_string(typst_path) .. '"'
+  if opts.follow_text then
+    -- The SVG paints with `currentColor`, which Typst draws black. Read the
+    -- file and swap in the text fill, so the icon takes the colour of the text
+    -- around it (body, link or heading). `text.fill` needs a `context`, and
+    -- only a plain colour has a hex value; a gradient or a tiling falls back
+    -- to black, as the unmodified SVG would.
+    source = 'bytes(read(' .. source .. ').replace("currentColor", ' ..
+        'if type(text.fill) == color { text.fill.to-hex() } else { "#000000" })), ' ..
+        'format: "svg"'
   end
+
+  --- @type string
+  local image = 'image(' .. source .. ', height: ' .. height .. alt_arg .. ')'
+  if opts.inline then
+    image = 'box(baseline: 0.125em, ' .. image .. ')'
+  end
+  --- @type string
+  local code = (opts.follow_text and '#context ' or '#') .. image
   return pandoc.RawInline('typst', code)
 end
 

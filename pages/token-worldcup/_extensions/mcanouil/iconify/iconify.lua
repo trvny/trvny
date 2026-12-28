@@ -11,6 +11,8 @@ local str = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/string
 local log = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/logging.lua'):gsub('%.lua$', ''))
 local meta_mod = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/metadata.lua'):gsub('%.lua$', ''))
 local typst = require(quarto.utils.resolve_path('_modules/typst.lua'):gsub('%.lua$', ''))
+local css = require(quarto.utils.resolve_path('_modules/css.lua'):gsub('%.lua$', ''))
+local name_mod = require(quarto.utils.resolve_path('_modules/name.lua'):gsub('%.lua$', ''))
 local schema = require(quarto.utils.resolve_path('_vendor/quarto-wizard/schema.lua'):gsub('%.lua$', ''))
 local check = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/schema-check.lua'):gsub('%.lua$', ''))
 
@@ -175,19 +177,6 @@ local function resolve_size(size)
     return ''
   end
   return 'font-size: ' .. value .. ';'
-end
-
---- Validate an Iconify icon or set name.
---- Matches the pattern enforced by the Iconify Web Component itself
---- (`/^[a-z0-9]+(-[a-z0-9]+)*$/`): lowercase letters or digits separated
---- by single hyphens, with no leading or trailing hyphen.
---- @param value string
---- @return boolean
-local function is_valid_iconify_name(value)
-  if value == nil or value == '' then return false end
-  if value:find('%-%-') then return false end
-  if value:sub(1, 1) == '-' or value:sub(-1) == '-' then return false end
-  return value:match('^[a-z0-9-]+$') ~= nil
 end
 
 --- Read an attribute value with a surrounding quote pair removed.
@@ -388,7 +377,7 @@ end
 --- @param decorative boolean Whether the icon is marked decorative
 --- @param kwargs table<string, any> Key-value options for the icon
 --- @param meta table<string, any> Document metadata
---- @return any Pandoc RawInline (Typst), Str (fallback) or Null
+--- @return any Pandoc RawInline (Typst), Str (fallback) or an empty table
 local function render_typst(icon, set, default_label, decorative, kwargs, meta)
   --- @type string
   local size_raw = resolve_size_value(get_iconify_options('size', kwargs, meta))
@@ -410,7 +399,7 @@ local function render_typst(icon, set, default_label, decorative, kwargs, meta)
     --- @type string
     local style = get_iconify_options('style', kwargs, meta)
     if not str.is_empty(style) then
-      colour = str.trim(style:match('color%s*:%s*([^;]+)') or '')
+      colour = css.declaration(style, 'color')
     end
   end
 
@@ -445,6 +434,7 @@ local function render_typst(icon, set, default_label, decorative, kwargs, meta)
     set = set,
     icon = icon,
     query = typst.build_query(params),
+    follow_text = str.is_empty(colour),
     size_value = size_value,
     inline = str.is_empty(inline) or inline ~= 'false',
     alt = alt,
@@ -468,7 +458,7 @@ end
 --- @param args table<integer, any> Icon arguments (icon set and name)
 --- @param kwargs table<string, any> Key-value options for the icon
 --- @param meta table<string, any> Document metadata
---- @return any Pandoc RawInline for HTML or Pandoc Null for other formats
+--- @return any Pandoc RawInline for HTML or an empty table for other formats
 local function render_icon(args, kwargs, meta)
 
   -- Checked before the format gate below, so a call with no icon is handled
@@ -478,7 +468,7 @@ local function render_icon(args, kwargs, meta)
   -- The schema check has reported this to the author; there is nothing to add
   -- here beyond not reading a first argument that is not there.
   if #args == 0 or str.is_empty(str.stringify(args[1])) then
-    return pandoc.Null()
+    return {}
   end
 
   -- HTML (excluding epub which will not host the Web Component) renders the
@@ -489,7 +479,7 @@ local function render_icon(args, kwargs, meta)
   --- @type boolean
   local is_typst = quarto.doc.is_format('typst')
   if not is_html and not is_typst then
-    return pandoc.Null()
+    return {}
   end
 
   --- @type string
@@ -519,8 +509,10 @@ local function render_icon(args, kwargs, meta)
   end
 
   -- Validate icon and set names. Invalid names still render so that authors
-  -- can see what went wrong in the output, but a warning is emitted.
-  if not is_valid_iconify_name(set) then
+  -- can see what went wrong in the output, but a warning is emitted. Typst
+  -- renders the fallback instead, because the Typst module refuses a name
+  -- that is not a single path segment.
+  if not name_mod.is_valid(set) then
     log.log_warning(
       EXTENSION_NAME,
       'Icon set name "' .. set .. '" is invalid. ' ..
@@ -528,7 +520,7 @@ local function render_icon(args, kwargs, meta)
       'The icon will likely fail to load.'
     )
   end
-  if not is_valid_iconify_name(icon) then
+  if not name_mod.is_valid(icon) then
     log.log_warning(
       EXTENSION_NAME,
       'Icon name "' .. icon .. '" is invalid. ' ..
@@ -666,9 +658,8 @@ end
 --- @param args table<integer, any> Icon arguments (icon set and name)
 --- @param kwargs table<string, any> Key-value options for the icon
 --- @param meta table<string, any> Document metadata
---- @return any Pandoc RawInline for HTML or Pandoc Null for other formats
+--- @return any Pandoc RawInline for HTML or an empty table for other formats
 local function iconify(args, kwargs, meta)
-  checker:options(meta)
   args = recover_kwargs(args, kwargs)
   checker:call('iconify', args, kwargs)
   return render_icon(args, kwargs, meta)
@@ -678,13 +669,12 @@ end
 --- @param args table<integer, any> Icon arguments (the icon is a preset, so these are read only for attributes a metadata field left unparsed)
 --- @param kwargs table<string, any>|nil Key-value options that might override default styling
 --- @param meta table<string, any> Document metadata
---- @return any Pandoc RawInline for HTML or Pandoc Null for other formats
+--- @return any Pandoc RawInline for HTML or an empty table for other formats
 local function iconify_quarto(args, kwargs, meta)
   --- @type table<integer, string>
   local quarto_args = { 'simple-icons:quarto' }
   --- @type table<string, any>
   local quarto_kwargs = kwargs or {}
-  checker:options(meta)
   recover_kwargs(args, quarto_kwargs)
   checker:call('quarto', {}, quarto_kwargs)
   -- A decorative icon carries neither, and setting them here would re-introduce
@@ -710,8 +700,10 @@ local function iconify_quarto(args, kwargs, meta)
   return render_icon(quarto_args, quarto_kwargs, meta)
 end
 
+--- `check.shortcode` checks the document options once and renders nothing when
+--- `extensions.iconify.enabled` is false.
 --- @type table<string, function>
 return {
-  ['iconify'] = iconify,
-  ['quarto'] = iconify_quarto
+  ['iconify'] = check.shortcode(checker, iconify),
+  ['quarto'] = check.shortcode(checker, iconify_quarto)
 }

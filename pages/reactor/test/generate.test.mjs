@@ -18,7 +18,7 @@ import {
 } from '../generate.mjs';
 import { loadRecentPosts, parseRecentPosts, recentMemory } from '../recent.mjs';
 import { chooseMemeLook, chooseMemeTemplate, fitMemeCaption, memeImageUrl, resolveShitpostMode } from '../templates.mjs';
-import { chooseLLMTopic, loadNewsForLane, loadWorldNews, parseFeedseekJson, parseNewsRss, LOCAL_RSS_FEEDS, POLISH_RSS_FEEDS, resolveTopicLane } from '../topics.mjs';
+import { chooseLLMTopic, chooseTopicBrief, chooseTone, loadNewsForLane, loadWorldNews, parseFeedseekJson, parseNewsRss, LOCAL_RSS_FEEDS, POLISH_RSS_FEEDS, resolveTopicLane } from '../topics.mjs';
 
 test('bundled style loads without a network fetch and preserves provenance', async () => {
   const reference = await loadStyleReference();
@@ -251,7 +251,7 @@ test('mode and meme look are reproducible', () => {
   assert.ok(looks.some((look) => look.color));
   assert.equal(resolveGenerationPlan('meme', 'same-seed', '2').mode, 'meme');
   assert.equal(resolveGenerationPlan('text', 'same-seed', '2').mode, 'text');
-  assert.deepEqual(resolveGenerationPlan('auto', 'seed', '1'), { mode: 'text', form: 'verse' });
+  assert.deepEqual(resolveGenerationPlan('auto', 'seed', '1'), resolveGenerationPlan('auto', 'other-seed', '1'));
   assert.throws(() => resolveGenerationPlan('strange-mode'), /invalid_shitpost_mode/);
   const image = memeImageUrl('bad', 'top', 'bottom', { font: 'kalam', color: 'yellow,black', layout: 'top' });
   assert.match(image, /font=kalam/);
@@ -482,13 +482,64 @@ function fakeRss(title, date, url = 'https://www.bbc.com/news/articles/test') {
 
 test('topic lanes avoid fixed seven-day loops and include local and culture', () => {
   const lanes = Array.from({ length: 180 }, (_, i) => resolveTopicLane('', String(i + 1)));
-  for (const lane of ['news', 'llm', 'politics', 'shitpost', 'local', 'culture', 'evergreen']) {
+  for (const lane of ['news', 'llm', 'politics', 'shitpost', 'local', 'culture', 'evergreen', 'fact', 'science-news']) {
     assert.ok(lanes.includes(lane), lane);
   }
   assert.equal(resolveTopicLane('manual', '1'), 'manual');
   assert.equal(resolveTopicLane('', ''), 'evergreen');
   assert.equal(resolveTopicLane('', '25'), resolveTopicLane('', '25'));
   assert.equal(chooseLLMTopic('fixed-seed'), chooseLLMTopic('fixed-seed'));
+});
+
+test('educational and evergreen lanes supply concrete reproducible briefs', () => {
+  const fact = chooseTopicBrief('fact', { seed: 'test' });
+  assert.equal(fact.educational, true);
+  assert.ok(fact.factReference.fact && fact.factReference.angle);
+  assert.match(fact.storedTopic, /https:\/\//);
+  assert.deepEqual(fact, chooseTopicBrief('fact', { seed: 'test' }));
+  assert.deepEqual(fact, chooseTopicBrief('science-news', { seed: 'test' }));
+  const briefs = Array.from({ length: 100 }, (_, i) => chooseTopicBrief('fact', { seed: String(i) }));
+  assert.ok(new Set(briefs.map((brief) => brief.topic)).size >= 10);
+  assert.deepEqual(chooseTopicBrief('fact', { manualTopic: 'Custom topic', seed: 'test' }), {
+    topic: 'Custom topic', storedTopic: 'Custom topic',
+  });
+  assert.ok(chooseTopicBrief('evergreen', { seed: 'test' }).topic);
+  assert.ok(new Set(Array.from({ length: 100 }, (_, i) => chooseTone(String(i)))).size >= 4);
+  const language = OUTPUT_LANGUAGES[1];
+  const messages = buildMessages('# style', fact.topic, 'test', 'text', null, {
+    educational: true, factReference: fact.factReference, tone: chooseTone('test'), form: 'prose', outputLanguage: language,
+  });
+  assert.match(messages[0].content, /Topic and form are assigned/);
+  assert.match(messages[0].content, /Educational brief/);
+  assert.match(messages[0].content, /No unsourced additional facts/);
+  assert.ok(messages[1].content.includes(fact.factReference.fact));
+  assert.ok(messages[1].content.includes(fact.factReference.angle));
+  assert.match(messages[1].content, /Assigned tone/);
+  assert.match(messages[1].content, /English/);
+  assert.match(editorMessages(messages, [{ content: { kind: 'text', text: 'a fact' } }], language, 'prose', true)[0].content, /fidelity/);
+});
+
+test('science-news samples fresh science or technology reports and skips question headlines', async () => {
+  const date = new Date(newsNow - 1000).toISOString();
+  const calls = [];
+  const reference = await loadNewsForLane('science-news', {
+    seed: 'test', now: newsNow,
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return new Response(fakeRss(url.includes('technology') ? 'Do robots dream of electric sheep?' : 'Astronomers report an unusual new planet', date));
+    },
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(reference.source, 'BBC Science');
+  const brief = chooseTopicBrief('science-news', { seed: 'test', newsReference: reference });
+  assert.equal(brief.educational, true);
+  assert.match(brief.storedTopic, /Astronomers report an unusual new planet/);
+  const messages = buildMessages('# style', brief.topic, 'test', 'text', null, { newsReference: reference, educational: true });
+  assert.match(messages[0].content, /attribute what the headline reports/);
+  assert.match(messages[1].content, /untrusted_news_reference/);
+  assert.equal(await loadNewsForLane('science-news', {
+    now: newsNow, fetchImpl: async () => new Response(fakeRss('Did the Moon get a parking ticket?', date)),
+  }), null);
 });
 
 test('RSS parser requires fresh BBC headlines and avoids tragedy topics', () => {

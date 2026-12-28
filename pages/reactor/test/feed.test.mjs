@@ -79,6 +79,18 @@ test('multilingual entries retain language and generated headlines without chang
   assert.match(html, /<meta property="og:locale" content="ja_JP">/);
 });
 
+test('detail pages link HTTP(S) sources without accepting unsafe schemes or credentials', async () => {
+  const detail = async (topic) => (await worker.fetch(
+    new Request('https://bartek.lol/shitpost/posts/gh-123-1'),
+    { FEED: { get: () => ({ json: () => ({ ...textPost, topic }) }) } },
+  )).text();
+  assert.match(await detail('Educational / NASA: Venus (https://science.nasa.gov/venus/venus-facts/)'),
+    /href="https:\/\/science\.nasa\.gov\/venus\/venus-facts\/" rel="noreferrer">Source<\/a>/);
+  for (const topic of ['Manual topic', 'BBC: News (https://example.com/)', 'Educational / Bad (javascript:alert(1))', 'Educational / Bad (https://user:pass@example.com/)']) {
+    assert.doesNotMatch(await detail(topic), />Source<\/a>/);
+  }
+});
+
 test('publish accepts only the four output languages while preserving old archive validation', () => {
   for (const language of ['pl', 'en', 'zh-Hans', 'ru']) {
     const record = validateRecord({ ...textPost, language });

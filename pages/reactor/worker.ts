@@ -14,6 +14,7 @@ import {
 import { fitMemeCaption, getMemeTemplate, memeImageUrl, normalizeMemeLook } from './templates.mjs';
 import { PUBLIC_ORIGIN as SITE_URL, HUB_ORIGIN, HUB_REACTOR_PATH, READER_URL, WORKER_ORIGIN, PUBLISH_AUDIENCE as OIDC_AUDIENCE, POST_ID_PATTERN, POST_ID } from './urls.mjs';
 import { OUTPUT_LANGUAGES } from './languages.mjs';
+import { educationalSourceHref } from './source-topic.mjs';
 import { authorBadge, postAuthor, BADGE_ORIGIN } from './social/authors.mjs';
 
 const REACTOR_HOSTS = new Set([SITE_URL, WORKER_ORIGIN].map(origin => new URL(origin).hostname));
@@ -441,6 +442,7 @@ function postView(post: PublishedPost, basePath: string) {
     alt: cleanXml(postAlt(post)),
     published: cleanXml(post.published_at),
     authorBadge: authorBadge(postAuthor(post)),
+    sourceHref: educationalSourceHref(post.topic),
   };
 }
 

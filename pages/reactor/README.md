@@ -25,7 +25,7 @@
 2. `generate.mjs` uses compact Chinese-language craft notes in bundled `style-reference.md` + an untrusted reference data contract; no runtime style download or override. Published records retain their `skill.source` and the local asset SHA-256; generation rules own the output schema.
 3. Action calls the authenticated public proxy at `automation.travny.workers.dev` with synthetic model `kanarek-shitpost-free`.
    - Two authors + editor: two complete drafts from different providers, then one pick via `kanarek-judge-free` on a third provider. Draft order is seeded.
-   - Editor gets the original source context, selected language/form and both drafts; returns a pick and an optional trim. Trims may only delete words (checked in code); a rewrite is ignored and the author's text published. No fourth model stage.
+   - Editor gets the same assigned topic, tone, language/form and source context as both authors; returns a pick and an optional trim. Trims may only delete words (checked in code); a rewrite is ignored. Educational runs prioritize factual fidelity and disallow trims. No fourth model stage.
    - Invalid first draft: second author is the rescue, no pick. Failed second author, or missing/same provider identity: first draft published alone. Unusable editor: first draft wins. Router transport retries and internal free-provider failover remain possible. Exhausted transient HTTP failures use only the request-level retry; no extra outer retry loop.
    - The losing draft and editor metadata use the existing private R2 `editorial/gh-<run_id>-<attempt>.json` runner_up/winner contract; nothing archived for a single draft. Public feed remains final-only. Job cap: 90 minutes.
 4. `kanarek-companion` forwards the call via its same-account Service Binding to private `kanarek-review`, owner of the shared provider inventory, shitpost task policy, credentials and cooldowns. Workers AI excluded: account allocation reserved for Botek.
@@ -74,15 +74,17 @@ New records use schema v2 and contain only finished publishable content:
 
 Scheduled runs use `auto`.
 
-- Topic lanes use a reproducible hash, not the fixed seven-run cycle: world news, politics, public meme threads, local Chrzanów-area events, Polish Wikipedia/culture, AI self-roasts and evergreen absurdity.
+- Topic lanes use a reproducible hash: world news, politics, public meme threads, local Chrzanów-area events, Polish Wikipedia/culture, AI self-roasts, concrete evergreen premises, curated facts and science/technology headlines. Three of 13 weighted slots are educational (~23%).
 - Sources are sampled before their recent entries to prevent large feeds from dominating; manual topics still win.
 - Headlines must be no older than 48 hours, and direct victim-harm stories are filtered.
 - BBC RSS, Feedseek Reuters/Euronews/Wikipedia, TVP/PAP/Gov.pl/Wykop, DoRzeczy, wPolityce, and public meme feeds provide untrusted titles only.
 - Local topics use Google News RSS, including site-scoped searches for `przelom.pl` and `chrzanow.naszemiasto.pl`, plus Chrzanów, Trzebinia, Libiąż and Alwernia.
-- A missing or stale source never blocks generation. Source headlines remain in entry metadata; fictional allegations are forbidden.
+- A missing or stale source never blocks generation: concrete fictional premises or sourced evergreen facts replace failed feeds. Source URLs remain in entry metadata; new educational entries link them on detail pages.
+- Educational briefs: `facts.mjs` holds narrow, sourced claims plus a concrete comic angle (practical knowledge, nature, physics, cosmic absurdity). `science-news` samples fresh BBC science/technology headlines, skips questions and falls back to a curated fact if unavailable. Authors must actually teach the supplied fact or reported insight; satire clearly separated from fact. No unrelated MySaaS context. The editor prioritizes fidelity; this is editorial guidance, not a semantic fact checker.
+- The generator assigns topic, tone (including dark humor), language and form before calling either author. Both authors work on the same brief; manual topics and forms still take precedence.
 - Politics matches include scandals, corruption, municipal government and everyday institutions.
 
-Scheduled `auto` runs follow a 20-run form cycle: seven prose, four memes, two pocket verses (3–6 lines), two limericks (five lines, AABBA requested), three dialogues (2–6 speaker-labelled lines), and two parodies (3+ lines). One verse slot every five runs.
+Scheduled `auto` runs use seeded shuffled 20-run bags: seven prose, four memes, two pocket verses (3–6 lines), two limericks (five lines, AABBA requested), three dialogues (2–6 speaker-labelled lines), and two parodies (3+ lines). One randomized verse slot per five-run block; no fixed repeating order.
 
 - Recent memory (`recent.mjs`): last 15 titles and summaries from the public `feed.json` (same posts as IBC `reactor_list`, no token) go to authors and editor as untrusted do-not-repeat context. Four or more office/permit/document jokes among them ban that engine for the run. Unavailable feed: generation continues without memory.
 - Memes: templates of the last five memes are not offered; captions target 60 characters per line (28 Russian, 20 Chinese: percent-encoded URL limit). If one draft breaks either rule or had its caption cut, the other wins without an editor call; if both do, the editor still picks.
@@ -90,10 +92,10 @@ Scheduled `auto` runs follow a 20-run form cycle: seven prose, four memes, two p
 - Manual `text`, `meme`, `prose`, `verse`, `limerick`, `dialogue` and `parody` override the cycle.
 - Emergency Bacon fallback is plain text; failed runs and manual dispatches can shift the published mix. Text forms preserve the schema-v2 `kind: text` and line breaks. No stored records rewritten.
 - Meme templates from the existing allowlist, by name only; no new renderer or image provider.
-- Model-facing generation and editor rules stay compact Simplified Chinese; public languages remain Polish, English, Simplified Chinese and Russian. `style-reference.md` and `taste-profile.json` provide compact Chinese-language craft context.
+- Model-facing generation and editor rules retain compact Simplified Chinese craft notes and an English assigned brief; public languages remain Polish, English, Simplified Chinese and Russian. `style-reference.md` and `taste-profile.json` provide compact Chinese-language craft context.
 - Editorial target: usually one to three sharp sentences (about 120–450 characters), one concrete anchor, one coherent surreal turn; **soft writing preference**, not a new fixed template.
 - The existing 2,400-character validation ceiling stays compatible with older drafts and retries; generation and judging should trim filler; the prompt explicitly forbids padding to the limit.
-- Unchanged: news and community lanes, source freshness, language rotation, provider routing, published archives, fallback semantics.
+- Unchanged: source freshness, language rotation, provider routing, published archives, fallback semantics.
 
 ## Bacon Ipsum emergency mode
 

@@ -8,14 +8,18 @@ import {
 
 const draft = (text) => JSON.stringify({ kind: 'text', text });
 
-test('auto cycle has balanced forms with no long verse drought', () => {
-  const plans = Array.from({ length: 40 }, (_, i) => resolveGenerationPlan('auto', 'seed', String(i + 1)));
-  const count = Object.fromEntries(['prose', 'meme', 'verse', 'limerick', 'dialogue', 'parody']
-    .map((form) => [form, plans.slice(0, 20).filter((plan) => plan.form === form).length]));
-  assert.deepEqual(count, { prose: 7, meme: 4, verse: 2, limerick: 2, dialogue: 3, parody: 2 });
-  assert.deepEqual(plans.slice(0, 20), plans.slice(20));
-  assert.ok(plans.every((plan, i) => !i || plan.form !== plans[i - 1].form));
-  assert.ok(plans.every((plan, i) => i % 5 !== 0 || ['verse', 'limerick'].includes(plan.form)));
+test('auto shuffles balanced forms while reserving a verse in each five-run block', () => {
+  const plans = Array.from({ length: 60 }, (_, i) => resolveGenerationPlan('auto', 'seed', String(i + 1)));
+  for (let i = 0; i < plans.length; i += 20) {
+    const count = Object.fromEntries(['prose', 'meme', 'verse', 'limerick', 'dialogue', 'parody']
+      .map((form) => [form, plans.slice(i, i + 20).filter((plan) => plan.form === form).length]));
+    assert.deepEqual(count, { prose: 7, meme: 4, verse: 2, limerick: 2, dialogue: 3, parody: 2 });
+  }
+  assert.notDeepEqual(plans.slice(0, 20), plans.slice(20, 40));
+  for (let i = 0; i < plans.length; i += 5) {
+    assert.equal(plans.slice(i, i + 5).filter(({ form }) => ['verse', 'limerick'].includes(form)).length, 1);
+  }
+  assert.deepEqual(resolveGenerationPlan('auto', 'retry-seed', '28'), plans[27]);
   for (const form of ['text', 'meme', 'prose', 'verse', 'limerick', 'dialogue', 'parody']) {
     assert.deepEqual(resolveGenerationPlan(form, 'seed', '12'), { mode: form === 'meme' ? 'meme' : 'text', form });
   }

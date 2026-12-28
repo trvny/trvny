@@ -78,6 +78,17 @@ test('the editor may delete words but never rewrite', async () => {
   assert.equal(isTrim({ kind: 'text', text: 'same' }, { kind: 'text', text: 'same!' }), false);
 });
 
+test('educational editing prioritizes fact fidelity and cannot trim the factual anchor', async () => {
+  const text = 'Venus takes 243 Earth days to spin once. My alarm clock resigned.';
+  const first = { ...author, content: textDraft(text) };
+  const second = { ...rival, content: textDraft(text) };
+  const fake = routerFake([first, second, editor(pick(0, 'My alarm clock resigned.'))]);
+  const result = await run(fake, { educational: true });
+  assert.equal(result.content.text, text);
+  assert.equal(result.editorial.revised, false);
+  assert.match(fake.calls[2].messages[0].content, /Prioritize fidelity/);
+});
+
 test('failed second author publishes the first without an editor', async () => {
   for (const response of [
     { status: 429 },
@@ -131,7 +142,8 @@ test('no valid author preserves router error for Bacon fallback', async () => {
 });
 
 test('scheduled limerick author and editor receive the same form and source context', async () => {
-  const { mode, form } = resolveGenerationPlan('auto', 'seed', '6');
+  const { mode, form } = Array.from({ length: 20 }, (_, i) =>
+    resolveGenerationPlan('auto', 'seed', String(i + 1))).find((plan) => plan.form === 'limerick');
   assert.equal(form, 'limerick');
   const parse = (raw) => parseContent(raw, { mode, form });
   const body = 'A cat found a chair\nThe chair filed a prayer\nA clerk with a pen\nDeclared it a hen\nAnd taxed the remaining air';

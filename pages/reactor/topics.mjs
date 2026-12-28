@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { EDUCATIONAL_FACTS } from './facts.mjs';
+import { educationalSourceTopic } from './source-topic.mjs';
 
 export const NEWS_FEEDS = Object.freeze([
   { name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -83,12 +85,77 @@ export function resolveTopicLane(manualTopic = '', runNumber = '') {
   const number = Number(String(runNumber).trim());
   if (!Number.isSafeInteger(number) || number < 1) return 'evergreen';
   // Irregular but reproducible distribution; no seven-day content treadmill.
-  const lanes = ['news', 'shitpost', 'local', 'politics', 'news', 'shitpost', 'culture', 'local', 'llm', 'evergreen'];
+  const lanes = ['news', 'shitpost', 'local', 'politics', 'news', 'shitpost', 'culture', 'local', 'llm', 'evergreen', 'fact', 'fact', 'science-news'];
   return lanes[hashIndex('lane:' + number, lanes.length)];
 }
 
 export function chooseLLMTopic(seed = '') {
   return LLM_TOPICS[hashIndex('llm:' + seed, LLM_TOPICS.length)];
+}
+
+const EVERGREEN_TOPICS = Object.freeze([
+  'A washing machine holds a funeral for a permanently missing sock.',
+  'A railway timetable is written by a pigeon that has never taken a train.',
+  'A factory conveyor belt refuses to accept a pallet of existential dread.',
+  'An automatic checkout machine is forced to buy its own groceries.',
+  'A car navigation system tries to explain why it has a fear of roundabouts.',
+  'A haunted fridge complains that its ghost keeps the door open.',
+  'A museum exhibits the last surviving USB cable that fits on the first attempt.',
+  'A football referee discovers that the ball has lodged a formal complaint against gravity.',
+  'A vending machine develops a hostile relationship with an exact-change coin.',
+  'A weather forecast is delivered by a cloud that has committed to remote work.',
+  'A lost shopping cart starts an expedition to the edge of the observable car park.',
+  'A houseplant publishes its brutally pessimistic annual growth report.',
+]);
+
+const TONES = Object.freeze([
+  'Dry absurdity with an understated punchline.',
+  'Dark humor about systems, objects or cosmic indifference, never real victims.',
+  'Surreal escalation with internally coherent logic.',
+  'Deadpan irony and a sudden reversal.',
+  'Playful, sharp observational humor.',
+]);
+
+export function chooseTone(seed = '') {
+  return TONES[hashIndex('tone:' + seed, TONES.length)];
+}
+
+export function chooseTopicBrief(lane, { manualTopic = '', seed = '', newsReference = null, shitpostReference = null } = {}) {
+  const manual = String(manualTopic).trim();
+  if (manual) return { topic: manual, storedTopic: manual };
+  if (lane === 'fact' || (lane === 'science-news' && !newsReference)) {
+    const factReference = EDUCATIONAL_FACTS[hashIndex('fact:' + seed, EDUCATIONAL_FACTS.length)];
+    return {
+      topic: factReference.topic,
+      storedTopic: educationalSourceTopic(factReference.source, factReference.topic, factReference.url),
+      educational: true,
+      factReference,
+    };
+  }
+  if (newsReference) {
+    return {
+      topic: lane === 'science-news'
+        ? 'Explain the concrete reported science or technology development in the selected headline.'
+        : 'Satirize the concrete event in the selected headline, without retelling it.',
+      storedTopic: lane === 'science-news'
+        ? educationalSourceTopic(newsReference.source, newsReference.title, newsReference.url)
+        : `${lane === 'politics' ? 'Polish politics / ' : ''}${newsReference.source}: ${newsReference.title} (${newsReference.url})`,
+      educational: lane === 'science-news',
+    };
+  }
+  if (shitpostReference) return {
+    topic: 'Create a new absurd observation inspired by the selected community headline; do not copy it.',
+    storedTopic: `${shitpostReference.source}: ${shitpostReference.title} (${shitpostReference.url})`,
+  };
+  if (lane === 'llm') return { topic: chooseLLMTopic(seed), storedTopic: null };
+  if (lane === 'politics') return {
+    topic: 'A fictional Polish town replaces its public noticeboard with an unreadable instruction manual; no real allegations.',
+    storedTopic: null,
+  };
+  return {
+    topic: EVERGREEN_TOPICS[hashIndex('evergreen:' + seed, EVERGREEN_TOPICS.length)],
+    storedTopic: null,
+  };
 }
 
 function decodeXml(value) {
@@ -233,6 +300,7 @@ async function loadFeed(feed, { now, fetchImpl, politicsOnly, onDiagnostic }) {
 export async function loadNewsForLane(lane, { seed = '', now = Date.now(), fetchImpl = fetch, onDiagnostic = null } = {}) {
   const feedPools = {
     news: [...NEWS_FEEDS, ...FEEDSEEK_FEEDS.news],
+    'science-news': NEWS_FEEDS.filter(({ name }) => ['BBC Science', 'BBC Technology'].includes(name)),
     politics: [...FEEDSEEK_FEEDS.politics, ...POLISH_RSS_FEEDS],
     shitpost: FEEDSEEK_FEEDS.shitpost,
     local: LOCAL_RSS_FEEDS,
@@ -244,7 +312,10 @@ export async function loadNewsForLane(lane, { seed = '', now = Date.now(), fetch
     now, fetchImpl, politicsOnly: lane === 'politics', onDiagnostic,
   })));
   // Sample publisher first, then story: busy feeds cannot drown out small ones.
-  const available = batches.filter((batch) => batch.length);
+  // Question/teaser headlines do not establish an educational takeaway.
+  const available = (lane === 'science-news'
+    ? batches.map((batch) => batch.filter(({ title }) => !title.includes('?')))
+    : batches).filter((batch) => batch.length);
   if (!available.length) {
     onDiagnostic?.({ event: 'lane_no_usable_sources', lane, sources: feeds.length });
     return null;

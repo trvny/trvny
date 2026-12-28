@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
   DEFAULT_MODEL, EDITOR_MODEL, generateEditedShitpost, parseContent,
-  parseEditorRevision, parseDraftForRun, buildMessages, resolveGenerationPlan,
+  isOnBrief, isTrim, parseEditorVerdict, parseDraftForRun, buildMessages, resolveGenerationPlan,
 } from '../generate.mjs';
 
 const textDraft = (text) => JSON.stringify({ kind: 'text', text });
-const edit = (text) => JSON.stringify({ why: 'sharper turn', revision: { kind: 'text', text } });
+const pick = (index, trim = null) => JSON.stringify({ why: 'sharper turn', pick: index, trim: trim && { kind: 'text', text: trim } });
 const parse = (content) => parseContent(content, { mode: 'text' });
 
 function routerFake(responses) {
@@ -26,44 +26,77 @@ function routerFake(responses) {
   return { calls, fetchImpl };
 }
 const author = { provider: 'aihubmix', content: textDraft('first draft') };
+const rival = { provider: 'openrouter', content: textDraft('second draft') };
 const editor = (content, provider = 'groq') => ({ provider, content });
+// Seed order: 'a' presents [author, rival], 'b' the reverse; both are asserted below.
+const ordered = ['a', 'b', 'c', 'd', 'e', 'f'];
 const run = (fake, options = {}) => generateEditedShitpost({
   endpoint: 'https://example.test', token: 't', messages: [], parse,
   fetchImpl: fake.fetchImpl, sleepImpl: async () => {}, log: () => {}, ...options,
 });
 
-test('one author and one distinct editor cooperate on the same draft', async () => {
-  const fake = routerFake([author, editor(edit('final joke'))]);
-  const result = await run(fake);
-  assert.deepEqual(fake.calls.map(({ model, exclude }) => [model, exclude]), [
-    [DEFAULT_MODEL, ''], [EDITOR_MODEL, 'aihubmix'],
-  ]);
-  assert.match(fake.calls[1].messages[1].content, /first draft/);
-  assert.equal(result.content.text, 'final joke');
-  assert.equal(result.provider, 'groq');
-  assert.equal(result.editorial.pick, 1);
-  assert.equal(result.editorial.candidates[0].content.text, 'first draft');
-  assert.equal(result.editorial.candidates[1].content.text, 'final joke');
-  assert.equal(result.editorial.revised, true);
-  assert.equal(result.editorial.judge.provider, 'groq');
+test('two distinct authors compete and a third provider picks', async () => {
+  const seen = new Set();
+  for (const seed of ordered) {
+    for (const index of [0, 1]) {
+      const fake = routerFake([author, rival, editor(pick(index))]);
+      const result = await run(fake, { seed });
+      assert.deepEqual(fake.calls.map(({ model }) => model), [DEFAULT_MODEL, DEFAULT_MODEL, EDITOR_MODEL]);
+      assert.equal(fake.calls[1].exclude, 'aihubmix');
+      assert.deepEqual(fake.calls[2].exclude.split(',').sort(), ['aihubmix', 'openrouter']);
+      const winner = result.editorial.candidates[index];
+      assert.equal(result.content.text, winner.content.text);
+      assert.equal(result.provider, winner.provider);
+      assert.equal(result.editorial.pick, index);
+      assert.equal(result.editorial.revised, false);
+      assert.equal(result.editorial.judge.provider, 'groq');
+      seen.add(result.editorial.candidates[0].provider);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['aihubmix', 'openrouter']);
 });
 
-test('keep, invalid editor, same provider, unknown provider or quota leaves author intact', async () => {
+test('the editor may delete words but never rewrite', async () => {
+  const long = { ...author, content: textDraft('The cat, frankly, filed a very long complaint.') };
+  const longRival = { ...rival, content: textDraft('The cat, frankly, filed a very long complaint.') };
+  const trimmed = await run(routerFake([long, longRival, editor(pick(0, 'The cat filed a complaint.'))]));
+  assert.equal(trimmed.content.text, 'The cat filed a complaint.');
+  assert.equal(trimmed.editorial.revised, true);
+  assert.notEqual(trimmed.provider, 'groq');
+  const rewritten = await run(routerFake([long, longRival, editor(pick(0, 'A dog filed a complaint.'))]));
+  assert.equal(rewritten.content.text, 'The cat, frankly, filed a very long complaint.');
+  assert.equal(rewritten.editorial.revised, false);
+  assert.equal(isTrim({ kind: 'text', text: '猫提交了一份很长的投诉。' }, { kind: 'text', text: '猫提交了投诉。' }), true);
+  assert.equal(isTrim({ kind: 'text', text: 'same' }, { kind: 'text', text: 'same!' }), false);
+});
+
+test('failed second author publishes the first without an editor', async () => {
   for (const response of [
-    editor('{"why":"already good","revision":null}'),
-    editor(edit('first draft')),
-    editor('invalid json'),
-    editor(edit('wrong provider'), 'aihubmix'),
-    editor(edit('unknown provider'), 'unknown'),
     { status: 429 },
+    { ...rival, content: 'bad json' },
+    { ...rival, provider: 'aihubmix' },
+    { ...rival, provider: 'unknown' },
   ]) {
     const fake = routerFake([author, response]);
     const result = await run(fake);
     assert.equal(result.content.text, 'first draft');
-    assert.equal(result.provider, 'aihubmix');
     assert.equal(result.editorial.candidates.length, 1);
-    assert.equal(result.editorial.revised, false);
     assert.equal(fake.calls.length, 2);
+  }
+});
+
+test('unusable editor falls back to the first author', async () => {
+  for (const response of [
+    editor('invalid json'), editor(pick(2)), editor('null'), editor(pick(0), 'openrouter'),
+    editor(pick(0), 'unknown'), { status: 429 },
+  ]) {
+    for (const seed of ordered) {
+      const result = await run(routerFake([author, rival, response]), { seed });
+      assert.equal(result.content.text, 'first draft');
+      assert.equal(result.provider, 'aihubmix');
+      assert.equal(result.editorial.judge, null);
+      assert.equal(result.editorial.candidates.length, 2);
+    }
   }
 });
 
@@ -95,20 +128,22 @@ test('scheduled limerick author and editor receive the same form and source cont
   const parse = (raw) => parseContent(raw, { mode, form });
   const body = 'A cat found a chair\nThe chair filed a prayer\nA clerk with a pen\nDeclared it a hen\nAnd taxed the remaining air';
   const messages = buildMessages('# style', 'local headline', 'seed', mode, null, { form });
-  const fake = routerFake([{ ...author, content: textDraft(body) }, editor(edit('one line'))]);
+  const fake = routerFake([{ ...author, content: textDraft(body) }, { ...rival, content: textDraft(body) }, editor(pick(0, 'A cat'))]);
   const result = await run(fake, { messages, parse, form });
   assert.match(fake.calls[0].messages[0].content, /AABBA/);
-  assert.match(fake.calls[1].messages[0].content, /AABBA/);
-  assert.match(fake.calls[1].messages[1].content, /local headline/);
+  assert.match(fake.calls[2].messages[0].content, /AABBA/);
+  assert.match(fake.calls[2].messages[1].content, /local headline/);
   assert.equal(result.content.text, body);
-  assert.equal(result.editorial.candidates.length, 1);
+  assert.equal(result.editorial.revised, false);
 });
 
 test('editor cannot change meme template or output kind', () => {
-  const original = { content: { kind: 'meme', template: 'bad', top_text: 'a', bottom_text: 'b' } };
+  const drafts = [{ content: { kind: 'meme', template: 'bad', top_text: 'a b', bottom_text: 'c' } }];
   const parse = (raw) => parseContent(raw, { mode: 'meme' });
-  assert.equal(parseEditorRevision(JSON.stringify({ revision: { kind: 'meme', template: 'rollsafe', top_text: 'a', bottom_text: 'b' } }), original, parse), null);
-  assert.equal(parseEditorRevision(edit('text'), original, parse), null);
+  const verdict = (trim) => parseEditorVerdict(JSON.stringify({ pick: 0, trim }), drafts, parse);
+  assert.equal(verdict({ kind: 'meme', template: 'rollsafe', top_text: 'a', bottom_text: 'c' }).trim, null);
+  assert.equal(verdict({ kind: 'text', text: 'a' }).trim, null);
+  assert.equal(verdict({ kind: 'meme', template: 'bad', top_text: 'a', bottom_text: 'c' }).trim.top_text, 'a');
 });
 
 test('invalid rescue preserves the original content failure, but auth errors propagate', async () => {
@@ -119,18 +154,23 @@ test('invalid rescue preserves the original content failure, but auth errors pro
   await assert.rejects(run(routerFake([invalid, { status: 401 }]), { parse }), /router_failed:401:/);
 });
 
-test('font-only meme edits do not archive duplicate content; changed captions do', async () => {
+test('a readable meme on a fresh template beats an off-brief one without an editor call', async () => {
   const parse = (raw) => parseDraftForRun(raw, { mode: 'meme', form: 'meme', seed: 'test' });
-  const meme = { kind: 'meme', template: 'bad', top_text: 'a', bottom_text: 'b', font: 'impact' };
-  const original = { ...author, content: JSON.stringify(meme) };
-  const revision = (change) => editor(JSON.stringify({ revision: { ...meme, ...change } }));
-  const kept = await run(routerFake([original, revision({ font: 'kalam' })]), { parse });
-  assert.equal(kept.provider, 'aihubmix');
-  assert.equal(kept.editorial.candidates.length, 1);
-  const revised = await run(routerFake([original, revision({ top_text: 'better', font: 'unsupported-font' })]), { parse });
-  assert.equal(revised.content.top_text, 'better');
-  assert.equal(revised.editorial.candidates.length, 2);
-  assert.equal(revised.content.font, kept.content.font);
+  const meme = (change) => JSON.stringify({ kind: 'meme', template: 'bad', top_text: 'a', bottom_text: 'b', ...change });
+  const good = { ...rival, content: meme({ top_text: 'good' }) };
+  for (const change of [{ template: 'rollsafe' }, { top_text: 'x'.repeat(61) }]) {
+    const fake = routerFake([{ ...author, content: meme(change) }, good]);
+    const result = await run(fake, { parse, blockedTemplates: ['rollsafe'] });
+    assert.equal(result.content.top_text, 'good');
+    assert.equal(result.provider, 'openrouter');
+    assert.equal(fake.calls.length, 2);
+  }
+  // Both off brief: still a post, not the Bacon fallback.
+  const worn = meme({ template: 'rollsafe' });
+  const result = await run(routerFake([{ ...author, content: worn }, { ...rival, content: worn }, editor(pick(1))]),
+    { parse, blockedTemplates: ['rollsafe'] });
+  assert.equal(result.content.template, 'rollsafe');
+  assert.equal(isOnBrief({ kind: 'text', text: 'x'.repeat(400) }, ['rollsafe']), true);
 });
 
 test('truncated title normalization is idempotent', () => {

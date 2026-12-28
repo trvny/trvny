@@ -319,6 +319,7 @@ test('home aliases use one rewrite for publications and weather', async t => {
           ensemble: { tempC: { median: 7 }, condition: 'clear' },
           forecast: { days: [
             { date: warsawDay(0), tMaxC: { median: -40 } },
+            { date: warsawDay(2), tMaxC: { median: 30 } },
             { date: warsawDay(1), tMaxC: { median: 3.4 }, tMinC: { median: -2 }, precipProb: { median: 40 }, condition: 'rain' },
           ] },
           warnings: [{ event: 'Test alert' }],

@@ -494,12 +494,14 @@ function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a
     const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw"}).format(new Date());
     const tomorrow=new Date(Date.parse(today+"T00:00:00Z")+864e5).toISOString().slice(0,10);
     const next=(s.forecast&&Array.isArray(s.forecast.days)?s.forecast.days:[]).find(d=>d&&d.date===tomorrow);
+    let nextText="";
     if(next&&next.tMaxC&&next.tMaxC.median!=null){
       const nc=COND[next.condition]||COND.unknown;
       const low=next.tMinC&&next.tMinC.median!=null?" / "+Math.round(next.tMinC.median)+"&deg;":"";
       const rain=next.precipProb&&next.precipProb.median!=null?" \u00b7 opady "+Math.round(next.precipProb.median)+"%":"";
-      document.getElementById("wxnext").innerHTML="jutro <b>"+Math.round(next.tMaxC.median)+"&deg;"+low+"</b> \u00b7 "+nc[1]+" "+nc[0]+rain;
+      nextText="jutro <b>"+Math.round(next.tMaxC.median)+"&deg;"+low+"</b> \u00b7 "+nc[1]+" "+nc[0]+rain;
     }
+    document.getElementById("wxnext").innerHTML=nextText;
     const wns=(s.warnings||[]).filter(w=>w&&w.event);
     if(wns.length){
       const w=document.getElementById("wxwarn"); w.classList.add("show");

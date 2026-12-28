@@ -4,9 +4,9 @@ import { ORIGIN, pageSeoHead } from "./page-seo.ts";
 const NAV_ASSET_VERSION = "7";
 const NAV_HEAD = `<link rel="stylesheet" href="/assets/nav.css?v=${NAV_ASSET_VERSION}"><link rel="alternate" type="application/atom+xml" href="/teksty/feed.xml" title="TRAVNY Teksty + Reactor"><link rel="ard" type="application/ard+json" href="/.well-known/ard.json"><link rel="api-catalog" type="application/linkset+json" href="/.well-known/api-catalog">`;
 export const NAV_BODY = `
-<button id="trvny-nav-toggle" type="button" aria-controls="trvny-nav-drawer" aria-expanded="false" aria-keyshortcuts="Control+K Meta+K" aria-label="Otwórz menu">☰</button>
+<button id="trvny-nav-toggle" lang="pl" type="button" aria-controls="trvny-nav-drawer" aria-expanded="false" aria-keyshortcuts="Control+K Meta+K" aria-label="Otwórz menu">☰</button>
 <div id="trvny-nav-backdrop" hidden></div>
-<aside id="trvny-nav-drawer" data-open="false" aria-hidden="true" aria-label="Nawigacja TRAVNY" inert>
+<aside id="trvny-nav-drawer" lang="pl" data-open="false" aria-hidden="true" aria-label="Nawigacja TRAVNY" inert>
   <div id="trvny-nav-head"><span id="trvny-nav-brand">TRAVNY</span><button id="trvny-nav-close" type="button" aria-label="Zamknij menu">×</button></div>
   <input id="trvny-nav-search" type="search" aria-label="Szukaj w TRAVNY" placeholder="Szukaj w TRAVNY" maxlength="100" autocomplete="off" spellcheck="false">
   <p id="trvny-nav-empty" role="status" hidden>Brak pasujących stron.</p>

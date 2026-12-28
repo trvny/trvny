@@ -84,7 +84,7 @@ Scheduled runs use `auto`.
 - The generator assigns topic, tone (including dark humor), language and form before calling either author. Both authors work on the same brief; manual topics and forms still take precedence.
 - Politics matches include scandals, corruption, municipal government and everyday institutions.
 
-Scheduled `auto` runs use seeded shuffled 20-run bags: seven prose, four memes, two pocket verses (3–6 lines), two limericks (five lines, AABBA requested), three dialogues (2–6 speaker-labelled lines), and two parodies (3+ lines). One randomized verse slot per five-run block; no fixed repeating order.
+Scheduled `auto` runs use seeded shuffled 20-run bags: seven prose, four memes, two pocket verses (3–6 lines), two limericks (five lines, AABBA requested), three dialogues (2–6 speaker-labelled lines), and two parodies (3+ lines). One randomized verse slot per five-run block; no consecutive identical forms, including bag boundaries.
 
 - Recent memory (`recent.mjs`): last 15 titles and summaries from the public `feed.json` (same posts as IBC `reactor_list`, no token) go to authors and editor as untrusted do-not-repeat context. Four or more office/permit/document jokes among them ban that engine for the run. Unavailable feed: generation continues without memory.
 - Memes: templates of the last five memes are not offered; captions target 60 characters per line (28 Russian, 20 Chinese: percent-encoded URL limit). If one draft breaks either rule or had its caption cut, the other wins without an editor call; if both do, the editor still picks.

@@ -145,10 +145,12 @@
         },
         "orcarouter": {
           "quip": [
+            "deepseek/deepseek-v4.1-flash-1214-free",
             "z-ai/glm-5.3-flash-free"
           ],
           "judge": [
-            "z-ai/glm-5.3-flash-free"
+            "z-ai/glm-5.3-flash-free",
+            "deepseek/deepseek-v4.1-flash-1214-free"
           ],
           "general": [
             "deepseek/deepseek-v4.1-flash-1214-free",

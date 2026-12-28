@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from gptomek_mailbox_cleanup import ISSUE, PROTECTED_ID, digest, sweep
+from gptomek_mailbox_cleanup import ISSUE, PROTECTED_ID, digest, paginated_items, sweep
 
 NOW = datetime(2026, 12, 28, tzinfo=timezone.utc)
 RAW = '```gptomek\nraw-v1 test\n{"id":"test-1","op":"comment","repository":"trvny/trvny","body":{"raw":1}}\n--test--\nhi\n--test--\n```'
@@ -48,6 +48,11 @@ def run(api):
 
 
 class CleanupTest(unittest.TestCase):
+    def test_paginated_output(self):
+        self.assertEqual(paginated_items('[{"id":1}][{"id":2}]\n[]\n'), [{"id": 1}, {"id": 2}])
+        with self.assertRaises(ValueError):
+            paginated_items('[{"id":1}]{} ')
+
     def test_expired_unacknowledged_commands_only(self):
         api = Fake(comment(1, 14), comment(2, 20, LEGACY), comment(3, 13),
                    comment(4, 90, "regular text"), comment(PROTECTED_ID, 90),

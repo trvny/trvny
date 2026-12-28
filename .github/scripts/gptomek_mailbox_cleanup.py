@@ -136,12 +136,29 @@ def sweep(api, now, report):
             report(f"Removed expired failure receipt #{cid}")
 
 
+def paginated_items(output):
+    """gh --paginate concatenates JSON arrays, including on older CLI releases."""
+    decoder = json.JSONDecoder()
+    items = []
+    offset = 0
+    while offset < len(output):
+        while offset < len(output) and output[offset].isspace():
+            offset += 1
+        if offset == len(output):
+            break
+        page, offset = decoder.raw_decode(output, offset)
+        if not isinstance(page, list):
+            raise ValueError("Expected paginated GitHub API arrays")
+        items.extend(page)
+    return items
+
+
 class GitHub:
     @staticmethod
     def request(path, *, method="GET", paginate=False, missing_ok=False):
         args = ["gh", "api", "--method", method, path]
         if paginate:
-            args += ["--paginate", "--slurp"]
+            args.append("--paginate")
         result = subprocess.run(args, capture_output=True, text=True, check=False)
         if result.returncode:
             if missing_ok and re.search(r"\bHTTP 404\b", result.stderr):
@@ -150,8 +167,7 @@ class GitHub:
             raise RuntimeError(f"GitHub API {method} failed (exit {result.returncode})")
         if method == "DELETE":
             return True
-        payload = json.loads(result.stdout)
-        return [item for page in payload for item in page] if paginate else payload
+        return paginated_items(result.stdout) if paginate else json.loads(result.stdout)
 
     def comments(self):
         return self.request(f"repos/{REPO}/issues/203/comments?per_page=100", paginate=True)

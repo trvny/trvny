@@ -16,6 +16,8 @@ test('auto shuffles balanced forms while reserving a verse in each five-run bloc
     assert.deepEqual(count, { prose: 7, meme: 4, verse: 2, limerick: 2, dialogue: 3, parody: 2 });
   }
   assert.notDeepEqual(plans.slice(0, 20), plans.slice(20, 40));
+  const longRun = Array.from({ length: 2000 }, (_, i) => resolveGenerationPlan('auto', 'seed', String(i + 1)).form);
+  assert.ok(longRun.every((form, i) => !i || form !== longRun[i - 1]));
   for (let i = 0; i < plans.length; i += 5) {
     assert.equal(plans.slice(i, i + 5).filter(({ form }) => ['verse', 'limerick'].includes(form)).length, 1);
   }

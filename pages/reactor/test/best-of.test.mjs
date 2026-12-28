@@ -83,8 +83,11 @@ test('educational editing prioritizes fact fidelity and cannot trim the factual 
   const first = { ...author, content: textDraft(text) };
   const second = { ...rival, content: textDraft(text) };
   const fake = routerFake([first, second, editor(pick(0, 'My alarm clock resigned.'))]);
-  const result = await run(fake, { educational: true });
+  const logs = [];
+  const result = await run(fake, { educational: true, log: (line) => logs.push(line) });
   assert.equal(result.content.text, text);
+  assert.ok(logs.includes('reactor_duet:picked'));
+  assert.ok(!logs.includes('reactor_duet:picked_trimmed'));
   assert.equal(result.editorial.revised, false);
   assert.match(fake.calls[2].messages[0].content, /Prioritize fidelity/);
 });

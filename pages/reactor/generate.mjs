@@ -91,23 +91,48 @@ const FORM_RULES = Object.freeze({
   parody: '形式必须是虚构的公文、公告、广告、说明书或报告等文体戏仿。至少三行非空文本；不冒充真实文件。',
 });
 
+function cycleLastForm(cycle) {
+  return FORM_POOL[languageIndex('reactor-form:last:' + cycle, FORM_POOL.length)];
+}
+
 function shuffledForms(cycle) {
-  const shuffle = (values, key) => {
-    const bag = [...values];
-    for (let index = bag.length - 1; index > 0; index -= 1) {
-      const other = languageIndex(`reactor-form:${cycle}:${key}:${index}`, index + 1);
-      [bag[index], bag[other]] = [bag[other], bag[index]];
+  const isVerse = (form) => form === 'verse' || form === 'limerick';
+  // Predetermine the final slot so the next bag can avoid repeating it
+  // without recursively generating previous bags.
+  const last = cycleLastForm(cycle);
+  const previous = cycle > 0 ? cycleLastForm(cycle - 1) : null;
+  const verseSlots = new Set(Array.from({ length: 4 }, (_, block) => block * 5 + (
+    block === 3 && isVerse(last) ? 4
+      : languageIndex(`reactor-form:${cycle}:verse-position:${block}`, block === 3 ? 4 : 5)
+  )));
+  const counts = new Map();
+  for (const form of FORM_POOL) counts.set(form, (counts.get(form) || 0) + 1);
+  counts.set(last, counts.get(last) - 1);
+  const forms = [...counts.keys()];
+  const plan = Array(FORM_POOL.length).fill(last);
+  const failed = new Set();
+  const order = Array.from({ length: plan.length - 1 }, (_, index) =>
+    forms.map((form) => ({ form, rank: languageIndex(`reactor-form:${cycle}:${index}:${form}`, 2 ** 32) }))
+      .sort((a, b) => a.rank - b.rank).map(({ form }) => form),
+  );
+  // Seeded constrained shuffle: exact weights, one verse per five slots,
+  // no adjacent duplicate (including bag boundaries). Memoize dead ends.
+  function assign(index, before) {
+    if (index === plan.length - 1) return before !== last;
+    const state = [index, before, ...counts.values()].join(':');
+    if (failed.has(state)) return false;
+    for (const form of order[index]) {
+      if (form === before || isVerse(form) !== verseSlots.has(index) || !counts.get(form)) continue;
+      plan[index] = form;
+      counts.set(form, counts.get(form) - 1);
+      if (assign(index + 1, form)) return true;
+      counts.set(form, counts.get(form) + 1);
     }
-    return bag;
-  };
-  const verse = shuffle(FORM_POOL.filter((form) => ['verse', 'limerick'].includes(form)), 'verse');
-  const other = shuffle(FORM_POOL.filter((form) => !['verse', 'limerick'].includes(form)), 'other');
-  // One verse per five-run block, with a randomized position.
-  return verse.flatMap((form, block) => {
-    const group = other.slice(block * 4, block * 4 + 4);
-    group.splice(languageIndex(`reactor-form:${cycle}:verse-position:${block}`, 5), 0, form);
-    return group;
-  });
+    failed.add(state);
+    return false;
+  }
+  if (!assign(0, previous)) throw new Error('form_shuffle_unavailable');
+  return plan;
 }
 
 export function resolveGenerationPlan(rawMode = 'auto', seed = '', runNumber = '') {
@@ -643,7 +668,7 @@ export async function generateEditedShitpost({
       candidates[verdict.pick] = { ...candidates[verdict.pick], content: verdict.trim };
       editorial.revised = true;
     }
-    log('reactor_duet:picked' + (verdict.trim ? '_trimmed' : ''));
+    log('reactor_duet:picked' + (editorial.revised ? '_trimmed' : ''));
   } catch (error) {
     log('reactor_duet:editor_failed:' + (error instanceof Error ? error.message.slice(0, 80) : 'unknown'));
   }

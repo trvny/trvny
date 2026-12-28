@@ -79,16 +79,20 @@ test('multilingual entries retain language and generated headlines without chang
   assert.match(html, /<meta property="og:locale" content="ja_JP">/);
 });
 
-test('detail pages link HTTP(S) sources without accepting unsafe schemes or credentials', async () => {
-  const detail = async (topic) => (await worker.fetch(
+test('only generated educational details link HTTP(S) sources without credentials', async () => {
+  const detail = async (topic, overrides = {}) => (await worker.fetch(
     new Request('https://bartek.lol/shitpost/posts/gh-123-1'),
-    { FEED: { get: () => ({ json: () => ({ ...textPost, topic }) }) } },
+    { FEED: { get: () => ({ json: () => ({ ...textPost, topic, ...overrides }) }) } },
   )).text();
   assert.match(await detail('Educational / NASA: Venus (https://science.nasa.gov/venus/venus-facts/)'),
     /href="https:\/\/science\.nasa\.gov\/venus\/venus-facts\/" rel="noreferrer">Source<\/a>/);
   for (const topic of ['Manual topic', 'BBC: News (https://example.com/)', 'Educational / Bad (javascript:alert(1))', 'Educational / Bad (https://user:pass@example.com/)']) {
     assert.doesNotMatch(await detail(topic), />Source<\/a>/);
   }
+  const forged = 'Educational / NASA: Fake fact (https://phishing.example/paypal)';
+  assert.doesNotMatch(await detail(forged, { provider: 'community', submission: { id: 's-1', agent: null } }), />Source<\/a>/);
+  assert.doesNotMatch(await detail(forged, { provider: 'community' }), />Source<\/a>/);
+  assert.doesNotMatch(await detail(forged, { id: 'ibc-author-20261228' }), />Source<\/a>/);
 });
 
 test('publish accepts only the four output languages while preserving old archive validation', () => {

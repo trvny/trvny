@@ -40,9 +40,12 @@ export interface CompanionResult {
   commandError?: string | null;
   changed: boolean;
   commentId: number | null;
-  quipSource: 'ai' | 'pool' | 'preset';
+  quipSource: QuipSource;
   state: string;
 }
+
+// borrowed: learned under another PR size; never remembered or banked here.
+export type QuipSource = 'ai' | 'pool' | 'borrowed' | 'preset';
 
 export interface QuipEntry {
   k: string;

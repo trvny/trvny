@@ -289,6 +289,14 @@ export function genericQuip(value: unknown, area = ''): boolean {
   return true;
 }
 
+// Size words, any quip language: true only for PRs of the size they were learned on.
+const SIZE_WORD =
+  /(?<!\p{L})(?:tiny|tiniest|small|smaller|smallest|smol|little|mini|micro|minor|compact|modest|medium|mid-?sized|large|larger|largest|big|bigger|biggest|huge|massive|hefty|giant|gigantic|enormous|vast|sizable|sizeable|sprawling|colossal|mał(?!p)\p{L}*|maleń\p{L}*|malut\p{L}*|drobn\p{L}*|średni\p{L}*|duż(?!o(?!\p{L}))\p{L}*|wielk\p{L}*|ogromn\p{L}*|olbrzym\p{L}*|gigant\p{L}*|маленьк\p{L}*|мал(?:ый|ая|ое|ые|ого|ой)|небольш\p{L}*|крошечн\p{L}*|средн\p{L}*|больш(?:ой|ая|ое|ие|ого|ому|им|ими|их|ую|ом)|огромн\p{L}*|гигант\p{L}*|(?:parv|magn|exigu)(?:us|a|um|ae|i|o|am|os|as)|grandi(?:s|a|um|bus)?|grande|ingen(?:s|tis|tem|ti|tia))(?!\p{L})|小(?![心时])|大(?![家概约])|[巨微]/iu;
+
+export function mentionsSize(value: unknown): boolean {
+  return SIZE_WORD.test(sanitize(value));
+}
+
 function promptArea(facts: string): string {
   try {
     const area = (JSON.parse(facts) as { area?: unknown }).area;

@@ -1,4 +1,4 @@
-import { aiPercent, decoded, hash, sanitize, shouldAskAi, validQuipLength } from './quip.ts';
+import { aiPercent, decoded, hash, mentionsSize, sanitize, shouldAskAi, validQuipLength } from './quip.ts';
 import {
   isCompanionLanguage,
   reusableQuip,
@@ -12,11 +12,14 @@ export const ARCHIVE_PREFIX = 'kanarek:companion:quip-archive:v1:';
 export const QUIP_KEY_RE = /<!-- kanarek-quip-key:([a-f0-9]+) -->/;
 export const QUIP_RE = /<!-- kanarek-quip:([A-Za-z0-9_-]+) -->/;
 const POOL_RE = /<!-- kanarek-pool:([A-Za-z0-9_-]+) -->/;
-export const SOURCE_RE = /<!-- kanarek-source:(ai|pool|preset) -->/;
+export const SOURCE_RE = /<!-- kanarek-source:(ai|pool|borrowed|preset) -->/;
 const LIVE_STATUSES = new Set(['ready', 'blocked']);
 const POOL_LIMIT = 24;
 export const BANK_LIMIT = 256;
 const GLOBAL_BANK_LIMIT = 4_096;
+// Fewer usable quips than this: borrow from the same context at other PR sizes.
+const SIBLING_MIN_POOL = 3;
+const PR_SIZES = ['tiny', 'small', 'medium', 'large'];
 const PRUNE_LIMIT = 24;
 const MAINTENANCE_INTERVAL_MS = 6 * 60 * 60 * 1_000;
 const ENTRY_PREFIX = `${BANK_KEY}:entry:`;
@@ -40,6 +43,7 @@ export interface BankCapacity {
 
 export interface BankContext extends BankCapacity {
   keys: string[];
+  siblings?: Array<{ keys: string[]; quipKey: string }>;
 }
 
 interface EntryKeyParts {
@@ -189,6 +193,19 @@ export async function scopedBankKey(
   });
 }
 
+// Bank keys of the same repository, status, blockers, area and language at the
+// other PR sizes. Read-only lookups: the frozen key recipe stays untouched.
+export async function siblingBankKeys(
+  repository: string,
+  legacyQuipFacts: { size: string } & Record<string, unknown>,
+): Promise<string[]> {
+  return Promise.all(
+    PR_SIZES.filter((size) => size !== legacyQuipFacts.size).map(async (size) =>
+      scopedBankKey(repository, await hash({ ...legacyQuipFacts, size })),
+    ),
+  );
+}
+
 function retainedContextLimit(keys: BankKey[], quipKey: string): number {
   const counts = new Map<string, number>();
   for (const key of keys) {
@@ -219,6 +236,7 @@ function retainedContextLimit(keys: BankKey[], quipKey: string): number {
 export async function bankContext(
   env: CompanionEnv,
   quipKey: string,
+  siblingKeys: string[] = [],
 ): Promise<BankContext> {
   const kv = env.KANAREK_QUIP_KV;
   if (!kv) {
@@ -227,16 +245,21 @@ export async function bankContext(
   try {
     const allKeys = await listBankKeys(env);
     const retained = retainedBankNames(allKeys);
-    const currentKeys = allKeys.filter(
-      (key) => retained.has(key.name) && entryKeyParts(key.name)?.quipKey === quipKey,
-    );
+    const namesFor = (context: string): string[] =>
+      allKeys
+        .filter((key) => retained.has(key.name) && entryKeyParts(key.name)?.quipKey === context)
+        .map((key) => key.name);
+    const currentKeys = namesFor(quipKey);
     const limit = retainedContextLimit(
       allKeys.filter((key) => retained.has(key.name)),
       quipKey,
     );
     return {
       available: true,
-      keys: currentKeys.map((key) => key.name),
+      keys: currentKeys,
+      siblings: siblingKeys
+        .map((key) => ({ keys: namesFor(key), quipKey: key }))
+        .filter((sibling) => sibling.keys.length),
       limit,
       size: Math.min(limit, currentKeys.length),
     };
@@ -304,6 +327,7 @@ async function loadEntryBank(
   listedKeys?: string[],
   language?: CompanionLanguage,
   area?: string,
+  accept: (quip: string) => boolean = () => true,
 ): Promise<QuipEntry[]> {
   const kv = env.KANAREK_QUIP_KV;
   if (!kv) return [];
@@ -338,6 +362,7 @@ async function loadEntryBank(
         ...entriesFromValue(value).filter(
           (entry) =>
             entry.k === quipKey &&
+            accept(entry.q) &&
             (!language || reusableStoredQuip(entry.q, entry.l, language, area)),
         ),
       );
@@ -469,6 +494,7 @@ export async function loadBank(
   context?: BankContext,
   language?: CompanionLanguage,
   area?: string,
+  accept?: (quip: string) => boolean,
 ): Promise<QuipEntry[]> {
   if (!env.KANAREK_QUIP_KV) return [];
   try {
@@ -479,6 +505,7 @@ export async function loadBank(
       context?.available ? context.keys : undefined,
       language,
       area,
+      accept,
     );
     // Change-specific entries are skipped here, never deleted (see genericQuip).
     return entries
@@ -490,6 +517,33 @@ export async function loadBank(
     );
     return [];
   }
+}
+
+// Quips borrowed from sibling contexts when the current one has too few usable
+// entries. Never written back: the learned copy stays under its own key.
+export async function loadSiblingBank(
+  env: CompanionEnv,
+  quipKey: string,
+  stateHash: string,
+  context: BankContext | undefined,
+  bank: QuipEntry[],
+  excluded: string,
+  language: CompanionLanguage,
+  area: string,
+): Promise<QuipEntry[]> {
+  if (!context?.available || !context.siblings?.length) return [];
+  if (bank.filter((entry) => entry.q !== excluded).length >= SIBLING_MIN_POOL) return [];
+  const groups = await Promise.all(
+    context.siblings.map((sibling) =>
+      loadBank(
+        env, sibling.quipKey, stateHash, { ...context, keys: sibling.keys }, language, area,
+        (quip) => !mentionsSize(quip),
+      ),
+    ),
+  );
+  return groups
+    .flat()
+    .map((entry) => ({ ...entry, k: quipKey }));
 }
 
 export async function archiveQuip(

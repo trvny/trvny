@@ -18,6 +18,11 @@ test('auto shuffles balanced forms while reserving a verse in each five-run bloc
   assert.notDeepEqual(plans.slice(0, 20), plans.slice(20, 40));
   const longRun = Array.from({ length: 2000 }, (_, i) => resolveGenerationPlan('auto', 'seed', String(i + 1)).form);
   assert.ok(longRun.every((form, i) => !i || form !== longRun[i - 1]));
+  const lateRun = Array.from({ length: 60 }, (_, i) => resolveGenerationPlan('auto', 'seed', String(54421 + i)).form);
+  assert.ok(lateRun.every((form, i) => !i || form !== lateRun[i - 1]));
+  for (let i = 0; i < lateRun.length; i += 5) {
+    assert.equal(lateRun.slice(i, i + 5).filter((form) => ['verse', 'limerick'].includes(form)).length, 1);
+  }
   for (let i = 0; i < plans.length; i += 5) {
     assert.equal(plans.slice(i, i + 5).filter(({ form }) => ['verse', 'limerick'].includes(form)).length, 1);
   }

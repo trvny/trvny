@@ -110,6 +110,12 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     font-family:"Silkscreen"; font-size:13px; text-shadow:none}
   .topbar .top-link{display:inline-flex; align-items:center; min-height:36px; background:var(--v); text-decoration:none}
   .topbar .top-link:hover{background:var(--w)}
+  .topbar .pg-input{font-size:16px; display:inline-flex; align-items:center; min-height:36px; cursor:text}
+  .topbar .pg-input input{width:3.4ch; border:0; padding:0; background:none; color:inherit; font:inherit}
+  .topbar .pg-input:focus-within{background:var(--y); outline:3px solid var(--w); outline-offset:2px}
+  .topbar .pg-input input::placeholder{color:inherit; opacity:.45}
+  .topbar .pg-input input:focus{outline:none}
+  .topbar .pg-status{color:var(--r)}
   .topbar .clk{color:var(--g)}
   .masthead{margin:18px 0 6px; display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap}
   h1{font-family:"Silkscreen",monospace; font-weight:700; color:var(--y);
@@ -168,6 +174,8 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   .wxwarn{margin-top:9px; font-size:20px; color:var(--r); border-left:3px solid var(--r);
     padding:2px 0 2px 9px; display:none}
   .wxwarn.show{display:block}
+  .wxnext{margin-top:9px; font-size:21px; color:var(--dim)} .wxnext b{color:var(--w); font-weight:400}
+  .wxnext:empty{display:none}
   .wxplace{font-size:19px; color:var(--dim); margin-top:9px}
   .feedlist{list-style:none; margin:2px 0 4px}
   .feedlist li{border-bottom:1px solid #0e131c}
@@ -287,7 +295,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
 <div class="crt"><div class="scr-in">
   <div class="testbars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="topbar">
-    <span>TELEGAZETA <span class="pg">P100</span> <a class="pg top-link" href="/teksty/" aria-label="P500 · TEKSTY">P500</a></span>
+    <span class="pages">TELEGAZETA <label class="pg pg-input">P<input data-teletext value="100" placeholder="100" inputmode="numeric" pattern="[0-9]*" maxlength="3" size="3" autocomplete="off" enterkeyhint="go" aria-label="Numer strony telegazety" title="Wpisz numer strony, np. 200"></label> <a class="pg top-link" href="/teksty/" aria-label="P500 · TEKSTY">P500</a> <span class="pg-status" data-teletext-status role="status"></span></span>
     <time class="clk" id="clk">--:--:--</time>
   </div>
   <div class="masthead">
@@ -299,7 +307,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   </div>
   <p class="entity" lang="en">TRAVNY is Bartek's personal hub at bartek.lol: TVP IPTV playlists, live radio, Chrzanów weather, the Feedseek RSS directory and reader, browser tools, and CoCzyDziennik, a Polish digest published roughly every three days. Source: github.com/trvny and github.com/travnie.</p>
   <div class="grid">
-    <div class="feature-rail" id="featureRail" role="group" aria-label="Weather and TV panels">
+    <div class="feature-rail" id="featureRail" role="group" aria-label="Panele pogody i TV">
     <a class="panel wx" href="https://weather.bartek.lol/">
       <div class="phead"><span class="blk">P200</span> POGODA <span class="en">CHRZANÓW</span></div>
       <div class="wxrow">
@@ -307,6 +315,7 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
         <span class="wxcond" id="wxcond">Pogoda Chrzanów</span>
       </div>
       <div class="wxmeta" id="wxmeta">Temperatura, AQI, pyłki i ostrzeżenia IMGW · dane odświeżane automatycznie</div>
+      <div class="wxnext" id="wxnext"></div>
       <div class="wxwarn" id="wxwarn"></div>
       <div class="wxplace">Kościelec (Chrzanów) · mediana źródeł</div>
       <span class="go">OTWÓRZ ›</span>
@@ -318,12 +327,12 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
     </section>
     </div>
     <div class="rail-controls" id="featureDots">
-      <span class="rail-hint">SWIPE ↔</span>
-      <div class="rail-dots" role="group" aria-label="Choose a live panel">
-        <button type="button" data-slide="0" aria-label="Weather" aria-pressed="true">200</button>
+      <span class="rail-hint">PRZESUŃ ↔</span>
+      <div class="rail-dots" role="group" aria-label="Wybierz panel">
+        <button type="button" data-slide="0" aria-label="Pogoda" aria-pressed="true">200</button>
         <button type="button" data-slide="1" aria-label="TVP IPTV" aria-pressed="false">101</button>
       </div>
-      <button class="rail-pause" lang="en" type="button" data-rail-toggle aria-label="Pause automatic rotation" hidden>Pause</button>
+      <button class="rail-pause" lang="pl" type="button" data-rail-toggle aria-label="Wstrzymaj automatyczne przewijanie" hidden>Pauza</button>
     </div>
     <section class="panel fd">
       <a class="phead" href="https://rss.bartek.lol/">
@@ -355,11 +364,11 @@ const schemaMarkup = `<script type="application/ld+json">${JSON.stringify(schema
   </nav>
   <footer>
     <span>TRAVNY · TELEGAZETA <span class="pg">P100</span></span>
-    <span id="creator" lang="en">Bartek · Builds and maintains the TRAVNY hub and its web tools.
+    <span id="creator">Bartek · Tworzy i utrzymuje hub TRAVNY i jego narzędzia.
       <a href="https://github.com/trvny" rel="author">GitHub</a>
     </span>
-    <span><a href="/about/">About</a> &middot; <a href="/about/#privacy">Privacy policy</a> &middot; <a href="/about/#source-heading">Contact</a></span>
-    <a class="google-favorites" href="https://www.google.com/preferences/favorites?q=bartek.lol" rel="noreferrer"><svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/></svg><span lang="en">Add to favorites on Google</span></a>
+    <span><a href="/about/">O stronie</a> &middot; <a href="/about/#privacy">Prywatność</a> &middot; <a href="/about/#source-heading">Kontakt</a></span>
+    <a class="google-favorites" href="https://www.google.com/preferences/favorites?q=bartek.lol" rel="noreferrer"><svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/></svg><span>Dodaj do ulubionych w Google</span></a>
   </footer>
 </div></div>
 <script is:inline data-astro-rerun>
@@ -413,6 +422,8 @@ const pending = new Set();
 document.addEventListener("astro:before-swap", () => {
   for (const controller of pending) controller.abort();
 }, {once:true});
+const DAYS = ["NIE","PON","WTO","ŚRO","CZW","PIĄ","SOB"];
+const MONTHS = ["STY","LUT","MAR","KWI","MAJ","CZE","LIP","SIE","WRZ","PAŹ","LIS","GRU"];
 const pad = n => String(n).padStart(2,"0");
 (function tick(){
   if (!clock.isConnected) return;
@@ -421,7 +432,7 @@ const pad = n => String(n).padStart(2,"0");
   const iso = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
     + `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
     + `${off < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(off)/60))}:${pad(Math.abs(off)%60)}`;
-  clock.textContent = iso;
+  clock.textContent = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   clock.dateTime = iso;
   setTimeout(tick, 1000);
 })();
@@ -451,7 +462,7 @@ checkSignal();
 const COND = {
   clear:["S\u0142onecznie","\u2600"], clouds:["Pochmurno","\u2601"], fewclouds:["Ma\u0142o chmur","\u26c5"],
   rain:["Deszcz","\uD83C\uDF27"], drizzle:["M\u017cawka","\uD83C\uDF26"], snow:["\u015anieg","\u2744"],
-  thunder:["Burza","\u26a8"], fog:["Mg\u0142a","\uD83C\uDF2B"], mist:["Mgie\u0142ka","\uD83C\uDF2B"], unknown:["&mdash;","\u2022"]
+  thunder:["Burza","\u26a1"], storm:["Burza","\u26a1"], fog:["Mg\u0142a","\uD83C\uDF2B"], mist:["Mgie\u0142ka","\uD83C\uDF2B"], unknown:["&mdash;","\u2022"]
 };
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");}
 function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a]; if(a<=80) return ["mid",a]; return ["bad",a]; }
@@ -480,6 +491,17 @@ function aqiClass(a){ if(a==null) return ["mid","?"]; if(a<=40) return ["good",a
     document.getElementById("wxmeta").innerHTML =
       "odczuwalna <b>"+(feels!=null?feels+"&deg;":"&mdash;")+"</b> \u00b7 wiatr <b>"+(wind!=null?wind+" m/s":"&mdash;")+"</b> \u00b7 wilg. <b>"+(hum!=null?hum+"%":"&mdash;")+"</b>"
       +"<br>AQI <span class=\"aqi "+ac2+"\">"+ esc(av)+"</span>"+pollen;
+    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw"}).format(new Date());
+    const tomorrow=new Date(Date.parse(today+"T00:00:00Z")+864e5).toISOString().slice(0,10);
+    const next=(s.forecast&&Array.isArray(s.forecast.days)?s.forecast.days:[]).find(d=>d&&d.date===tomorrow);
+    let nextText="";
+    if(next&&next.tMaxC&&next.tMaxC.median!=null){
+      const nc=COND[next.condition]||COND.unknown;
+      const low=next.tMinC&&next.tMinC.median!=null?" / "+Math.round(next.tMinC.median)+"&deg;":"";
+      const rain=next.precipProb&&next.precipProb.median!=null?" \u00b7 opady "+Math.round(next.precipProb.median)+"%":"";
+      nextText="jutro <b>"+Math.round(next.tMaxC.median)+"&deg;"+low+"</b> \u00b7 "+nc[1]+" "+nc[0]+rain;
+    }
+    document.getElementById("wxnext").innerHTML=nextText;
     const wns=(s.warnings||[]).filter(w=>w&&w.event);
     if(wns.length){
       const w=document.getElementById("wxwarn"); w.classList.add("show");
@@ -579,7 +601,7 @@ function rank(x){return Math.min(x.ts,NOW);}
   const previous=controls.querySelector("[data-feed-prev]");
   const nextButton=controls.querySelector("[data-feed-next]");
   const toggle=controls.querySelector("[data-feed-toggle]");
-  const desktop=window.matchMedia("(min-width: 1050px)");
+  const desktop=window.matchMedia("(min-width: 641px)");
   const panel=el.closest(".panel.fd");
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
   const hover=window.matchMedia("(hover: hover)");
@@ -674,6 +696,7 @@ function rank(x){return Math.min(x.ts,NOW);}
 });
 })();
 </script>
+  <script is:inline src="/assets/teletext.js?v=1" data-astro-rerun></script>
   <Fragment set:html={NAV_BODY} />
 </body>
 </html>

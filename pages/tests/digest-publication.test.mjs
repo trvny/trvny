@@ -28,7 +28,10 @@ const issues = [
   { id: '../bad', title: 'Invalid', description: 'Bad slug', date: '2026-11-02T00:00:00.000Z' },
 ];
 const textsPage = await readFile(new URL('../astro/dist/teksty/index.html', import.meta.url), 'utf8');
-const homeTargets = ['wxtemp', 'wxcond', 'wxmeta', 'wxwarn']
+const warsawToday = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(Date.now());
+// Calendar arithmetic: 24-hour steps repeat a date when clocks fall back.
+const warsawDay = offset => new Date(Date.parse(`${warsawToday}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+const homeTargets = ['wxtemp', 'wxcond', 'wxmeta', 'wxnext', 'wxwarn']
   .map(id => `<div id="${id}"></div>`).join('');
 const homePage = `<html><head></head><body>${homeTargets}<nav class="fastext"></nav></body></html>`;
 
@@ -103,7 +106,7 @@ test('home and Teksty link latest digest title and archive separately; Atom keep
     assert.doesNotMatch(homeHtml, /ARCHIWUM/);
     // Teksty uses the built collection, not the mocked request-time digest index.
     assert.doesNotMatch(textsHtml, /News &amp; &lt;more&gt;/);
-    assert.ok(homeHtml.includes('P600 · FEATURED'));
+    assert.ok(homeHtml.includes('P600 · POLECANE'));
     assert.equal([...homeHtml.matchAll(/href="\/teksty\/token-worldcup\/"/g)].length, 1);
     assert.match(homeHtml, /id="featuredRail"><a class="textitem" href="\/teksty\/token-worldcup\/"/);
     assert.doesNotMatch(homeHtml, /<details class="textexpand">/);
@@ -316,6 +319,11 @@ test('home aliases use one rewrite for publications and weather', async t => {
       ? Response.json({
         weatherState: {
           ensemble: { tempC: { median: 7 }, condition: 'clear' },
+          forecast: { days: [
+            { date: warsawDay(0), tMaxC: { median: -40 } },
+            { date: warsawDay(2), tMaxC: { median: 30 } },
+            { date: warsawDay(1), tMaxC: { median: 3.4 }, tMinC: { median: -2 }, precipProb: { median: 40 }, condition: 'rain' },
+          ] },
           warnings: [{ event: 'Test alert' }],
         },
       }) : backend.fetch(request) };
@@ -328,6 +336,7 @@ test('home aliases use one rewrite for publications and weather', async t => {
     assert.match(html, /id="wxtemp">7°</);
     assert.match(html, /id="wxcond">☀ Słonecznie</);
     assert.match(html, /id="wxmeta">odczuwalna/);
+    assert.match(html, /id="wxnext">jutro <b>3° \/ -2°<\/b> · \S+ Deszcz · opady 40%</u);
     assert.match(html, /id="wxwarn" class="wxwarn show">⚠ Test alert</);
     assert.equal(response.headers.get('content-language'), 'pl');
   }

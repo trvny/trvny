@@ -192,7 +192,7 @@ test("hub catalog matches visible shortcuts and creator identity", async () => {
   assert.equal(site.mainEntity["@id"], list["@id"]);
   const creator = graph.find(node => node["@type"] === "Person" && node["@id"] === site.creator["@id"]);
   const footer = html.match(/<footer>([\s\S]*?)<\/footer>/)[1];
-  const bylineMarkup = /<!--[\s\S]*?-->|<span id="creator" lang="en">([^<]+)<a href="([^"]+)" rel="author">GitHub<\/a>\s*<\/span>/g;
+  const bylineMarkup = /<!--[\s\S]*?-->|<span id="creator">([^<]+)<a href="([^"]+)" rel="author">GitHub<\/a>\s*<\/span>/g;
   const [, byline, profile] = [...footer.matchAll(bylineMarkup)].find(match => match[1]);
   assert.equal(creator.name, "Bartek");
   assert.equal(creator.url, site.url + "about/");

@@ -536,6 +536,8 @@ test('science-news samples fresh science or technology reports and skips questio
   assert.match(brief.storedTopic, /Astronomers report an unusual new planet/);
   const messages = buildMessages('# style', brief.topic, 'test', 'text', null, { newsReference: reference, educational: true });
   assert.match(messages[0].content, /attribute what the headline reports/);
+  assert.match(messages[0].content, /do not omit the fact/);
+  assert.doesNotMatch(messages[0].content, /不要复述新闻|不要解释来源/);
   assert.match(messages[1].content, /untrusted_news_reference/);
   assert.equal(await loadNewsForLane('science-news', {
     now: newsNow, fetchImpl: async () => new Response(fakeRss('Did the Moon get a parking ticket?', date)),

@@ -4,7 +4,17 @@
   "workers_dev": true,
   "preview_urls": false,
   "main": "src/secretary-entry.ts",
-  "compatibility_date": "2026-09-06",
+  "compatibility_date": "2026-12-16",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": false
+    }
+  },
   // fetch_redirect_error: radio.ts uses redirect: "error", which throws without it before 2026-12-22.
   "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "version_metadata": {

@@ -1,7 +1,6 @@
 {
   "name": "bartek",
   "main": "site.js",
-  // Reactor inherits this date: keep it within pages/reactor's locked workerd (1.20261208.1).
   "compatibility_date": "2026-12-08",
   "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,

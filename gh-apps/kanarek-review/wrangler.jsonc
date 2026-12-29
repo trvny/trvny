@@ -3,6 +3,8 @@
   "name": "kanarek-review",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-31",
+  // redirect: "error" throws without it before 2026-12-22 (paid-once path).
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": false,
   "preview_urls": false,
   "version_metadata": {

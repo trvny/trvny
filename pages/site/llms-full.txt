@@ -182,7 +182,7 @@ Project: https://github.com/travnie/twojstar
 - Feedboard: Windows 11 feed widget and settings application. https://github.com/travnie/twojstar/tree/main/feedboard
 - Paint.NET plugins: ICO import/export, AI Restore, DeJPEG, Denoise and Smart Transparency; local image processing. https://github.com/travnie/twojstar/tree/main/addons/paintdotnet
 - Audacity plugins: Auto Declip VST3 and experimental Smart Transition for cut/join repair on Windows and Linux. https://github.com/travnie/twojstar/tree/main/addons/audacity
-- Intent Keyboard: An experiment turning rough intent into natural text. https://github.com/travnie/twojstar/tree/main/intent-keyboard
+- Klawa: An experiment turning rough intent into natural text. https://github.com/travnie/twojstar/tree/main/klawa
 - Xiaomi ADB Tools: Desktop ADB/Fastboot utility with platform-specific JavaFX builds. https://github.com/travnie/twojstar/tree/main/xiaomi-adb-tools
 - SpaceMolt / SMX: SpaceMolt v2 CLI companion and game tools. https://github.com/travnie/twojstar/tree/main/spacemolt
 - GPTomek pet: Animated teal token gremlin desktop pet for ChatGPT and Codex. https://github.com/travnie/twojstar/tree/main/pets/gptomek

@@ -3,7 +3,7 @@
   "name": "status-mcp",
   "main": "src/entry.ts",
   "build": { "command": "npm run build:skills", "watch_dir": ["plugin/skills", "../../gh-apps/core/build-mcp-skills.mjs"] },
-  "compatibility_date": "2026-11-14",
+  "compatibility_date": "2026-12-16",
   "compatibility_flags": ["nodejs_compat"],
   // A remote MCP connector can only reach a public URL, so workers.dev has to
   // be on for this to be usable as one at all. What keeps it from being an open

@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kanarek-review",
   "main": "src/index.ts",
-  "compatibility_date": "2026-10-31",
+  "compatibility_date": "2026-12-16",
   // redirect: "error" throws without it before 2026-12-22 (paid-once path).
   "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": false,

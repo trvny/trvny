@@ -679,21 +679,21 @@
           }
         },
         {
-          "name": "Intent Keyboard",
+          "name": "Klawa",
           "category": "app",
           "description": "An experiment turning rough intent into natural text.",
-          "url": "https://github.com/travnie/twojstar/tree/main/intent-keyboard",
+          "url": "https://github.com/travnie/twojstar/tree/main/klawa",
           "translations": {
             "pl": {
-              "name": "Intent Keyboard",
+              "name": "Klawa",
               "description": "Eksperyment zamieniający luźny zamiar w naturalny tekst."
             },
             "ru": {
-              "name": "Intent Keyboard",
+              "name": "Klawa",
               "description": "Эксперимент по превращению намерения в естественный текст."
             },
             "zh": {
-              "name": "Intent Keyboard",
+              "name": "Klawa",
               "description": "将粗略意图转为自然文本的实验。"
             }
           }

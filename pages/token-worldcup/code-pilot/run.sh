@@ -2,7 +2,7 @@
 # Build and run every implementation against the shared fixture.
 # Usage: run.sh [language...]   (default: all)
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 langs=("$@")

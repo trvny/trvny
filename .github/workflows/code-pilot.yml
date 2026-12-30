@@ -1,0 +1,28 @@
+name: Code pilot
+
+on: # yamllint disable-line rule:truthy
+  pull_request:
+    paths:
+      - "pages/token-worldcup/code-pilot/**"
+      - ".github/workflows/code-pilot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  outputs:
+    name: Same output in every language
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Run all implementations
+        run: bash pages/token-worldcup/code-pilot/run.sh

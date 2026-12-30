@@ -1,0 +1,7 @@
+mona 39.96
+alice 12.50
+bob 12.50
+carol 12.50
+zed 12.50
+ivy 0.00
+skipped: 7

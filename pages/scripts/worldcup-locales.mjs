@@ -7,10 +7,10 @@ export const WORLD_CUP_TRANSLATIONS = [
     "AI Token 世界杯"
   ],
   [
-    "Porównanie tokenizacji równoważnego tekstu w 27 językach: GPT-5, Claude Opus 5.5, DeepSeek V4.1 i trzy dodatkowe kodowania GPT.",
-    "Tokenization comparison of equivalent text in 27 languages: GPT-5, Claude Opus 5.5, DeepSeek V4.1 and three additional GPT encodings.",
-    "Сравнение токенизации эквивалентного текста на 27 языках: GPT-5, Claude Opus 5.5, DeepSeek V4.1 и три дополнительных кодировки GPT.",
-    "比较 27 种语言的等义文本分词：GPT-5、Claude Opus 5.5、DeepSeek V4.1 及三种额外的 GPT 编码。"
+    "Ten sam tekst w 27 językach na tokenizerach GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax i Mistral.",
+    "The same text in 27 languages on the GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax and Mistral tokenizers.",
+    "Один и тот же текст на 27 языках в токенизаторах GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax и Mistral.",
+    "同一文本的 27 种语言版本，对比 GPT、Claude、DeepSeek、Kimi、GLM、Qwen、MiniMax 和 Mistral 分词器。"
   ],
   [
     "Tokenowy Mundial AI: tokenizacja {0} języków",
@@ -19,10 +19,10 @@ export const WORLD_CUP_TRANSLATIONS = [
     "AI Token 世界杯：{0} 种语言的分词"
   ],
   [
-    "Porównanie sześciu tokenizerów na krótkim równoważnym tekście. Wyniki, korpus i metodologia.",
-    "Six tokenizers compared on equivalent short texts. Results, corpus and methodology.",
-    "Сравнение шести токенизаторов на эквивалентных коротких текстах. Результаты, корпус и методика.",
-    "六种分词器对等义短文本的比较。结果、语料和方法。"
+    "Porównanie tokenizerów GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax i Mistral na krótkim równoważnym tekście. Wyniki, korpus i metodologia.",
+    "GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax and Mistral tokenizers compared on equivalent short texts. Results, corpus and methodology.",
+    "Сравнение токенизаторов GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax и Mistral на эквивалентных коротких текстах. Результаты, корпус и методика.",
+    "GPT、Claude、DeepSeek、Kimi、GLM、Qwen、MiniMax 和 Mistral 分词器对等义短文本的比较。结果、语料和方法。"
   ],
   [
     "{0} · {1} języków",
@@ -289,94 +289,40 @@ export const WORLD_CUP_TRANSLATIONS = [
     "分词器"
   ],
   [
-    "Główne porównanie to {0}, {1} i {2}.",
-    "The main comparison covers {0}, {1} and {2}.",
-    "Основное сравнение: {0}, {1} и {2}.",
-    "主要比较 {0}、{1} 和 {2}。"
+    "Każdy tokenizer dostaje ten sam tekst. Liczone są same tokeny treści, bez narzutu czatu.",
+    "Every tokenizer gets the same text. Only content tokens are counted, without chat framing.",
+    "Все токенизаторы получают один и тот же текст. Считаются только токены содержимого, без служебных токенов чата.",
+    "每个分词器处理同一文本。只计算内容 Token，不含对话封装开销。"
   ],
   [
-    "GPT-5 jest liczony przez modelowy moduł",
-    "GPT-5 is counted using the model module",
-    "GPT-5 подсчитывается модулем модели",
-    "GPT-5 使用模型模块计数"
+    "DeepSeek, Kimi, GLM, Qwen, MiniMax i Mistral: oficjalne tokenizery z Hugging Face, przypięte do rewizji i SHA-256 (",
+    "DeepSeek, Kimi, GLM, Qwen, MiniMax and Mistral: official tokenizers from Hugging Face, pinned to a revision and SHA-256 (",
+    "DeepSeek, Kimi, GLM, Qwen, MiniMax и Mistral: официальные токенизаторы из Hugging Face, закреплённые по ревизии и SHA-256 (",
+    "DeepSeek、Kimi、GLM、Qwen、MiniMax 和 Mistral：使用 Hugging Face 上的官方分词器，固定版本并校验 SHA-256（"
   ],
   [
-    "), a DeepSeek V4.1 przez przypięty oficjalny tokenizer DeepSeek; dodatkowo dostępne są",
-    "), and DeepSeek V4.1 uses the pinned official DeepSeek tokenizer; additional encodings:",
-    "), а DeepSeek V4.1 — закреплённым официальным токенизатором DeepSeek; также доступны",
-    "），DeepSeek V4.1 使用固定版本的官方 DeepSeek 分词器；其他可用编码："
+    "). GPT i starsze kodowania:",
+    "). GPT and legacy encodings:",
+    "). GPT и старые кодировки:",
+    "）。GPT 及旧版编码："
   ],
   [
-    "i",
-    "and",
-    "и",
-    "和"
+    "Claude: oficjalny Anthropic",
+    "Claude: the official Anthropic",
+    "Claude: официальный Anthropic",
+    "Claude：Anthropic 官方"
   ],
   [
-    ". Ranking, podium, tabela i narzut względem EN przeliczają się razem.",
-    ". Rankings, podium, table and overhead vs EN update together.",
-    ". Рейтинг, пьедестал, таблица и накладные расходы к EN обновляются вместе.",
-    "。排名、领奖台、表格及相对 EN 的开销同步更新。"
+    "dla Opus 5.5 (",
+    "for Opus 5.5 (",
+    "для Opus 5.5 (",
+    "接口，针对 Opus 5.5（"
   ],
   [
-    "Otwarte kodowania GPT są przeliczane lokalnie przez",
-    "Open GPT encodings are recounted locally by",
-    "Открытые кодировки GPT пересчитываются локально через",
-    "开放的 GPT 编码由以下工具在本地重新计数："
-  ],
-  [
-    "z tego samego bloku danych;",
-    "from the same data block;",
-    "из того же блока данных;",
-    "使用同一数据块；"
-  ],
-  [
-    "odświeża wartości. DeepSeek V4.1 odświeża",
-    "refreshes the values. DeepSeek V4.1 is updated by",
-    "обновляет значения. DeepSeek V4.1 обновляется скриптом",
-    "刷新数值。DeepSeek V4.1 由以下脚本更新："
-  ],
-  [
-    "z przypiętego",
-    "using the pinned",
-    "на основе закреплённого",
-    "使用固定版本的"
-  ],
-  [
-    "oficjalnego tokenizera DeepSeek",
-    "official DeepSeek tokenizer",
-    "официального токенизатора DeepSeek",
-    "官方 DeepSeek 分词器"
-  ],
-  [
-    "zweryfikowanego SHA-256.",
-    "verified by SHA-256.",
-    "проверенного по SHA-256.",
-    "并通过 SHA-256 验证。"
-  ],
-  [
-    "współdzieli z",
-    "shares with",
-    "использует вместе с",
-    "与以下编码共享"
-  ],
-  [
-    "BPE zwykłego tekstu, więc w tym korpusie remisuje 1:1; różni się tokenami specjalnymi. Claude Opus 5.5 jest zmierzony bezpośrednio przez oficjalny Anthropic",
-    "plain-text BPE, so it ties 1:1 on this corpus; special tokens differ. Claude Opus 5.5 is measured directly through the official Anthropic",
-    "BPE обычного текста, поэтому на этом корпусе результаты совпадают 1:1; специальные токены отличаются. Claude Opus 5.5 измерен напрямую через официальный Anthropic",
-    "的普通文本 BPE，因此在此语料中结果完全一致；特殊 Token 不同。Claude Opus 5.5 直接通过 Anthropic 官方接口测量："
-  ],
-  [
-    "; stały framing requestu ({0} tokenów) jest odejmowany. Surowy wynik zostaje w",
-    "; fixed request framing ({0} tokens) is subtracted. Raw results are stored in",
-    "; постоянные служебные токены запроса ({0}) вычитаются. Исходный результат хранится в",
-    "；扣除固定的请求封装开销（{0} Token）。原始结果保存在"
-  ],
-  [
-    ". Pomiar przez OpenRouter dał identyczne 27/27 wyników i ten sam framing, więc pozostaje fallbackiem. Opus 5 daje identyczne liczby we wszystkich językach (framing 6), więc tokenizer się nie zmienił; jego pomiar jest w",
-    ". OpenRouter returned identical results for 27/27 languages and the same framing, so it remains a fallback. Opus 5 matches all languages (framing 6), so the tokenizer has not changed; its measurement is in",
-    ". OpenRouter дал идентичные результаты для 27 из 27 языков и тот же служебный расход, поэтому остаётся резервом. Opus 5 совпадает во всех языках (6 служебных токенов); токенизатор не изменился, замер в",
-    "。OpenRouter 的 27/27 项结果及封装开销均相同，因此仅作为备用。Opus 5 在所有语言中的计数相同（封装 6 Token），分词器未变；测量数据位于"
+    "). Nowsze modele sprawdzone przez API bramki OrcaRouter, po odjęciu stałego narzutu:",
+    "). Newer models checked through the OrcaRouter gateway API, with fixed framing subtracted:",
+    "). Новые модели проверены через API шлюза OrcaRouter за вычетом постоянных служебных токенов:",
+    "）。较新的模型通过 OrcaRouter 网关 API 核对，并扣除固定封装开销："
   ],
   [
     "Koszt zadania per model i",
@@ -425,6 +371,66 @@ export const WORLD_CUP_TRANSLATIONS = [
     "Code and measurement sources",
     "Код и источники измерений",
     "代码与测量来源"
+  ],
+  [
+    "Runda: grudzień 2026",
+    "Round: December 2026",
+    "Раунд: декабрь 2026",
+    "本轮：2026 年 12 月"
+  ],
+  [
+    "Jeden wiersz na tokenizer. Suma tokenów wszystkich 27 tekstów, im mniej, tym lepiej.",
+    "One row per tokenizer. Total tokens of all 27 texts; lower is better.",
+    "Одна строка на токенизатор. Сумма токенов всех 27 текстов; чем меньше, тем лучше.",
+    "每个分词器一行。全部 27 篇文本的 Token 总数，越少越好。"
+  ],
+  [
+    "Nowe modele, te same liczby: na tym korpusie GPT-6.2 i 6.3 liczą jak GPT-5, Claude 5.6 jak 5.5, a DeepSeek V4.1 1214 jak wcześniejsze V4.1.",
+    "New models, same counts: on this corpus GPT-6.2 and 6.3 count like GPT-5, Claude 5.6 like 5.5, and DeepSeek V4.1 1214 like earlier V4.1.",
+    "Новые модели, те же числа: на этом корпусе GPT-6.2 и 6.3 считают как GPT-5, Claude 5.6 — как 5.5, а DeepSeek V4.1 1214 — как прежние V4.1.",
+    "新模型，相同计数：在本语料上，GPT-6.2 和 6.3 的计数与 GPT-5 相同，Claude 5.6 与 5.5 相同，DeepSeek V4.1 1214 与此前的 V4.1 相同。"
+  ],
+  [
+    "Claude potrzebuje na cały korpus o 59% więcej tokenów niż o200k. Tokeny różnych modeli to nie ta sama waluta: przy porównywaniu cenników trzeba mnożyć przez ich liczbę.",
+    "Claude needs 59% more tokens than o200k for the whole corpus. Tokens of different models are not the same currency: when comparing price lists, multiply by the count.",
+    "Claude тратит на весь корпус на 59% больше токенов, чем o200k. Токены разных моделей — не одна валюта: сравнивая цены, умножайте на их количество.",
+    "处理整个语料，Claude 比 o200k 多用 59% 的 Token。不同模型的 Token 并非同一种货币：比较价格时要乘以实际数量。"
+  ],
+  [
+    "Polski najmocniej drożeje na Kimi K3 (+83% względem angielskiego), najsłabiej w o200k (+29%).",
+    "Polish costs most on Kimi K3 (+83% vs English) and least on o200k (+29%).",
+    "Польский дороже всего на Kimi K3 (+83% к английскому), дешевле всего в o200k (+29%).",
+    "波兰语在 Kimi K3 上涨幅最大（相比英语 +83%），在 o200k 上最小（+29%）。"
+  ],
+  [
+    "Cały korpus",
+    "Whole corpus",
+    "Весь корпус",
+    "整个语料"
+  ],
+  [
+    "Angielski",
+    "English",
+    "Английский",
+    "英语"
+  ],
+  [
+    "Polski",
+    "Polish",
+    "Польский",
+    "波兰语"
+  ],
+  [
+    "Polski vs EN",
+    "Polish vs EN",
+    "Польский к EN",
+    "波兰语相比 EN"
+  ],
+  [
+    "Najtańszy język",
+    "Cheapest language",
+    "Самый экономный язык",
+    "最省 Token 的语言"
   ]
 ];
 
@@ -557,12 +563,10 @@ const CSS = '<style id="worldcup-accessible-links">.shell{--worldcup-link:#075c7
 
 export function decorateWorldcup(html) {
   if (html.includes(START)) return html;
-  const method = "[...document.querySelectorAll('.method-card')].find(c=>c.querySelector('b')?.textContent==='Tokenizer')";
   const end = "      render();\n    })();";
-  if (!html.includes(method) || !html.includes(end) || !html.includes("<!-- worldcup-schema:start -->")) throw new Error("Worldcup renderer structure changed");
+  if (!html.includes(end) || !html.includes("<!-- worldcup-schema:start -->")) throw new Error("Worldcup renderer structure changed");
   const dictionary = JSON.stringify(WORLD_CUP_TRANSLATIONS).replaceAll("<", "\\u003c");
   const runtime = `${START}\n(${mountWorldcupLocale.toString()})(data, ${dictionary}, ${createWorldcupTranslator.toString()});\n`;
-  return html.replace(method, "document.querySelector('.method-card:last-child')")
-    .replace(end, () => `      render();\n${runtime}    })();`)
+  return html.replace(end, () => `      render();\n${runtime}    })();`)
     .replace("<!-- worldcup-schema:start -->", `${CSS}<!-- worldcup-schema:start -->`);
 }

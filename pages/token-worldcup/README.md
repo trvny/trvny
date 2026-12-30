@@ -12,7 +12,8 @@
 | `effort-matrix.qmd` | Model/effort cost matrix |
 | `*.html` | Generated Quarto output, checked by CI |
 | `recount-openai-tokens.mjs` | `gpt-tokenizer` counts |
-| `recount-deepseek-tokens.py` | Pinned official V4.1 tokenizer, SHA-256 verification |
+| `recount-open-tokenizers.py` | DeepSeek, Kimi, GLM, Qwen, MiniMax, Mistral: official tokenizers, pinned + SHA-256; `--check` also verifies the API snapshot |
+| `recount-api-tokens.py` + `api-token-counts.json` | Which tokenizer each current API model uses (`usage.prompt_tokens`, framing subtracted) |
 | `recount-claude-tokens.py` + `claude-*-token-counts.json` | Anthropic `count_tokens` measurement and audited snapshots |
 
 ## Recount / verify
@@ -23,12 +24,13 @@ set -e
 npm ci
 npm run check:openai
 python -m pip install -r requirements.txt
-python recount-deepseek-tokens.py --check
+python recount-open-tokenizers.py --check
 python recount-claude-tokens.py --dry-run
 ```
 
 - [Quarto CI](../../.github/workflows/quarto.yml): deterministic counts; push/PR CI also rejects stale rendered HTML, but manually dispatched `check` skips the HTML drift gate.
 - Quarto version: [`Dockerfile`](Dockerfile), bumped by Dependabot. The PR stays red until both reports are re-rendered with that version. `iconify`: weekly extension updater, needs `source` in `_extension.yml`.
 - Claude `--dry-run` validates inputs only: after corpus changes, run a real Anthropic recount, audit/update `claude-*-token-counts.json` and rerender the report.
-- Use verified GPT-5/`o200k_base`, Claude Opus 5.5 and DeepSeek V4.1 counts; other OpenAI reference encodings include `cl100k_base`, `r50k_base`, `o200k_harmony`. Do **not** relabel GPT-5 counts as GPT-6/6.1 without a reproducible authoritative mapping.
+- A model name goes on a column only with a measurement behind it (`api-token-counts.json`, enforced by `--check`). `API_COLUMNS` maps vendor prefixes to columns.
+- New API model: `python recount-api-tokens.py <id> ...` (`ORCAROUTER_API_KEY`, or `--base-url`/`--key-env`). Gateways jitter by a token or two, so every sample needs three equal readings. Gemini and MiniMax M4 do not frame consistently through OrcaRouter and are left out; the MiniMax column is M3.
 - Prompt/chat-template counts are a future benchmark, not measured here.

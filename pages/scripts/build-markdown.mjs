@@ -45,7 +45,8 @@ function tokenWorldcupMarkdown(html) {
   const match = /<script\b(?=[^>]*\bid=["']token-worldcup-data["'])[^>]*>([\s\S]*?)<\/script>/iu.exec(html);
   if (!match) throw new Error("Missing published Token Worldcup dataset");
   const rows = JSON.parse(match[1]);
-  const keys = ["rank", "tokens", "claude_tokens", "deepseek_tokens", "cl100k_tokens", "harmony_tokens", "r50k_tokens"];
+  const keys = ["rank", "tokens", "claude_tokens", "deepseek_tokens", "kimi_tokens", "glm_tokens", "qwen_tokens",
+    "minimax_tokens", "mistral_tokens", "cl100k_tokens", "harmony_tokens", "r50k_tokens"];
   if (!Array.isArray(rows) || !rows.length || rows.some(row =>
     typeof row.name !== "string" || typeof row.lang !== "string" || typeof row.text !== "string" ||
     keys.some(key => !Number.isSafeInteger(row[key]) || row[key] < 1))) {
@@ -55,8 +56,8 @@ function tokenWorldcupMarkdown(html) {
   const table = [
     "## Published token counts",
     "",
-    "| Language | Locale | GPT-5 rank | GPT-5 | Claude Opus 5.5 | DeepSeek V4.1 | cl100k_base | o200k_harmony | r50k_base |",
-    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| Language | Locale | o200k rank | GPT-5–6.3 | Claude 5.5–5.6 | DeepSeek V4.1 | Kimi K3 | GLM 5.4 | Qwen4 | MiniMax M3 | Mistral Large 4 | cl100k_base | o200k_harmony | r50k_base |",
+    "| --- | --- |" + " ---: |".repeat(keys.length),
     ...rows.map(row => "| " + [row.name, row.lang, ...keys.map(key => row[key])].map(cell).join(" | ") + " |"),
   ];
   const samples = rows.map(row => ["### " + row.name + " (" + row.lang + ")", "", row.text].join("\n\n"));

@@ -14,10 +14,15 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import re
+import sys
+import time
+import urllib.error
 import urllib.request
 
+CACHE = pathlib.Path(os.environ.get("TOKENIZER_CACHE") or pathlib.Path.home() / ".cache" / "token-worldcup")
 HERE = pathlib.Path(__file__).parent
 QMD = HERE / "token-worldcup.qmd"
 SNAPSHOT = HERE / "api-token-counts.json"
@@ -79,14 +84,33 @@ def load_samples() -> tuple[str, re.Match[str], list[dict]]:
     return source, match, samples
 
 
-def download(repo: str, revision: str, name: str, sha256: str) -> bytes:
-    url = f"https://huggingface.co/{repo}/resolve/{revision}/{name}"
+def fetch(url: str) -> bytes:
+    """Anonymous Hugging Face downloads hit 429 on shared CI addresses: wait and retry."""
     request = urllib.request.Request(url, headers={"User-Agent": "token-worldcup/1"})
-    with urllib.request.urlopen(request, timeout=180) as response:
-        raw = response.read()
+    for delay in (15, 45, 90, 180, None):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if delay is None or exc.code not in (429, 500, 502, 503, 504):
+                raise
+            print(f"HTTP {exc.code}, retrying in {delay}s: {url}", file=sys.stderr)
+            time.sleep(delay)
+
+
+def download(repo: str, revision: str, name: str, sha256: str) -> bytes:
+    """Return the verified file, cached by its checksum."""
+    cached = CACHE / sha256
+    if cached.exists():
+        raw = cached.read_bytes()
+        if hashlib.sha256(raw).hexdigest() == sha256:
+            return raw
+    raw = fetch(f"https://huggingface.co/{repo}/resolve/{revision}/{name}")
     digest = hashlib.sha256(raw).hexdigest()
     if digest != sha256:
         raise SystemExit(f"{repo}/{name}: SHA-256 {digest}, expected {sha256}")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cached.write_bytes(raw)
     return raw
 
 

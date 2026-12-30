@@ -60,6 +60,12 @@ jobs:
         run: npm run check:openai --prefix pages/token-worldcup
       - name: Install Python tokenizer tools
         run: python -m pip install --disable-pip-version-check -r pages/token-worldcup/requirements.txt
+      - name: Cache pinned tokenizer files
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/token-worldcup
+          key: token-worldcup-tokenizers-${{ hashFiles('pages/token-worldcup/recount-open-tokenizers.py') }}
+          restore-keys: token-worldcup-tokenizers-
       - name: Verify open tokenizer counts and API snapshot
         run: python pages/token-worldcup/recount-open-tokenizers.py --check
       - name: Read Quarto version pin

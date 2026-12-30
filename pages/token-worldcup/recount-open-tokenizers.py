@@ -14,10 +14,15 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import re
+import sys
+import time
+import urllib.error
 import urllib.request
 
+CACHE = pathlib.Path(os.environ.get("TOKENIZER_CACHE") or pathlib.Path.home() / ".cache" / "token-worldcup")
 HERE = pathlib.Path(__file__).parent
 QMD = HERE / "token-worldcup.qmd"
 SNAPSHOT = HERE / "api-token-counts.json"
@@ -64,6 +69,15 @@ API_COLUMNS = {
 }
 
 
+# API models the report names: each must stay in the snapshot.
+REQUIRED_MODELS = (
+    "anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6",
+    "openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.3-astra",
+    "deepseek/deepseek-v4.1-flash-1214", "kimi/kimi-k3", "kimi/kimi-k3.2-flash",
+    "qwen/qwen4-max", "z-ai/glm-5.4",
+)
+
+
 def load_samples() -> tuple[str, re.Match[str], list[dict]]:
     source = QMD.read_text(encoding="utf-8")
     match = re.search(
@@ -79,14 +93,35 @@ def load_samples() -> tuple[str, re.Match[str], list[dict]]:
     return source, match, samples
 
 
-def download(repo: str, revision: str, name: str, sha256: str) -> bytes:
-    url = f"https://huggingface.co/{repo}/resolve/{revision}/{name}"
+def fetch(url: str) -> bytes:
+    """Anonymous Hugging Face downloads hit 429 on shared CI addresses: wait and retry."""
     request = urllib.request.Request(url, headers={"User-Agent": "token-worldcup/1"})
-    with urllib.request.urlopen(request, timeout=180) as response:
-        raw = response.read()
+    for delay in (15, 45, 90, 180, None):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if delay is None or exc.code not in (429, 500, 502, 503, 504):
+                raise
+            asked = exc.headers.get("Retry-After", "")
+            delay = min(max(delay, int(asked)), 300) if asked.isdigit() else delay
+            print(f"HTTP {exc.code}, retrying in {delay}s: {url}", file=sys.stderr)
+            time.sleep(delay)
+
+
+def download(repo: str, revision: str, name: str, sha256: str) -> bytes:
+    """Return the verified file, cached by its checksum."""
+    cached = CACHE / sha256
+    if cached.exists():
+        raw = cached.read_bytes()
+        if hashlib.sha256(raw).hexdigest() == sha256:
+            return raw
+    raw = fetch(f"https://huggingface.co/{repo}/resolve/{revision}/{name}")
     digest = hashlib.sha256(raw).hexdigest()
     if digest != sha256:
         raise SystemExit(f"{repo}/{name}: SHA-256 {digest}, expected {sha256}")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cached.write_bytes(raw)
     return raw
 
 
@@ -141,7 +176,8 @@ def api_mismatches(samples: list[dict]) -> list[str]:
     joined = "\0".join(f"{s['name']}\0{s['text']}" for s in samples)
     if snapshot["corpus_sha256"] != hashlib.sha256(joined.encode("utf-8")).hexdigest():
         return [f"{SNAPSHOT.name} was measured on another corpus: rerun recount-api-tokens.py"]
-    problems = []
+    problems = [f"{m}: named in the report, missing from {SNAPSHOT.name}"
+                for m in REQUIRED_MODELS if m not in snapshot["models"]]
     for model, entry in snapshot["models"].items():
         prefix = next((c for p, c in API_COLUMNS.items() if model.startswith(p)), None)
         if prefix is None:

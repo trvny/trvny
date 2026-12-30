@@ -8,7 +8,9 @@ Fixed message framing is measured with one-character probes and subtracted.
     export ORCAROUTER_API_KEY=...
     python recount-api-tokens.py anthropic/claude-opus-5.6 openai/gpt-6.2-sol
 
-Results merge into api-token-counts.json, one entry per model. Other
+Probes and samples can still land on backends with different framing; that is
+why recount-open-tokenizers.py --check compares every entry with a column
+derived independently. Results merge into api-token-counts.json, one entry per model. Other
 OpenAI-compatible gateways: --base-url / --key-env.
 """
 
@@ -141,7 +143,7 @@ def main() -> int:
     for model in args.models:
         try:
             payload["models"][model] = measure(model, samples, args.base_url, key)
-        except (RuntimeError, KeyError) as exc:
+        except (RuntimeError, KeyError, TypeError, ValueError, AttributeError) as exc:  # bad gateway reply
             failed += 1
             print(f"{model}: FAILED {exc}", file=sys.stderr)
             continue

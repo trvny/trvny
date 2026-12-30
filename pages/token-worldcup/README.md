@@ -32,5 +32,5 @@ python recount-claude-tokens.py --dry-run
 - Quarto version: [`Dockerfile`](Dockerfile), bumped by Dependabot. The PR stays red until both reports are re-rendered with that version. `iconify`: weekly extension updater, needs `source` in `_extension.yml`.
 - Claude `--dry-run` validates inputs only: after corpus changes, run a real Anthropic recount, audit/update `claude-*-token-counts.json` and rerender the report.
 - A model name goes on a column only with a measurement behind it: `api-token-counts.json`, or the model's own open tokenizer. `--check` holds the measured counts to the columns (`API_COLUMNS`); labels are on you.
-- New API model: `python recount-api-tokens.py <id> ...` (`ORCAROUTER_API_KEY`, or `--base-url`/`--key-env`). Gateways jitter by a token or two, so every sample needs three equal readings. Gemini and MiniMax M4 do not frame consistently through OrcaRouter and are left out; the MiniMax column is M3.
+- New API model: `python recount-api-tokens.py <id> ...` (`ORCAROUTER_API_KEY`, or `--base-url`/`--key-env`). Gateways jitter by a token or two, so every sample needs three equal readings. Gemini and MiniMax M4 do not frame consistently through OrcaRouter and are left out; the MiniMax column is the open M3.1 Flash tokenizer.
 - Prompt/chat-template counts are a future benchmark, not measured here.

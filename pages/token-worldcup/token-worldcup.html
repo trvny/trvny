@@ -225,10 +225,10 @@ Ten sam korpus. Oś X to o200k_base, a oś Y pokazuje aktywnego rywala. Im dalej
         gpt5:source_(gpt5Label,'OpenAI · o200k_base','','GPT-5, 6.2, 6.3'),
         claude:source_('Claude 5.5 · 5.6','Anthropic','claude_','Opus 5.5, 5.6 · Sonnet 5.6'),
         deepseek:source_('DeepSeek V4.1','DeepSeek','deepseek_','V4.1 Flash, 1214'),
-        kimi:source_('Kimi K3','Moonshot','kimi_','K3, K3.1 Pro, K3.2 Flash'),
+        kimi:source_('Kimi K3','Moonshot','kimi_','K3, K3.2 Flash'),
         glm:source_('GLM 5.4','Z.ai','glm_','GLM 5.4'),
         qwen:source_('Qwen4','Alibaba','qwen_','Qwen4 Max, 35B'),
-        minimax:source_('MiniMax M3','MiniMax','minimax_','M3, M3.1 Flash'),
+        minimax:source_('MiniMax M3.1','MiniMax','minimax_','M3.1 Flash'),
         mistral:source_('Mistral Large 4','Mistral','mistral_','Large 4'),
         cl100k:source_('cl100k_base','GPT-4 / GPT-3.5','cl100k_','',false),
         r50k:source_('r50k_base','GPT-2 / GPT-3 legacy','r50k_','',false),
@@ -250,13 +250,14 @@ Ten sam korpus. Oś X to o200k_base, a oś Y pokazuje aktywnego rywala. Im dalej
 
       function renderStandings(){
         const host=$('standings');
-        const rows=Object.values(SOURCES).filter(s=>s.current).map(s=>({spec:s,total:data.reduce((sum,d)=>sum+d[s.tokens],0),best:data.reduce((a,b)=>b[s.tokens]<a[s.tokens]?b:a)})).sort((a,b)=>a.total-b.total);
+        const rows=Object.values(SOURCES).filter(s=>s.current).map(s=>({spec:s,total:data.reduce((sum,d)=>sum+d[s.tokens],0),low:Math.min(...data.map(d=>d[s.tokens]))})).sort((a,b)=>a.total-b.total);
         const table=make('table'),head=make('tr'),body=make('tbody'),thead=make('thead');
         ['#','Tokenizer','Cały korpus','Angielski','Polski','Polski vs EN','Najtańszy język'].forEach((label,i)=>head.appendChild(make('th',i>1&&i<6?'num':'',label)));
-        rows.forEach(({spec:s,total,best},i)=>{
+        rows.forEach(({spec:s,total,low},i)=>{
           const tr=make('tr'),name=make('td'),cheapest=make('td');
           name.append(make('b','',s.label),make('div','subtle',s.models));
-          cheapest.append(make('span','',best.name),txt(` · ${best[s.tokens]}`));
+          data.filter(d=>d[s.tokens]===low).forEach((d,n)=>{if(n)cheapest.append(txt(' / '));cheapest.append(make('span','',d.name))});
+          cheapest.append(txt(` · ${low}`));
           tr.append(make('td','',i+1),name,make('td','num',total),make('td','num',item('English')[s.tokens]),make('td','num',item('Polish')[s.tokens]),make('td','num',signed(item('Polish')[s.overhead])),cheapest);
           body.appendChild(tr);
         });
@@ -290,14 +291,14 @@ Ten sam korpus. Oś X to o200k_base, a oś Y pokazuje aktywnego rywala. Im dalej
         Object.entries(sourceButtons).forEach(([id,button])=>button.setAttribute('aria-pressed',String(source===id)));
       }
 
-      const place=(row,cls,medal)=>{
-        const s=stat(row),article=make('article',`place ${cls}`);
+      const place=row=>{
+        const s=stat(row),[cls,medal]=[['first','🥇'],['second','🥈'],['third','🥉']][Math.min(s.rank,3)-1],article=make('article',`place ${cls}`);
         article.append(make('div','medal',medal),make('div','lang',row.name),make('div','tokens',s.tokens),make('div','meta',`${placeText(s)} · ${signed(s.overhead)} vs EN · indeks ${s.index}`));
         return article;
       };
       function renderHero(){
         const top=ordered(),first=top[0],second=top[1],third=top[2];
-        podium.replaceChildren(place(second,'second','🥈'),place(first,'first','🥇'),place(third,'third','🥉'));
+        podium.replaceChildren(place(second),place(first),place(third));
         const la=stat(item('Latin')),pl=stat(item('Polish'));
         latinSpot.replaceChildren(make('small','',`Łacina · ${placeText(la)}`),make('strong','',la.tokens),make('small','',signed(la.overhead)));
         polishSpot.replaceChildren(make('small','',`Polski · ${placeText(pl)}`),make('strong','',pl.tokens),make('small','',signed(pl.overhead)));

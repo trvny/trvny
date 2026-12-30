@@ -385,10 +385,10 @@ export const WORLD_CUP_TRANSLATIONS = [
     "每个分词器一行。全部 27 篇文本的 Token 总数，越少越好。"
   ],
   [
-    "Nowe modele, stare tokenizery: GPT-6.2 i 6.3 liczą ten korpus jak GPT-5, Claude 5.6 jak 5.5, a DeepSeek V4.1 1214 jak wcześniejsze V4.1.",
-    "New models, old tokenizers: GPT-6.2 and 6.3 count this corpus like GPT-5, Claude 5.6 like 5.5, and DeepSeek V4.1 1214 like earlier V4.1.",
-    "Новые модели, старые токенизаторы: GPT-6.2 и 6.3 считают этот корпус как GPT-5, Claude 5.6 — как 5.5, а DeepSeek V4.1 1214 — как прежние V4.1.",
-    "新模型，旧分词器：GPT-6.2 和 6.3 对本语料的计数与 GPT-5 相同，Claude 5.6 与 5.5 相同，DeepSeek V4.1 1214 与此前的 V4.1 相同。"
+    "Nowe modele, te same liczby: na tym korpusie GPT-6.2 i 6.3 liczą jak GPT-5, Claude 5.6 jak 5.5, a DeepSeek V4.1 1214 jak wcześniejsze V4.1.",
+    "New models, same counts: on this corpus GPT-6.2 and 6.3 count like GPT-5, Claude 5.6 like 5.5, and DeepSeek V4.1 1214 like earlier V4.1.",
+    "Новые модели, те же числа: на этом корпусе GPT-6.2 и 6.3 считают как GPT-5, Claude 5.6 — как 5.5, а DeepSeek V4.1 1214 — как прежние V4.1.",
+    "新模型，相同计数：在本语料上，GPT-6.2 和 6.3 的计数与 GPT-5 相同，Claude 5.6 与 5.5 相同，DeepSeek V4.1 1214 与此前的 V4.1 相同。"
   ],
   [
     "Claude potrzebuje na cały korpus o 59% więcej tokenów niż o200k. Tokeny różnych modeli to nie ta sama waluta: przy porównywaniu cenników trzeba mnożyć przez ich liczbę.",

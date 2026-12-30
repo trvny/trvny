@@ -14,7 +14,7 @@
 
 - [Alpaka, krab i Wielki Harmonizator / The Alpaca, the Crab and the Censor](https://bartek.lol/teksty/grass-mud-horse/): one bilingual article (PL / EN) on Mandarin profanity, mythical internet animals and censorship. Switch language on the page; legacy Polish links redirect to `?lang=pl`.
 - [GitHubowa Kraina](https://bartek.lol/teksty/githubowa-kraina/): interactive atlas of `trvny` and `travnie` projects, with explorable regions, the shared tool district and infrastructure.
-- [Tokenowy Mundial AI](https://bartek.lol/teksty/token-worldcup/): equivalent natural text in 27 languages with OpenAI and Claude tokenization comparisons.
+- [Tokenowy Mundial AI](https://bartek.lol/teksty/token-worldcup/): equivalent natural text in 27 languages on GPT, Claude, DeepSeek, Kimi, GLM, Qwen, MiniMax and Mistral tokenizers.
 
 ## Feed
 

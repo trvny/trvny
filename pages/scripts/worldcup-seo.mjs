@@ -8,7 +8,7 @@ const website = graph.find(node => node["@type"] === "WebSite");
 const creator = graph.find(node => node["@type"] === "Person" && node["@id"] === website?.creator?.["@id"]);
 if (!creator) throw new Error("Hub creator missing");
 const MODELS = [
-  ["GPT-5–6.3 (o200k_base)", "tokens"], ["Claude 5.5–5.6", "claude_tokens"],
+  ["GPT-5 · 6.2 · 6.3 (o200k_base)", "tokens"], ["Claude 5.5 · 5.6", "claude_tokens"],
   ["DeepSeek V4.1", "deepseek_tokens"], ["Kimi K3", "kimi_tokens"], ["GLM 5.4", "glm_tokens"],
   ["Qwen4", "qwen_tokens"], ["MiniMax M3", "minimax_tokens"], ["Mistral Large 4", "mistral_tokens"],
   ["cl100k_base", "cl100k_tokens"], ["r50k_base", "r50k_tokens"], ["o200k_harmony", "harmony_tokens"],

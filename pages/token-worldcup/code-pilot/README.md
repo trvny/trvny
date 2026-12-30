@@ -10,7 +10,8 @@ python measure.py        # needs ../requirements.txt; ORCAROUTER_API_KEY for the
 
 ## Reading it
 
-- Ratios between languages barely depend on the tokenizer, unlike the natural-language report.
+- Ratios between languages are close across tokenizers, unlike the natural-language report. Exception: Claude puts C#
+  and Java well above the rest (149 vs ~126, 200 vs ~170).
 - One task, one author (Claude wrote all 14), no formatter gate, no project files: treat gaps of ~20% as noise.
 - Static size is **not** agent cost. Published agent runs put the weight elsewhere: compile/test loops, familiarity,
   type systems ([Wu, Anderson, Guha](https://arxiv.org/abs/2607.22807),

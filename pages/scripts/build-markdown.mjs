@@ -56,7 +56,7 @@ function tokenWorldcupMarkdown(html) {
   const table = [
     "## Published token counts",
     "",
-    "| Language | Locale | o200k rank | GPT-5 · 6.2 · 6.3 | Claude 5.5 · 5.6 | DeepSeek V4.1 | Kimi K3 | GLM 5.4 | Qwen4 | MiniMax M3 | Mistral Large 4 | cl100k_base | o200k_harmony | r50k_base |",
+    "| Language | Locale | o200k rank | GPT-5 · 6.2 · 6.3 | Claude 5.5 · 5.6 | DeepSeek V4.1 | Kimi K3 | GLM 5.4 | Qwen4 | MiniMax M3.1 | Mistral Large 4 | cl100k_base | o200k_harmony | r50k_base |",
     "| --- | --- |" + " ---: |".repeat(keys.length),
     ...rows.map(row => "| " + [row.name, row.lang, ...keys.map(key => row[key])].map(cell).join(" | ") + " |"),
   ];

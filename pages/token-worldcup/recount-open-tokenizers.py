@@ -69,6 +69,15 @@ API_COLUMNS = {
 }
 
 
+# API models the report names: each must stay in the snapshot.
+REQUIRED_MODELS = (
+    "anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6",
+    "openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.3-astra",
+    "deepseek/deepseek-v4.1-flash-1214", "kimi/kimi-k3", "kimi/kimi-k3.2-flash",
+    "qwen/qwen4-max", "z-ai/glm-5.4",
+)
+
+
 def load_samples() -> tuple[str, re.Match[str], list[dict]]:
     source = QMD.read_text(encoding="utf-8")
     match = re.search(
@@ -94,6 +103,8 @@ def fetch(url: str) -> bytes:
         except urllib.error.HTTPError as exc:
             if delay is None or exc.code not in (429, 500, 502, 503, 504):
                 raise
+            asked = exc.headers.get("Retry-After", "")
+            delay = min(max(delay, int(asked)), 300) if asked.isdigit() else delay
             print(f"HTTP {exc.code}, retrying in {delay}s: {url}", file=sys.stderr)
             time.sleep(delay)
 
@@ -165,7 +176,8 @@ def api_mismatches(samples: list[dict]) -> list[str]:
     joined = "\0".join(f"{s['name']}\0{s['text']}" for s in samples)
     if snapshot["corpus_sha256"] != hashlib.sha256(joined.encode("utf-8")).hexdigest():
         return [f"{SNAPSHOT.name} was measured on another corpus: rerun recount-api-tokens.py"]
-    problems = []
+    problems = [f"{m}: named in the report, missing from {SNAPSHOT.name}"
+                for m in REQUIRED_MODELS if m not in snapshot["models"]]
     for model, entry in snapshot["models"].items():
         prefix = next((c for p, c in API_COLUMNS.items() if model.startswith(p)), None)
         if prefix is None:

@@ -3,7 +3,7 @@ fun main() {
     var skipped = 0
     val digits = Regex("[0-9]+")
 
-    generateSequence(::readLine)
+    generateSequence(::readlnOrNull)
         .filter { it.isNotBlank() }
         .forEach { line ->
             val fields = line.split(",").map { it.trim() }

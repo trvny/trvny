@@ -10,7 +10,7 @@ langs=("$@")
 
 run() {
   case $1 in
-    python) python3 -I python/main.py 2>/dev/null || python python/main.py ;;
+    python) "$(command -v python3 || command -v python)" -I python/main.py ;;
     javascript) node javascript/main.js ;;
     typescript) node typescript/main.ts ;;
     ruby) ruby ruby/main.rb ;;

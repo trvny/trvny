@@ -1,10 +1,10 @@
-const fs = require("node:fs");
+import { readFileSync } from "node:fs";
 
 const totals = new Map();
 let skipped = 0;
 const digits = /^[0-9]+$/;
 
-for (const line of fs.readFileSync(0, "utf8").split("\n")) {
+for (const line of readFileSync(0, "utf8").split("\n")) {
   if (!line.trim()) continue;
   const fields = line.split(",").map((f) => f.trim());
   const [customer, item, quantity, price] = fields;

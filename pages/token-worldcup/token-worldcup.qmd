@@ -32,7 +32,7 @@ extensions:
         <article class="spot wide"><small>Praktyczna konkluzja</small><div class="quote">Ave GPT, refactorium meum perfice.</div><small style="margin-top:7px">Łacina nadal bardziej tokeno-oszczędna od polskiego. Imperium zatwierdza.</small></article>
       </div>
     </section>
-    <section class="panel section" aria-labelledby="round-title"><div class="section-head"><div><h2 id="round-title">Runda: grudzień 2026</h2><div class="subtle">Jeden wiersz na tokenizer. Suma tokenów wszystkich 27 tekstów, im mniej, tym lepiej.</div></div></div><ul class="round-notes"><li>Nowe modele, stare tokenizery: GPT-6.2 i 6.3 liczą ten korpus jak GPT-5, Claude 5.6 jak 5.5, a DeepSeek V4.1 1214 jak wcześniejsze V4.1.</li><li>Claude potrzebuje na cały korpus o 59% więcej tokenów niż o200k. Tokeny różnych modeli to nie ta sama waluta: przy porównywaniu cenników trzeba mnożyć przez ich liczbę.</li><li>Polski najmocniej drożeje na Kimi K3 (+83% względem angielskiego), najsłabiej w o200k (+29%).</li></ul><div id="standings" class="table-wrap"></div></section>
+    <section class="panel section" aria-labelledby="round-title"><div class="section-head"><div><h2 id="round-title">Runda: grudzień 2026</h2><div class="subtle">Jeden wiersz na tokenizer. Suma tokenów wszystkich 27 tekstów, im mniej, tym lepiej.</div></div></div><ul class="round-notes"><li>Nowe modele, te same liczby: na tym korpusie GPT-6.2 i 6.3 liczą jak GPT-5, Claude 5.6 jak 5.5, a DeepSeek V4.1 1214 jak wcześniejsze V4.1.</li><li>Claude potrzebuje na cały korpus o 59% więcej tokenów niż o200k. Tokeny różnych modeli to nie ta sama waluta: przy porównywaniu cenników trzeba mnożyć przez ich liczbę.</li><li>Polski najmocniej drożeje na Kimi K3 (+83% względem angielskiego), najsłabiej w o200k (+29%).</li></ul><div id="standings" class="table-wrap"></div></section>
     <section class="panel section" aria-labelledby="ranking-title">
       <div class="section-head"><div><h2 id="ranking-title">Ranking</h2><div class="subtle">Kliknij język, żeby zobaczyć dokładnie tę naturalną wersję, z której policzono wynik.</div></div><div class="controls" role="group" aria-label="Metryka rankingu"><button id="tokensBtn" type="button" aria-pressed="true">Tokeny</button><button id="overheadBtn" type="button" aria-pressed="false">Narzut vs EN</button></div></div>
       <div id="selectedInfo" class="selected-info" aria-live="polite"></div><div class="sample-card"><div class="sample-meta"><span>Tekst referencyjny</span><span id="sampleLanguage"></span></div><p id="sampleText" class="sample-text"></p></div>
@@ -61,11 +61,11 @@ extensions:
   <script>
     (()=>{
       const data=JSON.parse(document.getElementById('token-worldcup-data').textContent);
-      const gpt5Label='GPT-5–6.3';
+      const gpt5Label='GPT-5 · 6.2 · 6.3';
       const source_=(label,family,prefix,models,current=true)=>({label,family,models,current,tokens:`${prefix}tokens`,rank:`${prefix}rank`,tied:`${prefix}tied`,index:`${prefix}index`,overhead:`${prefix}overhead`});
       const SOURCES={
         gpt5:source_(gpt5Label,'OpenAI · o200k_base','','GPT-5, 6.2, 6.3'),
-        claude:source_('Claude 5.5–5.6','Anthropic','claude_','Opus 5.5, 5.6 · Sonnet 5.6'),
+        claude:source_('Claude 5.5 · 5.6','Anthropic','claude_','Opus 5.5, 5.6 · Sonnet 5.6'),
         deepseek:source_('DeepSeek V4.1','DeepSeek','deepseek_','V4.1 Flash, 1214'),
         kimi:source_('Kimi K3','Moonshot','kimi_','K3, K3.1 Pro, K3.2 Flash'),
         glm:source_('GLM 5.4','Z.ai','glm_','GLM 5.4'),

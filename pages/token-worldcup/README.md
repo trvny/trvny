@@ -13,7 +13,7 @@
 | `*.html` | Generated Quarto output, checked by CI |
 | `recount-openai-tokens.mjs` | `gpt-tokenizer` counts |
 | `recount-open-tokenizers.py` | DeepSeek, Kimi, GLM, Qwen, MiniMax, Mistral: official tokenizers, pinned + SHA-256; `--check` also verifies the API snapshot |
-| `recount-api-tokens.py` + `api-token-counts.json` | Which tokenizer each current API model uses (`usage.prompt_tokens`, framing subtracted) |
+| `recount-api-tokens.py` + `api-token-counts.json` | What current API models count on this corpus (`usage.prompt_tokens`, framing subtracted) |
 | `recount-claude-tokens.py` + `claude-*-token-counts.json` | Anthropic `count_tokens` measurement and audited snapshots |
 
 ## Recount / verify
@@ -31,6 +31,6 @@ python recount-claude-tokens.py --dry-run
 - [Quarto CI](../../.github/workflows/quarto.yml): deterministic counts; push/PR CI also rejects stale rendered HTML, but manually dispatched `check` skips the HTML drift gate.
 - Quarto version: [`Dockerfile`](Dockerfile), bumped by Dependabot. The PR stays red until both reports are re-rendered with that version. `iconify`: weekly extension updater, needs `source` in `_extension.yml`.
 - Claude `--dry-run` validates inputs only: after corpus changes, run a real Anthropic recount, audit/update `claude-*-token-counts.json` and rerender the report.
-- A model name goes on a column only with a measurement behind it (`api-token-counts.json`, enforced by `--check`). `API_COLUMNS` maps vendor prefixes to columns.
+- A model name goes on a column only with a measurement behind it: `api-token-counts.json`, or the model's own open tokenizer. `--check` holds the measured counts to the columns (`API_COLUMNS`); labels are on you.
 - New API model: `python recount-api-tokens.py <id> ...` (`ORCAROUTER_API_KEY`, or `--base-url`/`--key-env`). Gateways jitter by a token or two, so every sample needs three equal readings. Gemini and MiniMax M4 do not frame consistently through OrcaRouter and are left out; the MiniMax column is M3.
 - Prompt/chat-template counts are a future benchmark, not measured here.

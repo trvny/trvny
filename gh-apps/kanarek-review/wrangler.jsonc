@@ -47,6 +47,7 @@
       "providerOrders": {
         "quip": [
           "aihubmix",
+          "openrouter",
           "vercel",
           "groq"
         ],
@@ -83,6 +84,7 @@
         "aihubmix": {
           "quip": [
             "particle-1-free",
+            "intellect-4-free",
             "flint-v1.1-free",
             "glm-latest-free",
             "lfm-2.5-2.6b-free",
@@ -106,18 +108,19 @@
             "ernie-5.5-flash-preview-free"
           ],
           "judge": [
+            "coding-glm-5.4-free",
             "glm-latest-free",
             "xiaomi-mimo-v2.6-pro-free",
-            "intellect-4-free",
-            "coding-glm-5.4-free",
-            "ernie-5.5-flash-preview-free",
             "coding-glm-5.3-free",
-            "north-mini-code-free"
+            "north-mini-code-free",
+            "intellect-4-free",
+            "ernie-5.5-flash-preview-free"
           ],
           "shitpost": [
             "glm-latest-free",
             "dots-3-note-preview-free",
             "lfm-2.5-2.6b-free",
+            "xiaomi-mimo-v2.6-flash-free",
             "nemotron-3.5-lightning-free",
             "nemotron-3.5-super-vl-free",
             "ernie-5.5-flash-preview-free"
@@ -176,9 +179,13 @@
             "openrouter/free"
           ],
           "judge": [
+            "z-ai/glm-5.3:free",
             "nvidia/nemotron-3.5-lightning:free",
             "prime-intellect/intellect-4:free",
-            "recursive/flint-v1.1:free"
+            "recursive/flint-v1.1:free",
+            "nvidia/nemotron-3.5-super-vl:free",
+            "~recursive/flint-latest:free",
+            "openrouter/free"
           ],
           "shitpost": [
             "nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -203,16 +210,20 @@
         "vercel": {
           "quip": [
             "mistral/mistral-5-nano",
-            "tencent/hy4-flash"
+            "reflection/beam-contributor",
+            "stealth/glyph-cluster"
+            "tencent/hy4-flash",
+            "alibaba/qwen3.8-omni-flash",
+            "recursive/flint-v1.1"
           ],
           "review": [
+            "tencent/hy4-flash",
+            "xiaomi/mimo-v2.6-flash",
+            "alibaba/qwen3-coder-30b-a3b",
             "alibaba/qwen3.8-omni-flash",
             "recursive/flint-v1.1",
             "reflection/beam-contributor",
-            "stealth/glyph-cluster",
-            "tencent/hy4-flash",
-            "xiaomi/mimo-v2.6-flash",
-            "alibaba/qwen3-coder-30b-a3b"
+            "stealth/glyph-cluster"
           ],
           "judge": [
             "recursive/flint-v1.1",
@@ -225,8 +236,16 @@
             "alibaba/qwen3-coder-30b-a3b"
           ],
           "shitpost": [
+            "paperinstruments/ultramarine-1-flash",
+            "thinkingmachines/inkling-2-small",
+            "meituan/longcat-2.5",
             "nvidia/nemotron-3.5-lightning-free",
             "xiaomi/mimo-v2.6-flash",
+            "reflection/beam-contributor",
+            "stealth/glyph-cluster",
+            "meta/muse-ember-1.1",
+            "mistral/mistral-5-nano",
+            "tencent/hy4-flash",
             "recursive/flint-v1.1",
             "alibaba/qwen3.8-omni-flash",
             "minimax/minimax-m3.1-flash"
@@ -268,10 +287,10 @@
         "openrouter": [
           "~perplexity/pplx-decider-flash-latest:free",
           "~perplexity/pplx-decider-latest:free",
-          "antdigital/lingdt-decision-fast-1.0:free",
-          "respan/span-01-lite:free",
           "nvidia/nemotron-3.5-decision-8b:free",
-          "perplexity/pplx-decider-flash-v1.3:free"
+          "perplexity/pplx-decider-flash-v1.3:free",
+          "antdigital/lingdt-decision-fast-1.0:free",
+          "respan/span-01-lite:free"
         ],
         "qwencloud": [
           "decision-model-preview"

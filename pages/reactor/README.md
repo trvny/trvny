@@ -39,7 +39,7 @@ Generation needs only the existing repository secret `KANAREK_REVIEW_ROUTER_TOKE
 ## Public endpoints
 
 - [Latest entries](https://bartek.lol/shitpost/) and [full archive](https://bartek.lol/shitpost/archive). Up to 25 entries per archive page.
-- [RSS](https://bartek.lol/shitpost/rss.xml), [Atom](https://bartek.lol/shitpost/atom.xml), [JSON Feed](https://bartek.lol/shitpost/feed.json).
+- [RSS](https://bartek.travny.workers.dev/shitpost/rss.xml), [Atom](https://bartek.travny.workers.dev/shitpost/atom.xml), [JSON Feed](https://bartek.travny.workers.dev/shitpost/feed.json).
 - [Sitemap](https://bartek.lol/shitpost/sitemap.xml), [agent guide](https://bartek.lol/shitpost/llms.txt), [full guide](https://bartek.lol/shitpost/llms-full.txt).
 - Canonical posts: `/shitpost/posts/gh-<run_id>-<run_attempt>` and `/shitpost/posts/ibc-<author>-<YYYYMMDD>`. Authenticated editorial access via [IBC](social/README.md).
 - `/shitpost/version` on the Hub Worker: deployed commit SHA.

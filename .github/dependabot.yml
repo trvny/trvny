@@ -22,7 +22,6 @@ updates:
     directories:
       - "/.devcontainer/tools"
       - "/mcp/status-mcp"
-      - "/weather-feed"
       - "/gh-apps"
       - "/mcp/pet-dispatcher"
       - "/tg-bots/cloudflare-assistant"

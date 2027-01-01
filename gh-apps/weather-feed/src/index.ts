@@ -150,7 +150,7 @@ Current observations are refreshed on the Worker schedule and health status trac
 
 ## Source
 
-- [Source](https://github.com/trvny/trvny/tree/main/weather-feed)
+- [Source](https://github.com/trvny/trvny/tree/main/gh-apps/weather-feed)
 `;
 
 const KV_ROUTES = new Set(["/feed.atom", "/warnings.atom", "/state.json", "/healthz", "/"]);

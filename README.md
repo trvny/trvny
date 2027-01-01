@@ -52,7 +52,7 @@
 | 📻 **[Streambench](https://github.com/travnie/twojstar/tree/main/benches/streambench)** | [streambench.bartek.lol](https://streambench.bartek.lol) | Workshop for testing, organizing, and playing IPTV, radio, HLS, M3U, and XMLTV. |
 | 📄 **[Docbench](https://github.com/travnie/twojstar/tree/main/benches/docbench)** | [docbench.bartek.lol](https://docbench.bartek.lol) | Local-first document and PDF studio for editing, previewing, validating, merging, page operations, and bookmarks. |
 | 🏠 **[TRAVNY hub](pages/)** | [bartek.lol](https://bartek.lol) | Public hub: TV page, weather, feeds and texts; Cloudflare Worker `bartek` built from `pages/`. |
-| 🌦️ **[weather-feed](weather-feed/)** | [weather.bartek.lol](https://weather.bartek.lol) | Multi-source weather and IMGW alerts for Kościelec/Chrzanów, exposed as Atom and JSON. |
+| 🌦️ **[weather-feed](gh-apps/weather-feed/)** | [weather.bartek.lol](https://weather.bartek.lol) | Multi-source weather and IMGW alerts for Kościelec/Chrzanów, exposed as Atom and JSON. |
 | 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | One read-only health roll-up for TVPI, Feedseek, Weather, Kanarek, and Autka. |
 | 🐾 **[Pet Dispatcher](mcp/pet-dispatcher/)** | local MCP + Worker | Workspace-confined development-machine tools with an outbound-only Cloudflare control plane. |
 | 🌀 **[Loopling](https://github.com/travnie/twojstar/tree/main/pets/loopling)** | ChatGPT/Codex pet | Procedurally generated desktop pet, installers, previews, and validation assets. |

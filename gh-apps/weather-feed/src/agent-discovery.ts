@@ -5,7 +5,7 @@ const SERVER_CARD = {
   ...SERVER_INFO,
   $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
   name: "lol.bartek/weather",
-  repository: { source: "github", url: "https://github.com/trvny/trvny", subfolder: "weather-feed" },
+  repository: { source: "github", url: "https://github.com/trvny/trvny", subfolder: "gh-apps/weather-feed" },
   remotes: [{ type: "streamable-http", url: BASE + "/mcp", supportedProtocolVersions: MCP_VERSIONS }],
 };
 const SKILL = [
@@ -34,7 +34,7 @@ const ARD = {
   host: {
     displayName: "Kościelec Weather",
     identifier: "weather.bartek.lol",
-    documentationUrl: "https://github.com/trvny/trvny/tree/main/weather-feed",
+    documentationUrl: "https://github.com/trvny/trvny/tree/main/gh-apps/weather-feed",
   },
   entries: [
     {

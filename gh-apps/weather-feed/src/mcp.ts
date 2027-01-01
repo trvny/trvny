@@ -1,9 +1,9 @@
 // Public, stateless, read-only MCP over Streamable HTTP. Serves both the 2026-07-28
 // per-request protocol and the older initialize handshake.
-import { boundedText, isObject } from "../../gh-apps/core/http-response";
+import { boundedText, isObject } from "../../core/http-response";
 import {
   MODERN_MCP_VERSION, complete, discoverResult, isModernRequest, modernRequestError,
-} from "../../gh-apps/core/mcp-modern";
+} from "../../core/mcp-modern";
 import {
   UNAVAILABLE, currentText, currentWeather, forecastText, forecastWeather, parseDays,
 } from "./api";

@@ -6,12 +6,16 @@ on:
     paths:
       - "weather-feed/**"
       - "!weather-feed/**/*.md"
+      - "gh-apps/core/mcp-modern.ts"
+      - "gh-apps/core/http-response.ts"
       - ".github/workflows/weather-ci.yml"
   pull_request:
     branches: [main]
     paths:
       - "weather-feed/**"
       - "!weather-feed/**/*.md"
+      - "gh-apps/core/mcp-modern.ts"
+      - "gh-apps/core/http-response.ts"
       - ".github/workflows/weather-ci.yml"
   workflow_dispatch:
 

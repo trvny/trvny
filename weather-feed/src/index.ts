@@ -1,4 +1,7 @@
+import { apiResponse, etagMatches, strongEtag } from "./api";
 import { CONFIG } from "./config";
+import { mcpResponse } from "./mcp";
+import { K, load, loadForecast, localToday } from "./store";
 import { renderFeedEntryPage, renderPage } from "./page";
 import { buildDayEnsembles, buildEnsemble } from "./ensemble";
 import {
@@ -92,6 +95,9 @@ The dashboard combines several weather sources instead of presenting a single-pr
 
 ## Machine-readable resources
 
+- [Current weather, compact JSON](${SITE_ORIGIN}/api/now) (add ?format=text for plain text)
+- [Forecast, compact JSON](${SITE_ORIGIN}/api/forecast) (?days=1..7)
+- Remote MCP (Streamable HTTP, no auth): ${SITE_ORIGIN}/mcp
 - [Current state JSON](${SITE_ORIGIN}/state.json)
 - [Weather changes Atom feed](${SITE_ORIGIN}/feed.atom)
 - [IMGW warnings Atom feed](${SITE_ORIGIN}/warnings.atom)
@@ -104,14 +110,17 @@ The dashboard combines several weather sources instead of presenting a single-pr
 const LLMS_RESOURCES = `## Resources
 
 - [Dashboard](${SITE_ORIGIN}/index.md): Markdown description of the local weather dashboard.
-- [Current state JSON](${SITE_ORIGIN}/state.json): machine-readable current ensemble and 7-day forecast.
+- [Current weather](${SITE_ORIGIN}/api/now): compact JSON; add ?format=text for a few plain-text lines.
+- [Forecast](${SITE_ORIGIN}/api/forecast): compact daily forecast; ?days=1..7, ?format=text.
+- [MCP server card](${SITE_ORIGIN}/mcp/server-card): remote read-only MCP at ${SITE_ORIGIN}/mcp, tools get_current_weather and get_forecast.
+- [Current state JSON](${SITE_ORIGIN}/state.json): full current ensemble and 7-day forecast.
 - [Weather changes feed](${SITE_ORIGIN}/feed.atom): Atom feed of meaningful changes.
 - [IMGW warnings feed](${SITE_ORIGIN}/warnings.atom): warning-only Atom feed.
 - [ARD manifest](${SITE_ORIGIN}/.well-known/ard.json): public agent resources.
 - [API catalog](${SITE_ORIGIN}/.well-known/api-catalog): RFC 9727 read-only weather API discovery.
 - [OpenAPI](${SITE_ORIGIN}/openapi.json): weather endpoints, output formats and health.
 - [Agent Skills](${SITE_ORIGIN}/.well-known/agent-skills/index.json): verified read-only weather skill.
-- WebMCP: read_weather_state exposes the current published state on supporting browser hosts.
+- WebMCP: get_current_weather, get_forecast and read_weather_state on supporting browser hosts.
 - [TRAVNY hub](https://bartek.lol/): related tools and services.`;
 
 const LLMS = `# Pogoda Chrzanów · Kościelec
@@ -144,21 +153,6 @@ Current observations are refreshed on the Worker schedule and health status trac
 - [Source](https://github.com/trvny/trvny/tree/main/weather-feed)
 `;
 
-const K = {
-  entries: "entries",
-  baselineCurrent: "baseline:current",
-  baselineForecast: "baseline:forecast",
-  baselineAir: "baseline:air",
-  warnings: "warnings:active",
-  current: "state:current",
-  forecast: "state:forecast",
-  lastGood: "lastgood:current",
-  statusCurrent: "status:current",
-  statusForecast: "status:forecast",
-  pendingCurrent: "pending:current",
-  pendingForecast: "pending:forecast",
-} as const;
-
 const KV_ROUTES = new Set(["/feed.atom", "/warnings.atom", "/state.json", "/healthz", "/"]);
 
 const POINT_SOURCES: readonly SourceId[] = ["openmeteo", "openweather", "visualcrossing", "xweather", "pirateweather"];
@@ -180,27 +174,6 @@ interface PendingCurrent {
 interface PendingForecast {
   entries: FeedEntry[];
   baselineForecast: DayEnsemble[];
-}
-
-async function load<T>(env: Env, key: string): Promise<T | null> {
-  return env.WEATHER_KV.get(key, "json") as Promise<T | null>;
-}
-
-/** YYYY-MM-DD in the forecast time zone. */
-function localToday(): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
-}
-
-/** Upcoming days only, so a stalled forecast cycle shrinks instead of showing the past. */
-async function loadForecast(env: Env): Promise<ForecastState> {
-  const stored = await load<ForecastState>(env, K.forecast);
-  // Before the first cycle writes state:forecast, the baseline is the closest thing available.
-  const days = stored?.days ?? (await load<DayEnsemble[]>(env, K.baselineForecast)) ?? [];
-  const today = localToday();
-  return {
-    updatedAt: stored?.updatedAt ?? null,
-    days: days.filter((day) => day.date >= today).slice(0, CONFIG.visibleForecastDays),
-  };
 }
 
 interface EntriesMetadata {
@@ -456,6 +429,10 @@ export default {
     const discovery = discoveryResponse(pathname);
     if (discovery) return discovery;
 
+    // Before the feed entries are loaded: these read only the keys they need.
+    if (pathname.startsWith("/api/")) return apiResponse(req, env);
+    if (pathname === "/mcp") return mcpResponse(req, env);
+
     if (pathname.startsWith("/events/")) {
       const encodedId = pathname.slice("/events/".length);
       if (!encodedId || encodedId.length > 512 || encodedId.includes("/")) {
@@ -561,8 +538,7 @@ function cachedResponse(body: string, contentType: string, maxAge: number, extra
 }
 
 async function atom(body: string, request: Request, lastUpdate?: string): Promise<Response> {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
-  const etag = '"' + Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("") + '"';
+  const etag = await strongEtag(body);
   const updatedMs = lastUpdate ? Date.parse(lastUpdate) : NaN;
   const headers = new Headers({
     "content-type": "application/atom+xml; charset=utf-8",
@@ -577,10 +553,7 @@ async function atom(body: string, request: Request, lastUpdate?: string): Promis
   if (request.method === "GET" || request.method === "HEAD") {
     const ifNoneMatch = request.headers.get("if-none-match");
     const ifModifiedSince = request.headers.get("if-modified-since");
-    // Quoted entity-tags may contain commas and '*' (RFC 9110).
-    const matchesTag = ifNoneMatch?.trim() === "*" ||
-      (ifNoneMatch?.match(/(?:W\/)?"[^"]*"/g) ?? []).some((tag) =>
-        tag.replace(/^W\//, "") === etag);
+    const matchesTag = etagMatches(ifNoneMatch ?? "", etag);
     const modifiedSince = ifModifiedSince ? Date.parse(ifModifiedSince) : NaN;
     const notModified = ifNoneMatch !== null ? matchesTag : (
       Number.isFinite(updatedMs) && Number.isFinite(modifiedSince)

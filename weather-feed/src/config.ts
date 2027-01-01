@@ -40,6 +40,8 @@ export const CONFIG = {
   lastGoodMaxAgeMs: 3 * 60 * 60 * 1000,
   // Health fails after two missed cycles plus margin.
   currentStaleAfterMs: 5 * 60 * 60 * 1000,
+  // Daily cycle; one missed run plus margin.
+  forecastStaleAfterMs: 36 * 60 * 60 * 1000,
 } as const;
 
 export const SOURCE_LABEL: Record<string, string> = {

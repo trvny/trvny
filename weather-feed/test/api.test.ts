@@ -198,7 +198,7 @@ test("WebMCP rejects arguments outside the tool's schema", async () => {
   const forecast = tools.find((tool) => tool.name === "get_forecast");
   assert.ok(forecast);
   assert.equal((await forecast.execute({ days: 3 })).ok, true);
-  for (const input of [{ days: "3" }, { days: null }, { days: 1.5 }, { constructor: 1 }, { toString: 1 }]) {
+  for (const input of [{ days: "3" }, { days: null }, { days: 1.5 }, { days: 0 }, { days: 8 }, { constructor: 1 }, { toString: 1 }]) {
     assert.equal((await forecast.execute(input)).ok, false, JSON.stringify(input));
   }
 });

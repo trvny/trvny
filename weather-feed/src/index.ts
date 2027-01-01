@@ -476,7 +476,8 @@ export default {
       }
       case "/state.json": {
         const [state, forecast] = await Promise.all([load<CurrentState>(env, K.current), loadForecast(env)]);
-        return json({ place: CONFIG.place, ...state, forecast, entryCount: entries.length });
+        const warnings = state?.warnings ?? (await load<Warning[]>(env, K.warnings)) ?? [];
+        return json({ place: CONFIG.place, ...state, warnings, forecast, entryCount: entries.length });
       }
       case "/healthz": {
         const [current, forecast] = await Promise.all([

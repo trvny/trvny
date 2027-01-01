@@ -3,7 +3,7 @@ import test from "node:test";
 import { FEED_ID, renderAtom, warningEntries } from "../src/feed";
 import worker, { completePendingCurrent, pushEntries } from "../src/index";
 import { renderPage } from "../src/page";
-import { fetchOpenMeteo, fetchOpenWeather, fetchPirateWeather, type Env } from "../src/sources";
+import { fetchImgwWarnings, fetchOpenMeteo, fetchOpenWeather, fetchPirateWeather, type Env } from "../src/sources";
 import type { CurrentState, FeedEntry, Warning } from "../src/types";
 import {
   reconcileWarnings, warningEndTimeMs,
@@ -613,8 +613,11 @@ const day = (date: string, tMax: number) => {
     condition: "rain" as const, sources: ["openmeteo" as const],
   };
 };
-const warsawDate = (offset: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" })
-  .format(Date.now() + offset * 86_400_000);
+// Calendar arithmetic on the Warsaw date: a fixed 24 h step skips a day around DST changes.
+const warsawDate = (offset: number) => {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(Date.now());
+  return new Date(Date.parse(today) + offset * 86_400_000).toISOString().slice(0, 10);
+};
 const kvEnv = (store: Map<string, string>) => ({
   WEATHER_KV: {
     get: async (key: string) => store.has(key) ? JSON.parse(store.get(key)!) : null,
@@ -678,4 +681,30 @@ test("forecast cycle stores the latest forecast even without a revision", async 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("IMGW non-list replies keep warnings; the no-products reply clears them", async () => {
+  const originalFetch = globalThis.fetch;
+  const answer = async (body: unknown, status = 200) => {
+    globalThis.fetch = (async () => Response.json(body, { status })) as typeof fetch;
+    return (await fetchImgwWarnings()).succeeded;
+  };
+  try {
+    assert.deepEqual(await answer({}), []);
+    assert.deepEqual(await answer({ status: false, message: "Internal error" }), []);
+    const none = { status: false, message: "No products were found" };
+    assert.deepEqual(await answer(none, 404), ["meteo", "hydro"]);
+    assert.deepEqual(await answer(none), ["meteo", "hydro"]);
+    assert.deepEqual(await answer({ message: "Not found" }, 404), []);
+    assert.deepEqual(await answer([]), ["meteo", "hydro"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("state.json publishes warnings before the first weather reading", async () => {
+  const env = kvEnv(new Map([["warnings:active", JSON.stringify([meteo])]]));
+  const state = await (await worker.fetch(new Request("https://weather.bartek.lol/state.json"), env)).json() as
+    { warnings: Warning[] };
+  assert.deepEqual(state.warnings, [meteo]);
 });

@@ -27,9 +27,10 @@ export const WEBMCP_SCRIPT = String.raw`"use strict";
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     async execute(input = {}, options = {}) {
       if (!input || typeof input !== "object" || Array.isArray(input)
-        // The only argument any tool takes is an integer.
-        || Object.entries(input).some(([field, value]) =>
-          !Object.hasOwn(properties, field) || (value !== undefined && !Number.isInteger(value)))) {
+        // The only argument any tool takes is a bounded integer.
+        || Object.entries(input).some(([field, value]) => !Object.hasOwn(properties, field)
+          || (value !== undefined && !(Number.isInteger(value)
+            && value >= properties[field].minimum && value <= properties[field].maximum)))) {
         return { ok: false, error: "Unexpected arguments." };
       }
       const response = await fetch(url(input), {

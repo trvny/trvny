@@ -10,6 +10,7 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/gremlin/**"
       - "gh-apps/kanarek-companion/**"
       - "gh-apps/kanarek-review/**"
+      - "gh-apps/weather-feed/**"
       - "gh-apps/core/**"
       - "gh-apps/gptomek/**"
       - ".ai/private/openai/gremlin-builder-instructions.md"
@@ -23,6 +24,7 @@ on: # yamllint disable-line rule:truthy
       - "gh-apps/gremlin/**"
       - "gh-apps/kanarek-companion/**"
       - "gh-apps/kanarek-review/**"
+      - "gh-apps/weather-feed/**"
       - "gh-apps/core/**"
       - "gh-apps/gptomek/**"
       - ".ai/private/openai/gremlin-builder-instructions.md"
@@ -75,11 +77,13 @@ jobs:
           gremlin=false
           companion=false
           review=false
+          weather=false
           companion_deploy=false
           review_sync=false
           manufact=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            weather=true
             claudiusz=true
             gremlin=true
             companion=true
@@ -95,6 +99,7 @@ jobs:
             fi
 
             if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+              weather=true
               claudiusz=true
               gremlin=true
               companion=true
@@ -106,6 +111,7 @@ jobs:
               files="$(git diff --name-only "$base" "$head")"
 
               if grep -qx '.github/workflows/gh-apps-ci.yml' <<<"$files"; then
+                weather=true
                 claudiusz=true
                 gremlin=true
                 companion=true
@@ -114,6 +120,7 @@ jobs:
               fi
               # Shared npm workspace updates may affect every app.
               if grep -Eq '^gh-apps/package(-lock)?\.json$' <<<"$files"; then
+                weather=true
                 claudiusz=true
                 gremlin=true
                 companion=true
@@ -147,6 +154,10 @@ jobs:
                   grep -Ev '\.md$' >/dev/null; then
                 review=true
               fi
+              if grep -E '^gh-apps/weather-feed/|^gh-apps/core/' <<<"$files" |
+                  grep -Ev '\.md$' >/dev/null; then
+                weather=true
+              fi
               # Only expect a new Worker SHA after a source change watched by Workers Builds.
               if grep -E '^gh-apps/kanarek-companion/|^gh-apps/core/' <<<"$files" |
                   grep -Ev '\.md$' >/dev/null; then
@@ -164,6 +175,7 @@ jobs:
             echo "gremlin=$gremlin"
             echo "companion=$companion"
             echo "review=$review"
+            echo "weather=$weather"
             echo "companion_deploy=$companion_deploy"
             echo "review_sync=$review_sync"
             echo "manufact=$manufact"
@@ -175,10 +187,11 @@ jobs:
             echo "- Gremlin: $gremlin"
             echo "- Kanarek Companion: $companion"
             echo "- Kanarek Review: $review"
+            echo "- Weather: $weather"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install shared npm workspace
-        if: steps.scope.outputs.claudiusz == 'true' || steps.scope.outputs.gremlin == 'true' || steps.scope.outputs.companion == 'true' || steps.scope.outputs.review == 'true'
+        if: steps.scope.outputs.claudiusz == 'true' || steps.scope.outputs.gremlin == 'true' || steps.scope.outputs.companion == 'true' || steps.scope.outputs.review == 'true' || steps.scope.outputs.weather == 'true'
         working-directory: gh-apps
         run: npm ci --no-audit --no-fund
 
@@ -201,6 +214,11 @@ jobs:
         if: steps.scope.outputs.review == 'true'
         working-directory: gh-apps
         run: npm run check --workspace=kanarek-review
+
+      - name: Check Weather
+        if: steps.scope.outputs.weather == 'true'
+        working-directory: gh-apps
+        run: npm run check --workspace=weather-feed
 
   # Live-only checks and provider secrets stay outside PR test steps.
   smoke-live:

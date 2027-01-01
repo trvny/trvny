@@ -13,6 +13,7 @@ GitHub App integrations and Workers. **`gh-apps/core/` is the only shared-code l
 | [GPTomek](gptomek/) | GitHub App identity and guarded write bridge | Shared Automation Worker; [operator guide](gptomek/README.md) |
 | [Claudiusz](claudiusz/) | Claude GitHub comments, reviews, reactions | `claudiusz-mcp` Worker / Manufact adapter |
 | [Gremlin](gremlin/) | Guarded actions and MCP operator | `gremlin` Worker; reuses Automation runtime |
+| [Weather](weather-feed/) | Kościelec weather feed, API and MCP (not a GitHub App) | `weather` Worker |
 | [Core](core/) | Shared auth, protocol, deploy helpers | Relative imports; no package/build |
 
 ## Work here

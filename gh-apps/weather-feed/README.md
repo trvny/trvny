@@ -1,6 +1,6 @@
 # [Weather Feed](https://weather.bartek.lol/)
 
-[![Weather CI](https://github.com/trvny/trvny/actions/workflows/weather-ci.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/weather-ci.yml) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org/)
+[![Shared CI](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml/badge.svg?branch=main)](https://github.com/trvny/trvny/actions/workflows/gh-apps-ci.yml) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org/)
 
 Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to five weather sources; publishes **changes**, not repeated readings. [Canonical host](https://weather.bartek.lol/) stays authoritative for schema, sitemap and Atom IDs.
 
@@ -40,9 +40,12 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 
 Local dev needs no Cloudflare login. Deploy with a scoped `CLOUDFLARE_API_TOKEN` (Worker/KV permissions only; no billing); Wrangler 4.168+ default OAuth login requests `billing:write`, so avoid broad interactive login for this project.
 
+Part of the `gh-apps/` npm workspace: one shared lockfile, installed from there.
+
 ```sh
-cd weather-feed
+cd gh-apps
 npm ci
+cd weather-feed
 npm run check
 npm run dev
 # Set up the environment before a production deploy (examples):
@@ -69,4 +72,4 @@ Without a completed current cycle, local `/healthz` may report 503. The two cron
 - Secrets: `OPENWEATHER_KEY`, `VISUALCROSSING_KEY`; Xweather uses `XWEATHER_CLIENT_ID` + `XWEATHER_CLIENT_SECRET` or `XWEATHER_API_KEY`; Pirate Weather uses `PIRATEWEATHER_API_KEY`.
 - Open-Meteo/IMGW need no keys; missing paid providers degrade coverage rather than break the service.
 - Current `wrangler.jsonc` binds production `WEATHER_KV`; use a **separate KV namespace** for a new environment.
-- CI validates TypeScript/tests (IMGW outages, expiry, Warsaw time, Atom IDs). See [workflow](../.github/workflows/weather-ci.yml).
+- CI validates TypeScript/tests (IMGW outages, expiry, Warsaw time, Atom IDs). See [workflow](../../.github/workflows/gh-apps-ci.yml).

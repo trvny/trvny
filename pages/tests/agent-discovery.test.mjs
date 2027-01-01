@@ -110,3 +110,10 @@ test("remote cards and API descriptions point at service owners", async () => {
   for (const key of ["badges", "palette"]) assert.ok(badges[key].length <= properties[key].maxItems);
   assert.ok(Object.keys(hub.paths).every(path => !/admin|__hub|inbox/.test(path)));
 });
+
+test("the third-party agent script stays off the digest section", () => {
+  for (const path of ["/", "/teksty/", "/lab/"]) assert.match(pageShellHead(path), /cdn\.nekuda\.ai/);
+  for (const path of ["/przeglad", "/przeglad/", "/przeglad/inbox/", "/przeglad/2026-12-31/"]) {
+    assert.doesNotMatch(pageShellHead(path), /nekuda/);
+  }
+});

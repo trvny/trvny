@@ -23,11 +23,16 @@ export const NAV_BODY = `
 <script src="/assets/nav.js?v=${NAV_ASSET_VERSION}" defer data-astro-rerun></script>
 <script src="/assets/webmcp.js?v=6" defer></script>`;
 
+// Third-party WebMCP layer, updated remotely by its vendor: never on /przeglad/ (owner token on the inbox,
+// strict CSP on issue pages).
+const NEKUDA_SCRIPT = `\n<script src="https://cdn.nekuda.ai/v1/nekuda/snippet.js" data-domain="dom-qkt8mmpu36qd" data-api="https://api.nekuda.ai" defer></script>`;
+
 export function pageShellHead(pathname: string, page?: string | null): string {
   const canonical = page === "papagenerator"
     ? `<link rel="canonical" href="${ORIGIN}/papagenerator/">`
     : page === "token-worldcup"
       ? `<link rel="canonical" href="${ORIGIN}/teksty/token-worldcup/">`
       : "";
-  return NAV_HEAD + pageSeoHead(pathname) + canonical;
+  const agents = /^\/przeglad(\/|$)/.test(pathname) ? "" : NEKUDA_SCRIPT;
+  return NAV_HEAD + pageSeoHead(pathname) + canonical + agents;
 }

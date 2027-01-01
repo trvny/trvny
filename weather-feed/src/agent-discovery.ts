@@ -17,7 +17,7 @@ const SKILL = [
   "# Kościelec Weather",
   "",
   "- GET " + BASE + "/api/now for compact current weather, air quality and warnings; add ?format=text for plain text.",
-  "- GET " + BASE + "/api/forecast?days=1..7 for the compact daily forecast.",
+  "- GET " + BASE + "/api/forecast for the compact daily forecast; optional ?days=3 (1 to 7).",
   "- MCP clients: connect to " + BASE + "/mcp (Streamable HTTP, no auth): get_current_weather, get_forecast.",
   "- GET " + BASE + "/state.json for the latest published ensemble, 7-day forecast (forecast.days), warnings, air quality and station reference.",
   "- GET " + BASE + "/healthz to check the freshness of the current update (503 means stale/degraded).",

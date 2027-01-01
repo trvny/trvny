@@ -83,11 +83,16 @@ const localTime = (iso: string): string => new Intl.DateTimeFormat("sv-SE", {
 
 const value = (number: number | null, unit: string): string => number === null ? "brak danych" : `${number}${unit}`;
 
-export function currentText(weather: NonNullable<Awaited<ReturnType<typeof currentWeather>>>): string {
+export function currentText(
+  weather: NonNullable<Awaited<ReturnType<typeof currentWeather>>>,
+  now = Date.now(),
+): string {
   const warnings = weather.warnings.map((warning) => {
     const level = warning.level === null ? "" : ` st. ${warning.level}`;
+    // A warning issued ahead of time must not read as already in force.
+    const since = warning.from && Date.parse(warning.from) > now ? ` od ${localTime(warning.from)}` : "";
     const until = warning.to ? ` do ${localTime(warning.to)}` : "";
-    return `${warning.event}${level}${until}`;
+    return `${warning.event}${level}${since}${until}`;
   });
   const aqi = weather.airQuality?.europeanAqi;
   return [

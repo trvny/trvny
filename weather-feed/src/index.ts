@@ -96,7 +96,7 @@ The dashboard combines several weather sources instead of presenting a single-pr
 ## Machine-readable resources
 
 - [Current weather, compact JSON](${SITE_ORIGIN}/api/now) (add ?format=text for plain text)
-- [Forecast, compact JSON](${SITE_ORIGIN}/api/forecast) (?days=1..7)
+- [Forecast, compact JSON](${SITE_ORIGIN}/api/forecast) (optional ?days=3, range 1 to 7)
 - Remote MCP (Streamable HTTP, no auth): ${SITE_ORIGIN}/mcp
 - [Current state JSON](${SITE_ORIGIN}/state.json)
 - [Weather changes Atom feed](${SITE_ORIGIN}/feed.atom)
@@ -111,7 +111,7 @@ const LLMS_RESOURCES = `## Resources
 
 - [Dashboard](${SITE_ORIGIN}/index.md): Markdown description of the local weather dashboard.
 - [Current weather](${SITE_ORIGIN}/api/now): compact JSON; add ?format=text for a few plain-text lines.
-- [Forecast](${SITE_ORIGIN}/api/forecast): compact daily forecast; ?days=1..7, ?format=text.
+- [Forecast](${SITE_ORIGIN}/api/forecast): compact daily forecast; optional ?days=3 (1 to 7), ?format=text.
 - [MCP server card](${SITE_ORIGIN}/mcp/server-card): remote read-only MCP at ${SITE_ORIGIN}/mcp, tools get_current_weather and get_forecast.
 - [Current state JSON](${SITE_ORIGIN}/state.json): full current ensemble and 7-day forecast.
 - [Weather changes feed](${SITE_ORIGIN}/feed.atom): Atom feed of meaningful changes.

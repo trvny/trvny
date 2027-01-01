@@ -129,7 +129,7 @@ jobs:
           fi
 
       - name: Publish DeepSource findings
-        uses: trvny/.github/.github/actions/deepsource-pr-report@d6a321af359b139afdeff03e7499682c903e185e # v1.0.0
+        uses: trvny/.github/.github/actions/deepsource-pr-report@6d9c3d4032938bd25cecbfd530c03285f2f8bed7 # v1.0.1
         with:
           deepsource-token: ${{ secrets.DEEPSOURCE_PAT }}
           github-token: ${{ github.token }}

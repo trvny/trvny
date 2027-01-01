@@ -52,7 +52,7 @@
 | 📻 **[Streambench](https://github.com/travnie/twojstar/tree/main/benches/streambench)** | [streambench.bartek.lol](https://streambench.bartek.lol) | 用于测试、整理和播放 IPTV、广播、HLS、M3U 与 XMLTV。 |
 | 📄 **[Docbench](https://github.com/travnie/twojstar/tree/main/benches/docbench)** | [docbench.bartek.lol](https://docbench.bartek.lol) | 本地优先的文档与 PDF 工作台，可编辑、预览、验证、合并、整理页面和书签。 |
 | 🏠 **[TRAVNY hub](pages/)** | [bartek.lol](https://bartek.lol) | 公共主页：电视页面、天气、订阅源和文章；Cloudflare Worker 项目 `bartek`，由 `pages/` 构建。 |
-| 🌦️ **[weather-feed](https://github.com/travnie/twojstar/tree/main/weather-feed)** | [weather.bartek.lol](https://weather.bartek.lol) | Kościelec/Chrzanów 的多源天气与 IMGW 警报，以 Atom 和 JSON 提供。 |
+| 🌦️ **[weather-feed](weather-feed/)** | [weather.bartek.lol](https://weather.bartek.lol) | Kościelec/Chrzanów 的多源天气与 IMGW 警报，以 Atom 和 JSON 提供。 |
 | 🩺 **[status-mcp](mcp/status-mcp/)** | MCP | 汇总检查 TVPI、Feedseek、Weather、Kanarek 和 Autka 健康状态的单一工具。 |
 | 🐾 **[Pet Dispatcher](mcp/pet-dispatcher/)** | 本地 MCP + Worker | 限定在工作区内的开发机工具，以及仅出站连接的 Cloudflare 控制平面。 |
 | 🌀 **[Loopling](https://github.com/travnie/twojstar/tree/main/pets/loopling)** | ChatGPT/Codex pet | 程序化生成的桌面宠物、安装脚本、预览与验证资源。 |

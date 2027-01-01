@@ -77,6 +77,14 @@ test("/api marks old data stale and handles bad input", async () => {
   assert.equal(await (await get("/api/now", old, { method: "HEAD" })).text(), "");
 });
 
+test("text marks warnings that have not started yet", async () => {
+  const state = currentState();
+  state.warnings = [{ id: "meteo:2", category: "meteo", event: "Mróz", level: 1, probability: 80,
+    from: "2098-01-01 10:00:00", to: "2098-01-02 10:00:00", content: "" }];
+  const text = await (await get("/api/now?format=text", env({ "state:current": state }).env)).text();
+  assert.match(text, /Mróz st\. 1 od 2098-01-01 10:00 do 2098-01-02 10:00/);
+});
+
 test("/api/forecast returns the requested days as JSON or text", async () => {
   const data = await (await get("/api/forecast?days=2", env().env)).json() as { days: { date: string; tMaxC: number }[] };
   assert.deepEqual(data.days.map((d) => [d.date, d.tMaxC]), [[warsawDate(0), 10], [warsawDate(1), 11]]);

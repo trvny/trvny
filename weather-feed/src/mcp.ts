@@ -84,7 +84,7 @@ async function callTool(env: Env, name: string, args: unknown) {
     return { content: [{ type: "text", text: currentText(weather) }], structuredContent: weather, isError: false };
   }
   const days = parseDays(given["days"]);
-  if (days === null || typeof given["days"] === "string") {
+  if (days === null || given["days"] === null || typeof given["days"] === "string") {
     return toolError(`days must be a whole number from 1 to ${CONFIG.visibleForecastDays}.`);
   }
   const forecast = await forecastWeather(env, days);

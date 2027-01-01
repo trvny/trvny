@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../src/index";
 import type { Env } from "../src/sources";
+import { WEBMCP_SCRIPT } from "../src/webmcp";
 
 const BASE = "https://weather.bartek.lol";
 const MODERN = "2026-07-28";
@@ -142,7 +143,7 @@ test("/mcp serves the modern per-request protocol", async () => {
 });
 
 test("/mcp rejects bad requests without failing", async () => {
-  for (const [args, name] of [[{ days: 9 }, "get_forecast"], [{ days: "2" }, "get_forecast"], [{ city: "x" }, "get_current_weather"]] as const) {
+  for (const [args, name] of [[{ days: 9 }, "get_forecast"], [{ days: "2" }, "get_forecast"], [{ days: null }, "get_forecast"], [{ city: "x" }, "get_current_weather"]] as const) {
     assert.equal((await reply(await rpc(call("tools/call", { name, arguments: args })))).result?.isError, true);
   }
   assert.equal((await reply(await rpc(call("tools/call", { name: "nope" })))).error?.code, -32602);
@@ -183,4 +184,21 @@ test("/api and /mcp edge cases: stale air quality, preflight, HEAD errors, param
   const broken = { WEATHER_KV: { get: async () => { throw new Error("kv down"); } } } as unknown as Env;
   const failed = await reply(await rpc(call("tools/call", { name: "get_current_weather" }), {}, broken));
   assert.equal(failed.result?.isError, true);
+});
+
+test("WebMCP rejects arguments outside the tool's schema", async () => {
+  type Tool = { name: string; execute: (input: object) => Promise<{ ok: boolean }> };
+  const tools: Tool[] = [];
+  const page = {
+    document: { modelContext: { registerTool: (tool: Tool) => tools.push(tool) } },
+    window: { addEventListener: () => undefined },
+    fetch: () => Promise.resolve(Response.json({})),
+  };
+  new Function(...Object.keys(page), WEBMCP_SCRIPT)(...Object.values(page));
+  const forecast = tools.find((tool) => tool.name === "get_forecast");
+  assert.ok(forecast);
+  assert.equal((await forecast.execute({ days: 3 })).ok, true);
+  for (const input of [{ days: "3" }, { days: null }, { days: 1.5 }, { constructor: 1 }, { toString: 1 }]) {
+    assert.equal((await forecast.execute(input)).ok, false, JSON.stringify(input));
+  }
 });

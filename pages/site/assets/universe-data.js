@@ -61,7 +61,9 @@ export function buildExplorerGraph(snapshot, atlas) {
       const existing = byId.get(item.infrastructureId);
       if (existing) {
         existing.translated = [existing.translated, item.name, translated].filter(Boolean).join(' ');
-        connect(parent, existing.id, 'project');
+        // A node another repository builds keeps that source; the atlas region must not claim it too.
+        const sources = snapshot.edges.filter(([, to, kind]) => to === existing.id && kind === 'source');
+        if (!sources.length || sources.some(([from]) => from === parent)) connect(parent, existing.id, 'project');
         continue;
       }
       const slug = item.name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

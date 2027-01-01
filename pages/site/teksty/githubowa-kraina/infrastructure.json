@@ -1,7 +1,7 @@
 {
   "snapshot": "2026-10-03",
   "nodes": [
-    {"id":"repo-hub","label":"trvny/trvny","sub":"hub repo","kind":"repo","x":45,"y":75,"url":"https://github.com/trvny/trvny","info":"Mixed hub: GitHub Apps, MCP services, Telegram assistant, token reports and shared AI config.","tags":["all","automation","kanarek"]},
+    {"id":"repo-hub","label":"trvny/trvny","sub":"hub repo","kind":"repo","x":45,"y":75,"url":"https://github.com/trvny/trvny","info":"Mixed hub: GitHub Apps, MCP services, Telegram assistant, token reports and shared AI config.","tags":["all","automation","kanarek","web"]},
     {"id":"repo-tvpi","label":"trvny/tvpi","sub":"TV Worker","kind":"repo","x":45,"y":205,"url":"https://github.com/trvny/tvpi","info":"TVPI source: the TVPI Worker and the stream generator.","tags":["all","web"]},
     {"id":"repo-feedseek","label":"trvny/feedseek","sub":"feeds + reader","kind":"repo","x":45,"y":335,"url":"https://github.com/trvny/feedseek","info":"Feed generation, GitHub Pages reader, constrained feed proxy and durable R2 generation cache.","tags":["all","web"]},
     {"id":"repo-gh","label":"trvny/.github","sub":"shared automation","kind":"repo","x":45,"y":465,"url":"https://github.com/trvny/.github","info":"Shared workflow and repository automation home for the trvny account.","tags":["all","automation"]},

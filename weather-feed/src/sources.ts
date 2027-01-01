@@ -589,6 +589,12 @@ function matchesArea(w: Record<string, unknown>): boolean {
   return false;
 }
 
+/** IMGW answers with an array, or with a "no products" object when nothing is issued. */
+function isWarningList(data: unknown): boolean {
+  return Array.isArray(data)
+    || (isObj(data) && data["status"] === false && /no products/i.test(String(data["message"])));
+}
+
 function parseWarnings(data: unknown, category: WarningCategory): Warning[] {
   if (!Array.isArray(data)) return [];
   const out: Warning[] = [];
@@ -623,7 +629,8 @@ export async function fetchImgwWarnings(): Promise<WarningFetchResult> {
   const results = await Promise.all(endpoints.map(async ([category, url]) => {
     try {
       const data = await getJson(url);
-      if (data === null) throw new Error("IMGW returned an unusable HTTP response");
+      // Anything else must not count as success: it would "lift" warnings that are still active.
+      if (!isWarningList(data)) throw new Error("IMGW returned an unusable response");
       return { category, ok: true as const, warnings: parseWarnings(data, category) };
     } catch {
       return { category, ok: false as const, warnings: [] as Warning[] };

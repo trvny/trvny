@@ -569,7 +569,7 @@ export function renderPage(
     renderNow(s); renderWarnings(s && s.warnings); renderAir(s && s.airQuality);
   }).catch(function(){ el("cond").textContent="nie udało się odświeżyć danych"; });
 
-  fetch("/feed.atom",{cache:"no-store"}).then(function(r){return r.text();}).then(renderEntries)
+  fetch("/feed.atom",{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text();}).then(renderEntries)
     .catch(function(){ /* SSR content stays visible when refresh fails. */ });
 })();
 </script>

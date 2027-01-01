@@ -64,3 +64,13 @@ test('infrastructure map keeps the diagram and directory alongside a lazy WebGL 
   assert.match(html, /src="\/assets\/universe-map.js"/);
   assert.doesNotMatch(html, /src="[^"]*universe-webgl/);
 });
+
+test('the weather Worker is sourced from the hub repo only', async () => {
+  const read = async name => JSON.parse(await (await import('node:fs/promises')).readFile(
+    new URL('../site/teksty/githubowa-kraina/' + name, import.meta.url), 'utf8'));
+  const { buildExplorerGraph } = await import('../site/assets/universe-data.js');
+  const { edges } = buildExplorerGraph(await read('infrastructure.json'), await read('atlas.json'));
+  const repos = edges.filter(([from, to]) => to === 'w-weather' && from.startsWith('repo-'));
+  assert.deepEqual(repos, [['repo-hub', 'w-weather', 'source']]);
+  assert.ok(edges.some(([from, to]) => from === 'repo-twojstar' && to === 'src-loopling'));
+});

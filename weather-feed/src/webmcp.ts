@@ -19,37 +19,63 @@ export const WEBMCP_SCRIPT = String.raw`"use strict";
     if (!event.persisted) cleanup();
   }, { signal: lifecycle.signal });
 
-  const tool = {
-    name: "read_weather_state",
-    title: "Read Kościelec weather",
-    description: "Read the current multi-source Kościelec/Chrzanów weather ensemble, air quality and active IMGW warnings.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
+  const readTool = ({ name, title, description, key, url, properties = {} }) => ({
+    name,
+    title,
+    description,
+    inputSchema: { type: "object", properties, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     async execute(input = {}, options = {}) {
-      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== 0) {
-        return { ok: false, error: "This tool does not accept arguments." };
+      if (!input || typeof input !== "object" || Array.isArray(input)
+        // The only argument any tool takes is an integer.
+        || Object.entries(input).some(([field, value]) =>
+          !Object.hasOwn(properties, field) || (value !== undefined && !Number.isInteger(value)))) {
+        return { ok: false, error: "Unexpected arguments." };
       }
-      const response = await fetch("/state.json", {
+      const response = await fetch(url(input), {
         cache: "no-store",
         headers: { accept: "application/json" },
         signal: options.signal,
       });
       if (!response.ok) {
-        return { ok: false, status: response.status, error: "Weather state is unavailable." };
+        return { ok: false, status: response.status, error: "Weather data is unavailable." };
       }
-      return { ok: true, state: await response.json() };
+      return { ok: true, [key]: await response.json() };
     },
-  };
+  });
 
-  try {
-    Promise.resolve(context.registerTool(tool, { signal: lifecycle.signal }))
-      .catch((error) => console.warn("Weather WebMCP registration failed", error));
-  } catch (error) {
-    console.warn("Weather WebMCP registration failed", error);
+  const tools = [
+    readTool({
+      name: "read_weather_state",
+      title: "Read Kościelec weather",
+      description: "Read the full multi-source Kościelec/Chrzanów weather state: ensemble, forecast, air quality and IMGW warnings.",
+      key: "state",
+      url: () => "/state.json",
+    }),
+    readTool({
+      name: "get_current_weather",
+      title: "Current weather in Kościelec",
+      description: "Compact current weather, air quality and active IMGW warnings.",
+      key: "weather",
+      url: () => "/api/now",
+    }),
+    readTool({
+      name: "get_forecast",
+      title: "Forecast for Kościelec",
+      description: "Compact daily forecast, today first.",
+      key: "forecast",
+      url: (input) => "/api/forecast" + (input.days === undefined ? "" : "?days=" + encodeURIComponent(input.days)),
+      properties: { days: { type: "integer", minimum: 1, maximum: 7 } },
+    }),
+  ];
+
+  for (const tool of tools) {
+    try {
+      Promise.resolve(context.registerTool(tool, { signal: lifecycle.signal }))
+        .catch((error) => console.warn("Weather WebMCP registration failed", error));
+    } catch (error) {
+      console.warn("Weather WebMCP registration failed", error);
+    }
   }
 })();
 `;

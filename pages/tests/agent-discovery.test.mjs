@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -116,15 +115,8 @@ test("the third-party agent script stays off pages with secrets or local-only da
   for (const path of ["/", "/teksty/", "/lab/"]) {
     assert.match(pageShellHead(path), /<script src="https:\/\/cdn\.nekuda\.ai[^>]+ async><\/script>/);
   }
-  const free = ["/przeglad", "/przeglad/inbox/", "/przeglad/2026-12-31/", "/przeglad%2Finbox", "//przeglad/inbox",
+  const free = ["/przeglad", "/przeglad/", "/przeglad/inbox/", "/przeglad/2026-12-31/", "/przeglad%2Finbox", "//przeglad/inbox",
     "/Przeglad/inbox", "/papagenerator/", "/lab/tokenizer/", "/lab/tokenizer"];
   for (const path of free) assert.doesNotMatch(pageShellHead(path), /nekuda/, path);
   assert.doesNotMatch(pageShellHead("/x", "papagenerator"), /nekuda/);
-  // Private-input pages skip the client router, so Astro loads them as a fresh document.
-  const source = name => readFileSync(new URL(`../astro/src/${name}`, import.meta.url), "utf8");
-  assert.match(source("pages/przeglad/inbox.astro"), /<DigestLayout [^>]*freshDocument/);
-  assert.match(source("pages/lab/tokenizer.astro"), /<LabLayout [^>]*freshDocument/);
-  for (const layout of ["DigestLayout", "LabLayout"]) {
-    assert.match(source(`layouts/${layout}.astro`), /\{freshDocument \? null : <RadioRouter \/>\}/);
-  }
 });

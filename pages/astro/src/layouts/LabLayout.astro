@@ -6,7 +6,7 @@ import { NAV_BODY, pageShellHead } from '../../../functions/_shared/page-shell.t
 import { markdownPath } from '../../../functions/_shared/markdown.ts';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
 import homeSchema from '../lib/home-schema.json';
-const { title = 'Laboratory', description = 'Experiments from the TRAVNY workshop.', noindex = false, freshDocument = false } = Astro.props.frontmatter ?? Astro.props;
+const { title = 'Laboratory', description = 'Experiments from the TRAVNY workshop.', noindex = false } = Astro.props.frontmatter ?? Astro.props;
 const canonicalPath = Astro.url.pathname.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
 const canonicalUrl = new URL(canonicalPath, 'https://bartek.lol').toString();
 const isLabHome = canonicalPath === '/lab/';
@@ -46,7 +46,7 @@ const aboutJson = JSON.stringify({
     <title>{isAbout ? title : title + " · TRAVNY Lab"}</title>
     <script type="application/ld+json" set:html={breadcrumbs} />
     {isAbout && <script type="application/ld+json" set:html={aboutJson} />}
-    {freshDocument ? null : <RadioRouter />}
+    <RadioRouter />
     <Fragment set:html={pageShellHead(Astro.url.pathname)} />
     {markdownPath(Astro.url.pathname) && <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />}
 </head>

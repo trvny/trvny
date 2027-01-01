@@ -27,7 +27,8 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 - `/.well-known/api-catalog` serves an RFC 9727 Linkset pointing at `/openapi.json`, `/llms-full.txt`, and `/healthz`.
 - `/.well-known/agent-skills/index.json` lists a weather skill with the SHA-256 of the exact published Markdown bytes. Browser `read_weather_state` remains read-only and requires a supporting browser.
 - Remote MCP card: `/mcp/server-card`. No OAuth or registration; everything is public and read-only.
-- Connect Claude Code: `claude mcp add --transport http weather https://weather.bartek.lol/mcp`.
+- Connect Claude Code: `claude mcp add --transport http weather https://weather.travny.workers.dev/mcp`.
+- Raw Worker links: [MCP](https://weather.travny.workers.dev/mcp), [changes feed](https://weather.travny.workers.dev/feed.atom), [warnings feed](https://weather.travny.workers.dev/warnings.atom).
 
 ## Schedule / behavior
 

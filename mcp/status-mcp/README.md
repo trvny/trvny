@@ -42,7 +42,7 @@ Canonical `plugin/skills/trvny-service-health/SKILL.md` (Morning Check); shared 
 
 ## Discovery
 
-Public metadata: [ai-catalog.json](https://status.bartek.lol/.well-known/ai-catalog.json), [MCP card](https://status.bartek.lol/mcp/server-card), [OpenAPI](https://status.bartek.lol/openapi.json) on status.bartek.lol. Use `POST /mcp` with `Authorization: Bearer <token>`. No secrets in catalog URLs.
+Public metadata: [ai-catalog.json](https://status-mcp.travny.workers.dev/.well-known/ai-catalog.json), [MCP card](https://status-mcp.travny.workers.dev/mcp/server-card), [OpenAPI](https://status-mcp.travny.workers.dev/openapi.json) on the Worker address. Use `POST /mcp` with `Authorization: Bearer <token>`. No secrets in catalog URLs.
 
 ## Authentication
 

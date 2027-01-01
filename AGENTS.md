@@ -9,6 +9,7 @@
 | `mcp/pet-dispatcher/` | local orchestration + Cloudflare remote control plane | `mcp/pet-dispatcher/README.md` |
 | `mcp/status-mcp/` | service health/status MCP | `mcp/status-mcp/README.md` |
 | `mcp/anchor/` | Anchor bot client and CI scripts | `mcp/anchor/README.md` |
+| `weather-feed/` | Kościelec weather, `weather.bartek.lol` (Worker `weather`) | `weather-feed/README.md` |
 | `tg-bots/` | Telegram assistant and control surfaces | `tg-bots/README.md` |
 | `yt-migrate/` | account migration: YouTube, Google Contacts/Tasks/Calendar | `yt-migrate/README.md` |
 | `.devcontainer/` | on-demand Codespaces AI Devbox | `.devcontainer/README.md` |

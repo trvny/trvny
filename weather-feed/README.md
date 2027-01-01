@@ -12,6 +12,9 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 | `/feed.atom` | All change events, including weather, air quality and IMGW alerts |
 | `/warnings.atom` | IMGW alerts |
 | `/events/:id` | Readable, permanent-while-retained page for an individual Atom event |
+| `/api/now` | Compact current weather, air quality, warnings; `?format=text` |
+| `/api/forecast` | Compact daily forecast; `?days=1..7`, `?format=text` |
+| `/mcp` | Remote MCP, Streamable HTTP, no auth: `get_current_weather`, `get_forecast` |
 | `/state.json` | Ensemble, 7-day forecast, warnings, air quality, station reference |
 | `/healthz` | 503 for stale/unhealthy **current** cycle; forecast health reported separately in JSON body |
 
@@ -20,10 +23,11 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 
 ## Agent discovery
 
-- `/.well-known/ard.json` (and legacy `ai-catalog.json`) advertises real read-only HTTP and browser WebMCP capabilities.
+- `/.well-known/ard.json` (and legacy `ai-catalog.json`) advertises real read-only HTTP, remote MCP and browser WebMCP capabilities.
 - `/.well-known/api-catalog` serves an RFC 9727 Linkset pointing at `/openapi.json`, `/llms-full.txt`, and `/healthz`.
 - `/.well-known/agent-skills/index.json` lists a weather skill with the SHA-256 of the exact published Markdown bytes. Browser `read_weather_state` remains read-only and requires a supporting browser.
-- No OAuth, agent registration or remote MCP server; users can read existing public endpoints without credentials.
+- Remote MCP card: `/mcp/server-card`. No OAuth or registration; everything is public and read-only.
+- Connect Claude Code: `claude mcp add --transport http weather https://weather.bartek.lol/mcp`.
 
 ## Schedule / behavior
 

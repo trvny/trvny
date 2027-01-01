@@ -636,7 +636,8 @@ export async function fetchImgwWarnings(): Promise<WarningFetchResult> {
       // Anything else must not count as success: it would "lift" warnings that are still active.
       if (!Array.isArray(data) && !isNoProducts(data)) throw new Error("IMGW returned an unusable response");
       return { category, ok: true as const, warnings: parseWarnings(data, category) };
-    } catch {
+    } catch (error) {
+      console.log(JSON.stringify({ level: "warn", msg: "source failed", source: `imgw-${category}`, error: String(error) }));
       return { category, ok: false as const, warnings: [] as Warning[] };
     }
   }));

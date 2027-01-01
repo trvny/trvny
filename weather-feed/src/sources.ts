@@ -23,7 +23,11 @@ class HttpError extends Error {
   }
 }
 
-async function getJson(url: string, init?: RequestInit): Promise<unknown | null> {
+async function getJson(
+  url: string,
+  init?: RequestInit,
+  isEmptyReply?: (body: unknown) => boolean,
+): Promise<unknown | null> {
   let lastErr: unknown;
   for (let attempt = 0; attempt <= CONFIG.sourceRetries; attempt++) {
     if (attempt > 0) {
@@ -32,6 +36,7 @@ async function getJson(url: string, init?: RequestInit): Promise<unknown | null>
     try {
       const res = await fetch(url, { ...(init ?? {}), signal: AbortSignal.timeout(CONFIG.sourceTimeoutMs) });
       if (res.ok) return await res.json();
+      if (res.status === 404 && isEmptyReply && isEmptyReply(await res.json().catch(() => null))) return [];
       // Non-retryable (401 dead key, 404, ...): throw so asNull logs it instead of a silent dropout.
       if (!RETRYABLE_STATUS.has(res.status)) throw new HttpError(res.status);
       lastErr = new HttpError(res.status);
@@ -589,10 +594,9 @@ function matchesArea(w: Record<string, unknown>): boolean {
   return false;
 }
 
-/** IMGW answers with an array, or with a "no products" object when nothing is issued. */
-function isWarningList(data: unknown): boolean {
-  return Array.isArray(data)
-    || (isObj(data) && data["status"] === false && /no products/i.test(String(data["message"])));
+/** How IMGW says nothing is issued: this body, normally with HTTP 404. */
+function isNoProducts(data: unknown): boolean {
+  return isObj(data) && data["status"] === false && /no products/i.test(String(data["message"]));
 }
 
 function parseWarnings(data: unknown, category: WarningCategory): Warning[] {
@@ -628,9 +632,9 @@ export async function fetchImgwWarnings(): Promise<WarningFetchResult> {
   ];
   const results = await Promise.all(endpoints.map(async ([category, url]) => {
     try {
-      const data = await getJson(url);
+      const data = await getJson(url, undefined, isNoProducts);
       // Anything else must not count as success: it would "lift" warnings that are still active.
-      if (!isWarningList(data)) throw new Error("IMGW returned an unusable response");
+      if (!Array.isArray(data) && !isNoProducts(data)) throw new Error("IMGW returned an unusable response");
       return { category, ok: true as const, warnings: parseWarnings(data, category) };
     } catch {
       return { category, ok: false as const, warnings: [] as Warning[] };

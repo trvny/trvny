@@ -685,14 +685,17 @@ test("forecast cycle stores the latest forecast even without a revision", async 
 
 test("IMGW non-list replies keep warnings; the no-products reply clears them", async () => {
   const originalFetch = globalThis.fetch;
-  const answer = async (body: unknown) => {
-    globalThis.fetch = (async () => Response.json(body)) as typeof fetch;
+  const answer = async (body: unknown, status = 200) => {
+    globalThis.fetch = (async () => Response.json(body, { status })) as typeof fetch;
     return (await fetchImgwWarnings()).succeeded;
   };
   try {
     assert.deepEqual(await answer({}), []);
     assert.deepEqual(await answer({ status: false, message: "Internal error" }), []);
-    assert.deepEqual(await answer({ status: false, message: "No products were found" }), ["meteo", "hydro"]);
+    const none = { status: false, message: "No products were found" };
+    assert.deepEqual(await answer(none, 404), ["meteo", "hydro"]);
+    assert.deepEqual(await answer(none), ["meteo", "hydro"]);
+    assert.deepEqual(await answer({ message: "Not found" }, 404), []);
     assert.deepEqual(await answer([]), ["meteo", "hydro"]);
   } finally {
     globalThis.fetch = originalFetch;

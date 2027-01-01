@@ -23,11 +23,26 @@ export const NAV_BODY = `
 <script src="/assets/nav.js?v=${NAV_ASSET_VERSION}" defer data-astro-rerun></script>
 <script src="/assets/webmcp.js?v=6" defer></script>`;
 
+// Third-party WebMCP layer, updated remotely by its vendor. Kept off pages that hold a secret or promise that
+// data stays in the browser.
+const NEKUDA_SCRIPT = `\n<script src="https://cdn.nekuda.ai/v1/nekuda/snippet.js" data-domain="dom-qkt8mmpu36qd" data-api="https://api.nekuda.ai" async></script>`;
+
+function normalizedPath(pathname: string): string {
+  let path = pathname;
+  try { path = decodeURIComponent(pathname); } catch { /* keep the raw form */ }
+  return path.replace(/\/{2,}/g, "/").toLowerCase();
+}
+
+export function isAgentScriptFree(pathname: string): boolean {
+  return /^\/(przeglad|papagenerator|lab\/tokenizer)(\/|\.html$|$)/.test(normalizedPath(pathname));
+}
+
 export function pageShellHead(pathname: string, page?: string | null): string {
   const canonical = page === "papagenerator"
     ? `<link rel="canonical" href="${ORIGIN}/papagenerator/">`
     : page === "token-worldcup"
       ? `<link rel="canonical" href="${ORIGIN}/teksty/token-worldcup/">`
       : "";
-  return NAV_HEAD + pageSeoHead(pathname) + canonical;
+  const agents = page === "papagenerator" || isAgentScriptFree(pathname) ? "" : NEKUDA_SCRIPT;
+  return NAV_HEAD + pageSeoHead(pathname) + canonical + agents;
 }

@@ -192,6 +192,12 @@ export function renderRadioShell(html, { head, body }, path) {
   return inject(inject(html, "head", head, "radio-shell"), "body", body, "radio-shell");
 }
 
+// Pages that take a secret or promise local-only data. Without the router marker Astro loads them as a fresh
+// document, so a third-party script picked up on another page is gone. The player and router script stay.
+export const FRESH_DOCUMENT_PAGES = ["papagenerator/index.html", "lab/tokenizer/index.html",
+  "przeglad/inbox/index.html"];
+export const dropRouterMarker = html => html.replace(/<meta name="astro-view-transitions-enabled"[^>]*>/g, "");
+
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
   const site = new URL("../site/", import.meta.url);
   await writeStaticShell(site);
@@ -200,5 +206,9 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     const file = new URL(path, site);
     const html = await readFile(file, "utf8");
     await writeFile(file, renderRadioShell(html, shell, path));
+  }));
+  await Promise.all(FRESH_DOCUMENT_PAGES.map(async (path) => {
+    const file = new URL(path, site);
+    await writeFile(file, dropRouterMarker(await readFile(file, "utf8")));
   }));
 }

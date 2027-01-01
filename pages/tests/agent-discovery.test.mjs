@@ -110,3 +110,13 @@ test("remote cards and API descriptions point at service owners", async () => {
   for (const key of ["badges", "palette"]) assert.ok(badges[key].length <= properties[key].maxItems);
   assert.ok(Object.keys(hub.paths).every(path => !/admin|__hub|inbox/.test(path)));
 });
+
+test("the third-party agent script stays off pages with secrets or local-only data", () => {
+  for (const path of ["/", "/teksty/", "/lab/"]) {
+    assert.match(pageShellHead(path), /<script src="https:\/\/cdn\.nekuda\.ai[^>]+ async><\/script>/);
+  }
+  const free = ["/przeglad", "/przeglad/", "/przeglad/inbox/", "/przeglad/2026-12-31/", "/przeglad%2Finbox", "//przeglad/inbox",
+    "/Przeglad/inbox", "/papagenerator/", "/lab/tokenizer/", "/lab/tokenizer"];
+  for (const path of free) assert.doesNotMatch(pageShellHead(path), /nekuda/, path);
+  assert.doesNotMatch(pageShellHead("/x", "papagenerator"), /nekuda/);
+});

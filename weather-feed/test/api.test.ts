@@ -57,7 +57,7 @@ test("/api/now is compact, reads one key and drops expired warnings", async () =
   }]);
   assert.deepEqual(store.reads, ["state:current"]);
   const again = await get("/api/now", env({ "state:current": currentState(data.observedAt) }).env,
-    { headers: { "if-none-match": response.headers.get("etag")! } });
+    { headers: { "if-none-match": response.headers.get("etag") ?? "" } });
   assert.equal(again.status, 304);
 });
 
@@ -81,7 +81,7 @@ test("/api/forecast returns the requested days as JSON or text", async () => {
   const data = await (await get("/api/forecast?days=2", env().env)).json() as { days: { date: string; tMaxC: number }[] };
   assert.deepEqual(data.days.map((d) => [d.date, d.tMaxC]), [[warsawDate(0), 10], [warsawDate(1), 11]]);
   const text = await get("/api/forecast?days=1&format=text", env().env);
-  assert.match(text.headers.get("content-type")!, /^text\/plain/);
+  assert.match(text.headers.get("content-type") ?? "", /^text\/plain/);
   assert.match(await text.text(), /deszcz, opady 40% \/ 1 mm/);
 });
 
@@ -91,7 +91,13 @@ const rpc = (body: object, headers: Record<string, string> = {}, target = env().
   body: JSON.stringify(body),
 });
 const call = (method: string, params?: object) => ({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) });
-type Reply = { result?: Record<string, any>; error?: { code: number } };
+type Reply = {
+  result?: {
+    protocolVersion?: string; resultType?: string; ttlMs?: number; isError?: boolean; supportedVersions?: string[];
+    tools?: { name: string }[]; content?: { text: string }[]; structuredContent?: { tempC?: number; days?: unknown[] };
+  };
+  error?: { code: number };
+};
 const reply = async (response: Response) => await response.json() as Reply;
 
 test("/mcp serves the legacy handshake and both tools", async () => {
@@ -101,14 +107,14 @@ test("/mcp serves the legacy handshake and both tools", async () => {
   assert.equal((await rpc({ jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
 
   const listed = await reply(await rpc(call("tools/list")));
-  assert.deepEqual(listed.result?.tools.map((tool: { name: string }) => tool.name), ["get_current_weather", "get_forecast"]);
+  assert.deepEqual(listed.result?.tools?.map((tool) => tool.name), ["get_current_weather", "get_forecast"]);
   assert.equal(listed.result?.ttlMs, undefined);
 
   const now = await reply(await rpc(call("tools/call", { name: "get_current_weather" })));
-  assert.equal(now.result?.structuredContent.tempC, 3.7);
-  assert.match(now.result?.content[0].text, /Wezbranie/);
+  assert.equal(now.result?.structuredContent?.tempC, 3.7);
+  assert.match(now.result?.content?.[0]?.text ?? "", /Wezbranie/);
   const forecast = await reply(await rpc(call("tools/call", { name: "get_forecast", arguments: { days: 3 } })));
-  assert.equal(forecast.result?.structuredContent.days.length, 3);
+  assert.equal(forecast.result?.structuredContent?.days?.length, 3);
 });
 
 test("/mcp serves the modern per-request protocol", async () => {
@@ -118,7 +124,7 @@ test("/mcp serves the modern per-request protocol", async () => {
   });
   const discover = await reply(await rpc(call("server/discover", meta), headers("server/discover")));
   assert.equal(discover.result?.resultType, "complete");
-  assert.ok(discover.result?.supportedVersions.includes(MODERN));
+  assert.ok(discover.result?.supportedVersions?.includes(MODERN));
   const now = await reply(await rpc(call("tools/call", { ...meta, name: "get_current_weather" }),
     headers("tools/call", "get_current_weather")));
   assert.equal(now.result?.resultType, "complete");
@@ -152,4 +158,21 @@ test("discovery advertises the remote MCP server and compact routes", async () =
     assert.match(await (await get(path, none)).text(), /\/mcp|\/api\/now/, path);
   }
   assert.match(await (await get("/webmcp.js", none)).text(), /get_current_weather[\s\S]*get_forecast/);
+});
+
+test("/api and /mcp edge cases: stale air quality, preflight, HEAD errors, params, store failure", async () => {
+  const old = currentState();
+  old.airQuality.observedAt = "2020-01-01T00:00:00.000Z";
+  const now = await (await get("/api/now", env({ "state:current": old }).env)).json() as
+    { stale: boolean; airQuality: { stale: boolean } };
+  assert.deepEqual([now.stale, now.airQuality.stale], [false, true]);
+  const preflight = await get("/api/now", env().env, { method: "OPTIONS" });
+  assert.equal(preflight.headers.get("access-control-allow-headers"), "If-None-Match");
+  assert.equal((await get("/api/now", env().env)).headers.get("access-control-expose-headers"), "etag");
+  const head = await get("/api/now", env({}).env, { method: "HEAD" });
+  assert.deepEqual([head.status, await head.text()], [503, ""]);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping", params: "x" })).status, 400);
+  const broken = { WEATHER_KV: { get: async () => { throw new Error("kv down"); } } } as unknown as Env;
+  const failed = await reply(await rpc(call("tools/call", { name: "get_current_weather" }), {}, broken));
+  assert.equal(failed.result?.isError, true);
 });

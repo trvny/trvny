@@ -32,6 +32,7 @@ export async function currentWeather(env: Env, now = Date.now()) {
     sources: ensemble.sources.length,
     airQuality: airQuality && {
       observedAt: airQuality.observedAt,
+      stale: !(now - Date.parse(airQuality.observedAt) <= CONFIG.currentStaleAfterMs),
       europeanAqi: airQuality.europeanAqi,
       pm25: airQuality.pm25,
       pm10: airQuality.pm10,
@@ -92,7 +93,8 @@ export function currentText(weather: NonNullable<Awaited<ReturnType<typeof curre
   return [
     `${weather.place}: ${value(weather.tempC, "°C")} (odczuwalna ${value(weather.feelsC, "°C")}), ${weather.conditionPl}.`,
     `Wiatr ${value(weather.windMs, " m/s")}, wilgotność ${value(weather.humidityPct, "%")}, opad ${value(weather.precipMm, " mm")}.`,
-    ...(aqi === null || aqi === undefined ? [] : [`AQI (EU) ${aqi}.`]),
+    ...(aqi === null || aqi === undefined ? []
+      : [`AQI (EU) ${aqi}${weather.airQuality?.stale ? " (NIEAKTUALNE)" : ""}.`]),
     `Ostrzeżenia IMGW: ${warnings.length ? warnings.join("; ") : "brak w danych"}.`,
     `Stan z ${localTime(weather.observedAt)}${weather.stale ? " (NIEAKTUALNE)" : ""}.`,
   ].join("\n");
@@ -120,14 +122,32 @@ export function etagMatches(header: string, etag: string): boolean {
 function reply(body: string, type: string, status: number, extra: Record<string, string>): Response {
   return new Response(body, {
     status,
-    headers: { "content-type": `${type}; charset=utf-8`, "access-control-allow-origin": "*", ...extra },
+    headers: {
+      "content-type": `${type}; charset=utf-8`,
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "etag",
+      ...extra,
+    },
   });
 }
 
 const failure = (status: number, error: string, extra: Record<string, string> = {}): Response =>
   reply(JSON.stringify({ error }), "application/json", status, { "cache-control": "no-store", ...extra });
 
+const PREFLIGHT = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, HEAD, OPTIONS",
+  "access-control-allow-headers": "If-None-Match",
+  "access-control-max-age": "86400",
+};
+
 export async function apiResponse(request: Request, env: Env): Promise<Response> {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: PREFLIGHT });
+  const response = await route(request, env);
+  return request.method === "HEAD" ? new Response(null, response) : response;
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/now" && url.pathname !== "/api/forecast") return failure(404, "not found");
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -151,6 +171,5 @@ export async function apiResponse(request: Request, env: Env): Promise<Response>
   if (etagMatches(request.headers.get("if-none-match") ?? "", etag)) {
     return new Response(null, { status: 304, headers: { ...headers, "access-control-allow-origin": "*" } });
   }
-  const response = reply(body, asText ? "text/plain" : "application/json", 200, headers);
-  return request.method === "HEAD" ? new Response(null, response) : response;
+  return reply(body, asText ? "text/plain" : "application/json", 200, headers);
 }

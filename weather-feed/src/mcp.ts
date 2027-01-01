@@ -55,10 +55,15 @@ const CORS = {
 
 type Id = string | number | null;
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, version?: string): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" },
+    headers: {
+      ...CORS,
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...(version ? { "mcp-protocol-version": version } : {}),
+    },
   });
 }
 
@@ -111,6 +116,7 @@ export async function mcpResponse(request: Request, env: Env): Promise<Response>
   if (rpc["id"] === undefined) return new Response(null, { status: 202, headers: CORS });
   const id = rpc["id"];
   if (typeof id !== "string" && typeof id !== "number") return rpcError(null, -32600, "Invalid Request", 400);
+  if (rpc["params"] !== undefined && !isObject(rpc["params"])) return rpcError(id, -32602, "Invalid params", 400);
   const params = isObject(rpc["params"]) ? rpc["params"] : {};
 
   const modern = isModernRequest(request, rpc, LEGACY_VERSIONS);
@@ -118,7 +124,9 @@ export async function mcpResponse(request: Request, env: Env): Promise<Response>
     const invalid = modernRequestError(request, rpc, [MODERN_MCP_VERSION], MCP_VERSIONS);
     if (invalid) return rpcError(id, invalid.code, invalid.message, invalid.status, invalid.data);
   }
-  const result = (value: object) => json({ jsonrpc: "2.0", id, result: modern ? complete(value) : value });
+  const result = (value: object) => json(
+    { jsonrpc: "2.0", id, result: modern ? complete(value) : value }, 200, modern ? MODERN_MCP_VERSION : undefined,
+  );
   const capabilities = { tools: {} };
 
   switch (method) {
@@ -141,7 +149,12 @@ export async function mcpResponse(request: Request, env: Env): Promise<Response>
       if (typeof name !== "string" || !TOOLS.some((tool) => tool.name === name)) {
         return rpcError(id, -32602, "Unknown tool", modern ? 400 : 200);
       }
-      return result(await callTool(env, name, params["arguments"]));
+      try {
+        return result(await callTool(env, name, params["arguments"]));
+      } catch (error) {
+        console.log(JSON.stringify({ level: "error", msg: "mcp tool failed", tool: name, error: String(error) }));
+        return result(toolError("Weather data could not be read."));
+      }
     }
     default:
       return rpcError(id, -32601, "Method not found", modern ? 404 : 200);

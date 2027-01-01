@@ -527,11 +527,6 @@ ${issue.magazine ? `<p><a href="/przeglad/${date}/index.md">Pełna wersja teksto
         transformed = new Response(assetResponse.body, { status: assetResponse.status, headers });
       }
     }
-  } else if (url.pathname.startsWith("/przeglad/inbox")) {
-    // Full document load, so no script from another page survives into the owner-token form.
-    transformed = new HTMLRewriter()
-      .on("meta[name=\"astro-view-transitions-enabled\"]", { element(element) { element.remove(); } })
-      .transform(assetResponse);
   } else if (page === "grass-mud-horse") {
     // Native Astro shell; select the Polish edition even without JavaScript.
     if (pageLanguage === "pl") {

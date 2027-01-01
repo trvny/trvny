@@ -6,7 +6,7 @@ import { markdownPath } from '../../../functions/_shared/markdown.ts';
 import { MAGAZINE_HEAD } from '../lib/digest-magazine.mjs';
 import { breadcrumbJson } from '../lib/breadcrumbs.mjs';
 import { digestArticleJson } from '../lib/digest-article.mjs';
-const { title, description, published, noindex, magazine } = Astro.props;
+const { title, description, published, noindex, magazine, freshDocument } = Astro.props;
 const article = Boolean(published);
 const canonical = new URL(Astro.url.pathname, 'https://bartek.lol');
 const crumbs = [
@@ -35,7 +35,7 @@ const articleJson = article && digestArticleJson({ headline: title, description,
   <title>{title} · TRAVNY</title>
   <script type="application/ld+json" set:html={breadcrumbs} />
   {articleJson && <script type="application/ld+json" set:html={articleJson} />}
-  <RadioRouter />
+  {freshDocument ? null : <RadioRouter />}
   {magazine && <Fragment set:html={MAGAZINE_HEAD} />}
     <Fragment set:html={pageShellHead(Astro.url.pathname)} />
     {markdownPath(Astro.url.pathname) && <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />}

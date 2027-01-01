@@ -31,7 +31,7 @@ import LabLayout from '../layouts/LabLayout.astro';
     <p>Camera access requires browser permission. Browser data can be cleared in site settings. Clearing it may remove saved preferences or local history.</p>
     <h3>Network requests</h3>
     <p>The hub and tools use network services for hosting, public feeds, weather, provider catalogs, stream playback, fonts, icons or external media. Requested third-party URLs may receive connection metadata such as IP address and request headers. Streambench's Worker fetches public provider catalogs; loading a remote stream or document contacts its source where supported.</p>
-    <p>Hub pages outside CoCzyDziennik also load a third-party agent-tool script from <code>cdn.nekuda.ai</code>. It can keep a random visitor ID in browser storage and send usage and tool-call telemetry to nekuda.</p>
+    <p>Most hub pages also load a third-party agent-tool script from <code>cdn.nekuda.ai</code>; the digest inbox, Papagenerator and the tokenizer are kept free of it. It can keep a random visitor ID in browser storage and send usage and tool-call telemetry to nekuda.</p>
     <p>Hosting and external services may process request data according to their own policies. Local-first does not mean that every feature works offline or that no network requests occur.</p>
     <h3>Optional agent access</h3>
     <p>WebMCP tools reuse the current visible app state on supported browser hosts. Requested tool results may include editor text, code payloads or playlist information. Once returned to an agent or host, data is handled under that host's policy. Do not pass sensitive files, codes or credentials to an agent unless you intend to share them.</p>
